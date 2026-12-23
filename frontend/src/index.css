@@ -1,0 +1,127 @@
+@import "tailwindcss";
+
+@theme {
+  --color-petrol: #102A35;
+  --color-petrol-light: #183B4A;
+  --color-petrol-dark: #0B1E26;
+  --color-emerald: #147D72;
+  --color-emerald-hover: #0F665D;
+  --color-emerald-soft: #E8F4F2;
+  --color-mint: #35B7A1;
+  --color-champagne: #D9B77E;
+  --color-champagne-soft: #FBF6EC;
+  --color-ivory: #F4F7F5;
+  --color-surface: #FFFFFF;
+  --color-ink: #243447;
+  --color-ink-muted: #5A6B7C;
+  --color-ink-subtle: #8292A1;
+  --color-border-base: #E2EAE6;
+  --color-border-strong: #CBD8D2;
+
+  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --shadow-card: 0 1px 2px 0 rgba(16, 42, 53, 0.04), 0 1px 3px 0 rgba(16, 42, 53, 0.03);
+  --shadow-elevated: 0 10px 30px -10px rgba(16, 42, 53, 0.14), 0 2px 8px -2px rgba(16, 42, 53, 0.06);
+}
+
+:root {
+  color-scheme: light;
+  background-color: #F4F7F5;
+  color: #243447;
+  font-family: var(--font-sans);
+}
+
+@layer base {
+  body {
+    margin: 0;
+    background-color: #F4F7F5;
+    color: #243447;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    color: #102A35;
+    letter-spacing: -0.015em;
+  }
+
+  *:focus-visible {
+    outline: 2px solid #35B7A1;
+    outline-offset: 2px;
+  }
+}
+
+/* Thin, refined scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #CBD8D2;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #9FB3AA;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in {
+  animation: fadeIn 180ms ease-out;
+}
+
+@keyframes slowSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes floatSubtle {
+  0%, 100% {
+    transform: translateY(0px);
+    opacity: 0.35;
+  }
+  50% {
+    transform: translateY(-14px);
+    opacity: 0.8;
+  }
+}
+
+.animate-slow-spin {
+  animation: slowSpin 64s linear infinite;
+}
+
+.animate-float-subtle {
+  animation: floatSubtle 7s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+  .animate-slow-spin,
+  .animate-float-subtle,
+  .animate-fade-in {
+    animation: none !important;
+  }
+}

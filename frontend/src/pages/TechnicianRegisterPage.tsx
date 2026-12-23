@@ -1,0 +1,650 @@
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Camera,
+  CheckCircle2,
+  FileCheck2,
+  ShieldCheck,
+  Smartphone,
+} from 'lucide-react';
+import { api } from '../lib/api';
+import { useAuth } from '../context/AuthContext';
+import { extractApiError } from '../lib/utils';
+import type { ApiResponse, AuthUser, DocumentType } from '../types';
+import { BrandLogo } from '../components/layout/BrandLogo';
+import { LiveCameraCapture, type CameraCaptureResult } from '../components/camera/LiveCameraCapture';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  FileUpload,
+  Input,
+  Textarea,
+  useToast,
+} from '../components/ui';
+
+const detailsSchema = z.object({
+  name: z.string().trim().min(2, 'Full name is required.'),
+  email: z.string().trim().email('Enter a valid email address.'),
+  password: z
+    .string()
+    .min(8, 'Password must be at least 8 characters.')
+    .regex(/[A-Z]/, 'Include at least one uppercase letter.')
+    .regex(/[a-z]/, 'Include at least one lowercase letter.')
+    .regex(/[0-9]/, 'Include at least one number.'),
+  password_confirmation: z.string(),
+  workshop_name: z.string().trim().min(2, 'Workshop name is required.'),
+  workshop_address: z.string().trim().min(5, 'Full workshop address is required.'),
+  city: z.string().trim().min(2, 'City is required.'),
+  district: z.string().trim().min(2, 'District is required.'),
+  state: z.string().trim().min(2, 'State is required.'),
+  pincode: z.string().trim().regex(/^[1-9]\d{5}$/, 'Enter a valid 6-digit pincode.'),
+  years_of_experience: z.coerce.number().int().min(0).max(70),
+  gstin: z
+    .string()
+    .trim()
+    .optional()
+    .refine(
+      (val) => !val || /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/i.test(val),
+      'Invalid 15-character GSTIN format.',
+    ),
+  business_details: z.string().trim().max(2000).optional(),
+}).refine((vals) => vals.password === vals.password_confirmation, {
+  message: 'Passwords do not match.',
+  path: ['password_confirmation'],
+});
+
+type DetailsFormInput = z.input<typeof detailsSchema>;
+type DetailsFormValues = z.output<typeof detailsSchema>;
+
+const REQUIRED_DOCS: Array<{
+  type: DocumentType;
+  label: string;
+  hint: string;
+  allowsPdf: boolean;
+  cameraMode: 'user' | 'environment';
+  preferCamera?: boolean;
+}> = [
+  {
+    type: 'LIVE_SELFIE',
+    label: 'Live Selfie',
+    hint: 'Use front camera where supported. JPG/PNG/WEBP only (Max 5 MB).',
+    allowsPdf: false,
+    cameraMode: 'user',
+    preferCamera: true,
+  },
+  {
+    type: 'WORKSHOP_FRONT',
+    label: 'Shop / Workshop Front Photo',
+    hint: 'Show signboard and workshop entrance clearly. JPG/PNG/WEBP only (Max 5 MB).',
+    allowsPdf: false,
+    cameraMode: 'environment',
+    preferCamera: true,
+  },
+  {
+    type: 'VISITING_CARD',
+    label: 'Visiting Card',
+    hint: 'Clear photo or PDF of workshop visiting card (Max 5 MB).',
+    allowsPdf: true,
+    cameraMode: 'environment',
+  },
+  {
+    type: 'IDENTITY_PROOF',
+    label: 'Identity Proof',
+    hint: 'Aadhaar / PAN / Driving Licence (JPG, PNG, WEBP, or PDF • Max 5 MB).',
+    allowsPdf: true,
+    cameraMode: 'environment',
+  },
+  {
+    type: 'ADDRESS_PROOF',
+    label: 'Address Proof',
+    hint: 'Utility bill / Lease / Registration doc (JPG, PNG, WEBP, or PDF • Max 5 MB).',
+    allowsPdf: true,
+    cameraMode: 'environment',
+  },
+];
+
+export function TechnicianRegisterPage() {
+  const { establishSession } = useAuth();
+  const { showToast } = useToast();
+  const navigate = useNavigate();
+
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const [mobile, setMobile] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [otpSentInfo, setOtpSentInfo] = useState<string | null>(null);
+  const [otpCooldown, setOtpCooldown] = useState(0);
+  const [otpToken, setOtpToken] = useState<string | null>(null);
+  const [otpRequired, setOtpRequired] = useState<boolean>(false);
+  const [registrationAllowed, setRegistrationAllowed] = useState<boolean>(true);
+  const [policyMessage, setPolicyMessage] = useState<string>(
+    'Mobile OTP verification will be enabled soon. You can continue your registration for now.',
+  );
+  const [stepError, setStepError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .get<
+        ApiResponse<{
+          otp_required: boolean;
+          registration_allowed: boolean;
+          mobile_verification_mode: string;
+          message: string;
+        }>
+      >('/auth/registration-config')
+      .then((res) => {
+        if (!active) return;
+        setOtpRequired(res.data.data.otp_required);
+        setRegistrationAllowed(res.data.data.registration_allowed);
+        setPolicyMessage(res.data.data.message);
+      })
+      .catch(() => {
+        // Fallback keeps safe deferred informational UI until backend responds
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const [uploadedDocs, setUploadedDocs] = useState<Partial<Record<DocumentType, { name: string; source: 'UPLOAD' | 'CAMERA' }>>>({});
+  const [uploadingType, setUploadingType] = useState<DocumentType | null>(null);
+  const [cameraTarget, setCameraTarget] = useState<(typeof REQUIRED_DOCS)[number] | null>(null);
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<DetailsFormInput, unknown, DetailsFormValues>({
+    resolver: zodResolver(detailsSchema),
+    defaultValues: {
+      years_of_experience: 0,
+    },
+  });
+
+  useEffect(() => {
+    if (otpCooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setOtpCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [otpCooldown]);
+
+  const handleSendOtp = async () => {
+    setStepError(null);
+    const digits = mobile.replace(/\D+/g, '');
+    if (!/^[6-9]\d{9}$/.test(digits)) {
+      setStepError('Enter a valid 10-digit Indian mobile number.');
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const res = await api.post<
+        ApiResponse<{ masked_mobile: string; resend_cooldown_seconds: number; delivery_channel: string }>
+      >('/otp/send', {
+        mobile: digits,
+        purpose: 'TECHNICIAN_REGISTRATION',
+      });
+      setOtpSentInfo(res.data.message);
+      setOtpCooldown(res.data.data.resend_cooldown_seconds || 60);
+      showToast('success', 'OTP Requested', res.data.message);
+    } catch (err) {
+      setStepError(extractApiError(err, 'Unable to send OTP.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleVerifyOtp = async () => {
+    setStepError(null);
+    const digits = mobile.replace(/\D+/g, '');
+    if (!/^\d{6}$/.test(otpCode.trim())) {
+      setStepError('Enter the 6-digit OTP code.');
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const res = await api.post<
+        ApiResponse<{ otp_verification_token: string; mobile: string }>
+      >('/otp/verify', {
+        mobile: digits,
+        otp: otpCode.trim(),
+        purpose: 'TECHNICIAN_REGISTRATION',
+      });
+      setOtpToken(res.data.data.otp_verification_token);
+      setMobile(res.data.data.mobile);
+      setStep(2);
+      showToast('success', 'Mobile Verified', 'Proceed with your workshop registration details.');
+    } catch (err) {
+      setStepError(extractApiError(err, 'Invalid or expired OTP.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleContinueWithoutOtp = () => {
+    setStepError(null);
+    const digits = mobile.replace(/\D+/g, '');
+    const normalized = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits;
+    if (!/^[6-9]\d{9}$/.test(normalized)) {
+      setStepError('Enter a valid 10-digit Indian mobile number.');
+      return;
+    }
+    setMobile(normalized);
+    setStep(2);
+  };
+
+  const handleCreateAccount = async (values: DetailsFormValues) => {
+    if (otpRequired && !otpToken) {
+      setStepError('Please verify your mobile number via OTP first.');
+      setStep(1);
+      return;
+    }
+    setStepError(null);
+    setBusy(true);
+    try {
+      const payload = {
+        ...values,
+        mobile,
+        ...(otpRequired && otpToken ? { otp_verification_token: otpToken } : {}),
+      };
+      const res = await api.post<ApiResponse<{ token: string; user: AuthUser }>>(
+        '/auth/register-technician',
+        payload,
+      );
+      establishSession(res.data.data.token, res.data.data.user);
+      setStep(3);
+      showToast('success', 'Account Created', 'Now upload all 5 mandatory verification documents.');
+    } catch (err) {
+      setStepError(extractApiError(err, 'Registration failed. Review your details and retry.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const uploadSingleDocument = async (
+    docType: DocumentType,
+    file: File,
+    source: 'UPLOAD' | 'CAMERA',
+    cameraMeta?: { cameraLabel: string; facingMode: 'user' | 'environment' | 'unknown' },
+  ) => {
+    setStepError(null);
+    setUploadingType(docType);
+    try {
+      const formData = new FormData();
+      formData.append('document_type', docType);
+      formData.append('file', file);
+      formData.append('capture_source', source);
+      if (cameraMeta) {
+        formData.append('camera_label', cameraMeta.cameraLabel);
+        formData.append('facing_mode', cameraMeta.facingMode);
+      }
+
+      await api.post('/technician/documents', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+
+      setUploadedDocs((prev) => ({
+        ...prev,
+        [docType]: { name: file.name, source },
+      }));
+      showToast('success', 'Document Uploaded', `${docType.replace(/_/g, ' ')} saved securely.`);
+    } catch (err) {
+      setStepError(extractApiError(err, 'Document upload failed.'));
+    } finally {
+      setUploadingType(null);
+    }
+  };
+
+  const handleCameraConfirm = (result: CameraCaptureResult) => {
+    if (!cameraTarget) return;
+    void uploadSingleDocument(cameraTarget.type, result.file, 'CAMERA', {
+      cameraLabel: result.cameraLabel,
+      facingMode: result.facingMode,
+    });
+  };
+
+  const allUploaded = REQUIRED_DOCS.every((d) => Boolean(uploadedDocs[d.type]));
+
+  const handleFinalSubmit = async () => {
+    setStepError(null);
+    setBusy(true);
+    try {
+      await api.post('/technician/verification/submit');
+      setStep(4);
+      showToast('success', 'Submitted for Review', 'Your dossier is now with Super Admin.');
+    } catch (err) {
+      setStepError(extractApiError(err, 'Unable to submit for verification.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const stepItems = [
+    { num: 1, label: 'Mobile Number' },
+    { num: 2, label: 'Workshop Details' },
+    { num: 3, label: 'Documents & Selfie' },
+    { num: 4, label: 'Submitted' },
+  ];
+
+  return (
+    <div className="min-h-screen bg-[#F4F7F5] py-8 px-4 sm:px-6">
+      <div className="max-w-4xl mx-auto space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <BrandLogo />
+          <Link
+            to="/login"
+            className="text-xs font-medium text-[#147D72] hover:underline inline-flex items-center gap-1"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Already registered? Sign in
+          </Link>
+        </div>
+
+        {/* Stepper */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          {stepItems.map((item) => {
+            const active = step === item.num;
+            const completed = step > item.num;
+            return (
+              <div
+                key={item.num}
+                className={`rounded-xl border px-3.5 py-2.5 flex items-center gap-2.5 text-xs ${
+                  active
+                    ? 'bg-[#102A35] text-white border-[#102A35]'
+                    : completed
+                      ? 'bg-[#E8F4F2] text-[#147D72] border-[#147D72]/30'
+                      : 'bg-white text-[#5A6B7C] border-[#E2EAE6]'
+                }`}
+              >
+                <span
+                  className={`h-5.5 w-5.5 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0 ${
+                    active
+                      ? 'bg-[#35B7A1] text-[#102A35]'
+                      : completed
+                        ? 'bg-[#147D72] text-white'
+                        : 'bg-[#F4F7F5] text-[#5A6B7C]'
+                  }`}
+                >
+                  {completed ? <CheckCircle2 className="h-3.5 w-3.5" /> : item.num}
+                </span>
+                <span className="font-medium truncate">{item.label}</span>
+              </div>
+            );
+          })}
+        </div>
+
+        {stepError && <Alert variant="danger">{stepError}</Alert>}
+
+        {/* Step 1: Mobile Number (OTP Active or Deferred) */}
+        {step === 1 && (
+          <Card>
+            <CardHeader
+              title="Step 1: Mobile Number"
+              description={
+                otpRequired
+                  ? 'Mobile OTP verification is required before creating a technician buyer account.'
+                  : 'Enter your workshop mobile number to begin registration.'
+              }
+            />
+            <CardContent className="space-y-5 max-w-lg">
+              {!registrationAllowed ? (
+                <Alert variant="warning" title="Registration Temporarily Paused">
+                  {policyMessage}
+                </Alert>
+              ) : (
+                <>
+                  {!otpRequired && (
+                    <Alert variant="info" title="OTP Verification Deferred">
+                      {policyMessage}
+                    </Alert>
+                  )}
+
+                  <Input
+                    label="Mobile Number (10 digits)"
+                    placeholder="e.g. 9876543210"
+                    value={mobile}
+                    onChange={(e) => setMobile(e.target.value)}
+                    leftIcon={<Smartphone className="h-4 w-4" />}
+                    required
+                  />
+
+                  {otpRequired ? (
+                    <>
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <Button
+                          variant="primary"
+                          onClick={handleSendOtp}
+                          isLoading={busy && !otpSentInfo}
+                          disabled={otpCooldown > 0 || busy}
+                        >
+                          {otpCooldown > 0
+                            ? `Resend in ${otpCooldown}s`
+                            : otpSentInfo
+                              ? 'Resend OTP'
+                              : 'Send OTP'}
+                        </Button>
+                      </div>
+
+                      {otpSentInfo && (
+                        <>
+                          <Alert variant="info" title="OTP Dispatched">
+                            {otpSentInfo}
+                          </Alert>
+                          <Input
+                            label="Enter 6-Digit OTP"
+                            placeholder="••••••"
+                            maxLength={6}
+                            value={otpCode}
+                            onChange={(e) => setOtpCode(e.target.value.replace(/\D+/g, ''))}
+                            required
+                          />
+                          <Button
+                            variant="secondary"
+                            onClick={handleVerifyOtp}
+                            isLoading={busy}
+                            rightIcon={<ArrowRight className="h-4 w-4" />}
+                          >
+                            Verify OTP &amp; Continue
+                          </Button>
+                        </>
+                      )}
+                    </>
+                  ) : (
+                    <div className="flex items-center gap-2.5">
+                      <Button
+                        variant="secondary"
+                        onClick={handleContinueWithoutOtp}
+                        rightIcon={<ArrowRight className="h-4 w-4" />}
+                      >
+                        Continue
+                      </Button>
+                    </div>
+                  )}
+                </>
+              )}
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Step 2: Registration Form */}
+        {step === 2 && (
+          <Card>
+            <CardHeader
+              title="Step 2: Workshop & Account Details"
+              description={`Verified mobile: ${mobile}. Provide accurate details matching your uploaded documents.`}
+            />
+            <CardContent>
+              <form onSubmit={handleSubmit(handleCreateAccount)} className="space-y-4" noValidate>
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <Input label="Full Name" required error={errors.name?.message} {...register('name')} />
+                  <Input label="Email Address" type="email" required error={errors.email?.message} {...register('email')} />
+                  <Input label="Password" type="password" required error={errors.password?.message} hint="Min 8 chars with uppercase, lowercase, and number." {...register('password')} />
+                  <Input label="Confirm Password" type="password" required error={errors.password_confirmation?.message} {...register('password_confirmation')} />
+                  <Input label="Workshop / Shop Name" required error={errors.workshop_name?.message} {...register('workshop_name')} />
+                  <Input label="Years of Experience" type="number" required error={errors.years_of_experience?.message} {...register('years_of_experience')} />
+                </div>
+
+                <Textarea
+                  label="Shop / Workshop Address"
+                  required
+                  error={errors.workshop_address?.message}
+                  {...register('workshop_address')}
+                />
+
+                <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <Input label="City" required error={errors.city?.message} {...register('city')} />
+                  <Input label="District" required error={errors.district?.message} {...register('district')} />
+                  <Input label="State" required error={errors.state?.message} {...register('state')} />
+                  <Input label="Pincode" maxLength={6} required error={errors.pincode?.message} {...register('pincode')} />
+                </div>
+
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <Input label="GSTIN (Optional)" placeholder="15-character GSTIN" error={errors.gstin?.message} {...register('gstin')} />
+                  <Input label="Business Details (Optional)" placeholder="Vehicle specialties, bays, services..." error={errors.business_details?.message} {...register('business_details')} />
+                </div>
+
+                <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#E2EAE6]">
+                  <Button
+                    type="submit"
+                    variant="secondary"
+                    size="lg"
+                    isLoading={busy}
+                    rightIcon={<ArrowRight className="h-4 w-4" />}
+                  >
+                    Create Account &amp; Upload Documents
+                  </Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Step 3: Mandatory Documents + Live Camera Capture */}
+        {step === 3 && (
+          <Card>
+            <CardHeader
+              title="Step 3: Mandatory Verification Documents"
+              description="Upload all 5 documents securely to private storage. Identity proofs are never exposed publicly."
+            />
+            <CardContent className="space-y-4">
+              {REQUIRED_DOCS.map((doc) => {
+                const uploaded = uploadedDocs[doc.type];
+                const isUploading = uploadingType === doc.type;
+                return (
+                  <div
+                    key={doc.type}
+                    className="rounded-xl border border-[#E2EAE6] bg-[#F4F7F5]/45 p-4 space-y-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-semibold text-[#102A35]">{doc.label}</p>
+                        <p className="text-xs text-[#5A6B7C]">{doc.hint}</p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {uploaded ? (
+                          <Badge variant="emerald" dot>
+                            <FileCheck2 className="h-3 w-3" />
+                            {uploaded.source === 'CAMERA' ? 'Captured' : 'Uploaded'}
+                          </Badge>
+                        ) : (
+                          <Badge variant="champagne" dot>Required</Badge>
+                        )}
+                        <Button
+                          variant={doc.preferCamera ? 'secondary' : 'outline'}
+                          size="sm"
+                          disabled={isUploading}
+                          onClick={() => setCameraTarget(doc)}
+                          leftIcon={<Camera className="h-3.5 w-3.5" />}
+                        >
+                          Use Camera
+                        </Button>
+                      </div>
+                    </div>
+
+                    {uploaded ? (
+                      <p className="text-xs text-[#147D72] font-mono truncate">
+                        Saved privately: {uploaded.name}
+                      </p>
+                    ) : null}
+
+                    <FileUpload
+                      label={uploaded ? 'Replace via file upload' : 'Or upload file from device'}
+                      accept={
+                        doc.allowsPdf
+                          ? 'image/jpeg,image/png,image/webp,application/pdf'
+                          : 'image/jpeg,image/png,image/webp'
+                      }
+                      value={null}
+                      onChange={(file) => {
+                        if (file) void uploadSingleDocument(doc.type, file, 'UPLOAD');
+                      }}
+                    />
+                  </div>
+                );
+              })}
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#E2EAE6]">
+                <Button variant="outline" onClick={() => navigate('/technician/verification')}>
+                  Complete Later
+                </Button>
+                <Button
+                  variant="primary"
+                  size="lg"
+                  disabled={!allUploaded}
+                  isLoading={busy}
+                  onClick={handleFinalSubmit}
+                  leftIcon={<ShieldCheck className="h-4 w-4" />}
+                >
+                  Submit for Super Admin Verification
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Step 4: Success */}
+        {step === 4 && (
+          <Card>
+            <CardContent className="p-8 text-center space-y-4">
+              <div className="h-14 w-14 rounded-2xl bg-[#E8F4F2] text-[#147D72] border border-[#147D72]/25 flex items-center justify-center mx-auto">
+                <CheckCircle2 className="h-7 w-7" />
+              </div>
+              <h2 className="text-xl font-bold text-[#102A35]">
+                Verification Dossier Submitted
+              </h2>
+              <p className="text-sm text-[#5A6B7C] max-w-lg mx-auto leading-relaxed">
+                All 5 mandatory documents have been uploaded securely to private storage and queued for Super Admin review. You will receive an in-app notification once reviewed. Parts requests remain locked until your status is <strong>VERIFIED</strong>.
+              </p>
+              <div className="pt-2">
+                <Button variant="secondary" onClick={() => navigate('/technician/verification')}>
+                  Track Verification Status
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+      </div>
+
+      <LiveCameraCapture
+        open={Boolean(cameraTarget)}
+        onClose={() => setCameraTarget(null)}
+        onConfirm={handleCameraConfirm}
+        title={cameraTarget ? `Capture ${cameraTarget.label}` : 'Capture Photo'}
+        preferredFacingMode={cameraTarget?.cameraMode ?? 'environment'}
+        filePrefix={cameraTarget?.type.toLowerCase() ?? 'document'}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,30 @@
+# Environment files (never commit secrets)
+.env
+.env.*
+!.env.example
+backend/.env
+frontend/.env
+
+# Dependencies
+node_modules/
+vendor/
+backend/vendor/
+frontend/node_modules/
+
+# Build outputs
+frontend/dist/
+backend/public/build/
+backend/public/hot
+
+# Local databases & logs
+*.sqlite
+*.sqlite-journal
+backend/storage/logs/*.log
+backend/storage/app/private/documents/*
+!backend/storage/app/private/documents/.gitkeep
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
