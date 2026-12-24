@@ -289,7 +289,25 @@ input[type="number"] {
 
 @media (prefers-reduced-motion: reduce) {
   .sp-marquee-left,
-  .sp-marquee-right {
+  .sp-marquee-right,
+  .sp-rope-train {
     animation: none !important;
   }
+}
+
+/* Robotic technician rope-pull train (glides left -> right seamlessly, pauses in place on hover!) */
+@keyframes spRopePull {
+  0% {
+    transform: translateX(-105%);
+  }
+  100% {
+    transform: translateX(100vw);
+  }
+}
+.sp-rope-train {
+  animation: spRopePull 26s linear infinite;
+  will-change: transform;
+}
+.sp-rope-train[data-paused="true"] {
+  animation-play-state: paused;
 }
