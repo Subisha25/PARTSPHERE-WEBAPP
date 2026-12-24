@@ -12,9 +12,7 @@ import {
   Activity,
   Ban,
   Boxes,
-  Car,
   CheckCircle2,
-  Cog,
   FileLock2,
   Fingerprint,
   FolderTree,
@@ -25,21 +23,17 @@ import {
   Snowflake,
   Video,
   WashingMachine,
-  Zap,
 } from 'lucide-react';
 import { EASE_PREMIUM, Reveal, SectionEyebrow } from './MotionPrimitives';
 
 const INDUSTRIES = [
-  { name: 'Automotive', icon: Car, angle: 0 },
-  { name: 'AC & Cooling', icon: Snowflake, angle: 60 },
-  { name: 'Refrigerators', icon: Refrigerator, angle: 120 },
-  { name: 'Washing Machines', icon: WashingMachine, angle: 180 },
-  { name: 'Electrical', icon: Zap, angle: 240 },
-  { name: 'Industrial', icon: Cog, angle: 300 },
+  { name: 'Air Conditioner (AC)', short: 'AC', icon: Snowflake, angle: -90 },
+  { name: 'Refrigerator (Fridge)', short: 'Fridge', icon: Refrigerator, angle: 30 },
+  { name: 'Washing Machine', short: 'Washer', icon: WashingMachine, angle: 150 },
 ];
 
 const TRUST_SEALS = [
-  { label: '5-Doc KYC + Live Selfie', sub: 'Camera-only proof', icon: Fingerprint },
+  { label: '5-Doc KYC + Live Selfie', sub: 'Appliance tech verified', icon: Fingerprint },
   { label: 'Zero Supplier Logins', sub: 'Admin-managed only', icon: Ban },
   { label: 'Manual Bank Verify', sub: 'Never auto-approved', icon: ShieldCheck },
   { label: 'Locked PDF Invoices', sub: 'Immutable final bills', icon: FileLock2 },
@@ -48,12 +42,14 @@ const TRUST_SEALS = [
 ];
 
 const MARQUEE_ROW_1 = [
-  'AUTOMOTIVE PARTS',
-  'AC & COOLING',
-  'REFRIGERATION',
-  'WASHING MACHINES',
-  'ELECTRICAL COMPONENTS',
-  'INDUSTRIAL MACHINERY',
+  'SPLIT & WINDOW AC PARTS',
+  'COMPRESSORS & FAN MOTORS',
+  'REFRIGERATOR COILS',
+  'THERMOSTATS & RELAYS',
+  'FRONT-LOAD WASHERS',
+  'TOP-LOAD DRUMS & BELTS',
+  'INVERTER PCBs & SENSORS',
+  'DRAIN PUMPS & VALVES',
 ];
 
 const MARQUEE_ROW_2 = [
@@ -195,14 +191,14 @@ function MagneticSeal({
   );
 }
 
-/** Smooth animated count-up number (strictly real metric: 6 Core Industries) */
-function AnimatedSixCounter() {
+/** Smooth animated count-up number (strictly real focus: 3 Core Appliances) */
+function AnimatedApplianceCounter() {
   const ref = useRef<HTMLSpanElement>(null);
   const inView = useInView(ref, { once: true, amount: 0.5 });
   const reduced = useReducedMotion();
-  const val = useMotionValue(reduced ? 6 : 0);
+  const val = useMotionValue(reduced ? 3 : 0);
   const rounded = useTransform(val, (v) => Math.round(v));
-  const [text, setText] = useState(reduced ? 6 : 0);
+  const [text, setText] = useState(reduced ? 3 : 0);
 
   useEffect(() => {
     const unsub = rounded.on('change', (v) => setText(v));
@@ -212,12 +208,12 @@ function AnimatedSixCounter() {
   useEffect(() => {
     if (!inView || reduced) return;
     const start = performance.now();
-    const duration = 900;
+    const duration = 850;
     let raf = 0;
     const step = (now: number) => {
       const t = Math.min(1, (now - start) / duration);
       const eased = 1 - Math.pow(1 - t, 3);
-      val.set(eased * 6);
+      val.set(eased * 3);
       if (t < 1) raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
@@ -235,14 +231,12 @@ function AnimatedSixCounter() {
 }
 
 /**
- * Awwwards-inspired Bento Trust & Reliability Section.
- * Features: 3D tilt + cursor flashlight bento cards, orbiting 6-industry radar,
- * magnetic security seal matrix, live verification micro-demos, and dual infinite marquees.
- * Zero fake reviews or invented metrics — strictly real PARTSPHERE workflows.
+ * Awwwards-inspired Bento Trust & Reliability Section focused strictly on:
+ * Air Conditioner (AC), Refrigerator (Fridge), and Washing Machine spare parts.
  */
 export function PlatformReliabilitySection() {
   const reduced = useReducedMotion();
-  const [hoveredIndustry, setHoveredIndustry] = useState<string>('Automotive');
+  const [hoveredIndustry, setHoveredIndustry] = useState<string>('Air Conditioner (AC)');
 
   return (
     <section
@@ -305,10 +299,10 @@ export function PlatformReliabilitySection() {
                   Universal Ecosystem
                 </div>
                 <div className="mt-4 flex items-baseline gap-3">
-                  <AnimatedSixCounter />
+                  <AnimatedApplianceCounter />
                   <div>
-                    <div className="font-display text-xl sm:text-2xl font-bold text-[#D9B77E]">Core Industries</div>
-                    <div className="text-xs text-[#CBD8D2] mt-0.5">Active database-driven taxonomy</div>
+                    <div className="font-display text-xl sm:text-2xl font-bold text-[#D9B77E]">Core Appliances</div>
+                    <div className="text-xs text-[#CBD8D2] mt-0.5">AC • Refrigerator • Washing Machine</div>
                   </div>
                 </div>
               </div>
@@ -355,20 +349,21 @@ export function PlatformReliabilitySection() {
                       onFocus={() => setHoveredIndustry(ind.name)}
                       aria-label={ind.name}
                       style={{ transform: `translate(${cx}px, ${cy}px)` }}
-                      className={`absolute z-20 flex h-10 w-10 items-center justify-center rounded-full border transition-all cursor-pointer ${
+                      className={`absolute z-20 flex h-14 w-14 flex-col items-center justify-center gap-0.5 rounded-2xl border transition-all cursor-pointer ${
                         active
-                          ? 'bg-[#D9B77E] border-white text-[#08181F] scale-110 shadow-[0_0_20px_rgba(217,183,126,0.6)]'
+                          ? 'bg-[#D9B77E] border-white text-[#08181F] scale-110 shadow-[0_0_24px_rgba(217,183,126,0.65)]'
                           : 'bg-[#102A35] border-[#35B7A1]/50 text-[#35B7A1] hover:border-[#D9B77E]'
                       }`}
                     >
-                      <Icon className="h-4 w-4" />
+                      <Icon className="h-4.5 w-4.5" />
+                      <span className="text-[9px] font-bold">{ind.short}</span>
                     </button>
                   );
                 })}
               </div>
 
               <p className="text-xs text-[#CBD8D2] leading-relaxed text-center">
-                Hover any orbiting node to inspect our 6 verified industry verticals — from Automotive to Industrial Machinery.
+                Hover any node to highlight our 3 dedicated home-appliance verticals — built exclusively for AC, Fridge &amp; Washing Machine repairs.
               </p>
             </TiltSpotlightCard>
           </motion.div>
@@ -392,14 +387,14 @@ export function PlatformReliabilitySection() {
                       <FolderTree className="h-4.5 w-4.5" />
                     </div>
                   </div>
-                  <h3 className="font-display text-lg font-bold text-[#102A35]">Multi-Industry Category Hierarchy</h3>
+                  <h3 className="font-display text-lg font-bold text-[#102A35]">AC, Fridge &amp; Washer Hierarchy</h3>
                   <p className="text-xs text-[#5A6B7C] leading-relaxed mt-2">
-                    Expandable database-driven tree unifying Automotive, Appliances, Electrical, and Industrial spare parts in one clean structure.
+                    Clean database-driven tree unifying Air Conditioner, Refrigerator, and Washing Machine spare parts in one fast searchable catalogue.
                   </p>
                 </div>
                 {/* Animated Micro-Demo: Cascading Tree */}
                 <div className="mt-5 flex flex-wrap items-center gap-1.5 text-[10px] font-mono font-bold">
-                  {['Category', 'Subcategory', 'Part SKU'].map((node, i) => (
+                  {['Appliance', 'Part Type', 'Model SKU'].map((node, i) => (
                     <span key={node} className="inline-flex items-center gap-1.5">
                       <motion.span
                         animate={reduced ? undefined : { opacity: [0.65, 1, 0.65] }}

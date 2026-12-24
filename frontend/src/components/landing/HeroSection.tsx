@@ -13,25 +13,25 @@ gsap.registerPlugin(ScrollTrigger);
 const IndustrialHeroScene3D = lazy(() => import('./IndustrialHeroScene3D'));
 
 const INDUSTRY_TAGS = [
-  'Automotive',
-  'AC & Cooling',
-  'Refrigeration',
-  'Home Appliances',
-  'Electrical',
-  'Industrial Machinery',
+  'Split & Window AC',
+  'Refrigerators & Freezers',
+  'Front-Load Washers',
+  'Top-Load Washers',
+  'Compressors & PCBs',
+  'Motors, Pumps & Sensors',
 ];
 
 /**
  * Drop a real local looping HD video at /public/assets/hero-industrial.mp4 and flip this path on.
- * Until then, a seamless 4-scene Ken Burns crossfading HD industrial reel plays with zero broken requests.
+ * Until then, a seamless 4-scene Ken Burns crossfading HD appliance reel plays with zero broken requests.
  */
 const HERO_VIDEO_URL: string | null = null;
 
 const REEL_SCENES = [
-  { src: '/assets/hero-engine.jpg', label: 'Precision Engine Assembly', alt: 'Automotive engine and precision spare parts' },
-  { src: '/assets/warehouse-parts.jpg', label: 'Structured Spare-Parts Warehouse', alt: 'Organized multi-industry spare parts inventory' },
-  { src: '/assets/cat-machinery.jpg', label: 'Industrial Machinery & Gears', alt: 'Machined industrial gears, bearings, and valves' },
-  { src: '/assets/workshop-inspection.jpg', label: 'Verified Part Inspection', alt: 'Technician inspecting verified spare components' },
+  { src: '/assets/cat-hvac.jpg', label: 'Air Conditioner (AC) Spare Parts', alt: 'AC compressor, copper coils, fan motors and cooling spare parts' },
+  { src: '/assets/cat-refrigerator.jpg', label: 'Refrigerator Spare Parts', alt: 'Refrigerator evaporator coils, thermostats, relays and gaskets' },
+  { src: '/assets/cat-washer.jpg', label: 'Washing Machine Spare Parts', alt: 'Washing machine stainless drums, drive motors, belts and PCBs' },
+  { src: '/assets/warehouse-parts.jpg', label: 'Appliance Parts Warehouse', alt: 'Organized AC, refrigerator and washing machine spare parts warehouse' },
 ];
 
 export function HeroSection() {
@@ -128,7 +128,7 @@ export function HeroSection() {
         {HERO_VIDEO_URL ? (
           <video
             src={HERO_VIDEO_URL}
-            poster="/assets/hero-engine.jpg"
+            poster="/assets/cat-hvac.jpg"
             autoPlay
             muted
             loop
@@ -225,7 +225,7 @@ export function HeroSection() {
             className="inline-flex items-center gap-2.5 rounded-full border border-[#35B7A1]/35 bg-[#0C222B]/80 backdrop-blur-md px-4 py-1.5 text-[11px] font-mono font-semibold uppercase tracking-[0.16em] text-[#35B7A1] mb-6"
           >
             <span className="h-1.5 w-1.5 rounded-full bg-[#D9B77E] animate-pulse" />
-            Sphere Parts • Verified Parts. Trusted Supply.
+            Sphere Parts • AC, Fridge &amp; Washing Machine Spares
           </motion.div>
 
           {/* Single-glyph staggered character headline — zero duplicate text */}
@@ -244,7 +244,7 @@ export function HeroSection() {
             transition={{ duration: 0.68, delay: 0.56, ease: EASE_PREMIUM }}
             className="mt-6 text-base sm:text-lg text-[#D2DFDA] max-w-2xl leading-relaxed"
           >
-            One universal spare-parts platform connecting verified technicians, admin-reviewed suppliers, multi-industry inventory, and fully traceable fulfilment.
+            One dedicated spare-parts platform built exclusively for <strong className="text-white">Air Conditioners, Refrigerators &amp; Washing Machines</strong> — connecting verified technicians, admin-reviewed suppliers, isolated stock ledgers, and fully traceable fulfilment.
           </motion.p>
 
           <motion.div

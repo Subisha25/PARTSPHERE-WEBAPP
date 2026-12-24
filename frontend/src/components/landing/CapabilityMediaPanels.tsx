@@ -17,40 +17,40 @@ interface ShowcasePanel {
 
 const SHOWCASE_PANELS: ShowcasePanel[] = [
   {
-    id: 'automotive',
+    id: 'ac-parts',
     index: '01',
-    title: 'Automotive Spare Parts',
-    subtitle: 'Cars • Bikes • Commercial',
-    description: 'Searchable catalogue, engine & braking components, verified supplier sourcing, and documented order dispatch.',
-    tags: ['Our Stock', 'Supplier Stock', 'Inspection Photos'],
-    poster: '/assets/hero-engine.jpg',
-  },
-  {
-    id: 'hvac-cooling',
-    index: '02',
-    title: 'AC & Refrigeration Parts',
-    subtitle: 'HVAC & Cooling Systems',
-    description: 'Compressors, outdoor fan motors, evaporator coils, thermostats, and flare fittings linked to real subcategories.',
-    tags: ['Compressors', 'Fan Motors', 'Thermostats'],
+    title: 'Air Conditioner (AC) Parts',
+    subtitle: 'Split • Window • Inverter AC',
+    description: 'Rotary & inverter compressors, outdoor fan motors, blower wheels, copper coils, capacitors, and swing motors ready to source.',
+    tags: ['Compressors', 'Fan Motors', 'Capacitors'],
     poster: '/assets/cat-hvac.jpg',
   },
   {
-    id: 'appliances',
+    id: 'fridge-parts',
+    index: '02',
+    title: 'Refrigerator (Fridge) Parts',
+    subtitle: 'Single • Double Door • Freezer',
+    description: 'Hermetic compressors, evaporator coils, thermostats, defrost timers, bi-metal sensors, relays, and door gaskets.',
+    tags: ['Thermostats', 'Evaporators', 'Relays & OLP'],
+    poster: '/assets/cat-refrigerator.jpg',
+  },
+  {
+    id: 'washer-parts',
     index: '03',
-    title: 'Home Appliance Parts',
-    subtitle: 'Washers • Kitchen • Cooling',
-    description: 'Drums, drive motors, belts, drain pumps, and electronic control boards sourced through verified suppliers.',
-    tags: ['Multi-Item Request', 'Photo Proof', 'Manual Entry'],
+    title: 'Washing Machine Parts',
+    subtitle: 'Front Load • Top Load • Semi',
+    description: 'Stainless drums, drive motors, gearboxes, drain pumps, inlet valves, ribbed belts, shock absorbers, and door locks.',
+    tags: ['Drums & Belts', 'Drain Pumps', 'Inlet Valves'],
     poster: '/assets/cat-washer.jpg',
   },
   {
-    id: 'industrial',
+    id: 'pcb-controls',
     index: '04',
-    title: 'Industrial Machinery Parts',
-    subtitle: 'Heavy Equipment & Plant',
-    description: 'Helical gears, precision ball bearings, hydraulic valves, and seals managed via Excel bulk import and strict stock ledgers.',
-    tags: ['Excel Bulk Import', 'Auto Stock Sync', 'Audit Trail'],
-    poster: '/assets/cat-machinery.jpg',
+    title: 'Control PCBs & Sensors',
+    subtitle: 'Shared Appliance Electronics',
+    description: 'Inverter PCBs, relay boards, thermistors, display panels, and wiring harnesses tracked via Excel bulk import and dual stock ledgers.',
+    tags: ['Inverter PCBs', 'Sensors', 'Dual Stock Sync'],
+    poster: '/assets/warehouse-parts.jpg',
   },
 ];
 
@@ -69,11 +69,11 @@ export function CapabilityMediaPanels() {
           <div>
             <SectionEyebrow>Domain Capabilities</SectionEyebrow>
             <h2 className="font-display text-3xl sm:text-4xl lg:text-[42px] font-bold text-[#102A35] leading-[1.08] tracking-[-0.025em] mt-4">
-              Built for Real Industrial Operations.
+              Built for AC, Fridge &amp; Washer Service Teams.
             </h2>
           </div>
           <p className="text-sm text-[#5A6B7C] max-w-md leading-relaxed">
-            Hover any panel to inspect motion previews and see how Sphere Parts structures sourcing, inventory, and verification across domains.
+            Hover any panel to inspect motion previews and see how Sphere Parts organizes sourcing, inventory, and verification for home appliances.
           </p>
         </div>
 

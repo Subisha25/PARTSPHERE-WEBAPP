@@ -39,9 +39,9 @@ const WORKFLOW_CARDS = [
     phase: 'CATALOGUE',
     Icon: Boxes,
     title: 'Product Catalogue & Categories',
-    summary: 'Dynamic Category → Subcategory → Part hierarchy with Excel bulk import.',
-    text: 'Organize parts across every industry with separate Our Stock and Supplier Stock ownership, multi-image uploads, searchable filters, and validated Excel import.',
-    points: ['Expandable DB categories', 'Our Stock vs. Supplier Stock', 'Excel preview & validation'],
+    summary: 'AC, Fridge & Washing Machine hierarchy with Excel bulk import.',
+    text: 'Organize compressors, PCBs, drums, motors, coils, and sensors under separate Our Stock and Supplier Stock ownership with multi-image uploads and validated Excel import.',
+    points: ['AC / Fridge / Washer tree', 'Our Stock vs. Supplier Stock', 'Excel preview & validation'],
     floatClass: 'sp-float-b',
     delay: '0.55s',
     waveOffset: 'lg:mt-7',
@@ -209,7 +209,7 @@ export function HowItWorksSection() {
         {WORKFLOW_VIDEO_URL ? (
           <video
             src={WORKFLOW_VIDEO_URL}
-            poster="/assets/cat-machinery.jpg"
+            poster="/assets/cat-hvac.jpg"
             autoPlay
             muted
             loop
@@ -218,7 +218,7 @@ export function HowItWorksSection() {
           />
         ) : (
           <img
-            src="/assets/cat-machinery.jpg"
+            src="/assets/cat-hvac.jpg"
             alt=""
             className="w-full h-full object-cover opacity-22 sp-kenburns"
           />

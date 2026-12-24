@@ -39,10 +39,10 @@ const MILESTONES: Milestone[] = [
     step: '01',
     label: 'Request',
     cuteTag: 'AI Scan',
-    shortTitle: 'Snap & Request Any Part',
+    shortTitle: 'Snap & Request AC / Fridge / Washer Part',
     actor: 'Verified Technician',
     mood: 'scan',
-    detail: 'Multi-item requirement submitted by a verified technician with category, specs, and clear reference photos.',
+    detail: 'Submit compressors, inverter PCBs, fan motors, drums, thermostats, or drain pumps with model specs and clear reference photos.',
     proof: 'PR-YYYYMMDD-XXXXX',
     accent: '#35B7A1',
     icon: ClipboardList,
@@ -184,7 +184,7 @@ export function OrderJourneySection() {
                 </span>{' '}
                 in Action.
                 <span className="block text-[#147D72] text-2xl sm:text-3xl lg:text-[34px] font-bold mt-1.5">
-                  Every Order. Animated. Evidence-Backed.
+                  AC, Fridge &amp; Washing Machine Order Flow.
                 </span>
               </h2>
             </Reveal>
