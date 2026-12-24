@@ -1,0 +1,249 @@
+[
+  {
+    "number": 1,
+    "slug": "public-marketing-website-landing-portal",
+    "name": "Public Marketing Website & Landing Portal",
+    "fields": {
+      "purpose": "Showcase the multi-industry SPHERE PARTS platform, explain the verified sourcing workflow, and route technicians and suppliers to registration or sign in.",
+      "available features": "Floating adaptive navbar, 4-scene Ken Burns hero reel, pinned GSAP narrative intro, 6-industry expanding categories accordion, 6-card 3D flip workflow, 2×2 capability panels, supplier ecosystem section, 6-step sourcing flow, scroll-linked order journey, animated reliability counter, interactive Canvas particle wave CTA footer.",
+      "how it works": "Pure client-side React page (LandingPage.tsx) using framer-motion (<MotionConfig reducedMotion=\"user\">) and gsap + ScrollTrigger with static imagery from frontend/public/assets/.",
+      "user interactions": "Section anchor scrolling, hover/tap 3D flip cards, category accordion expansion, canvas pointer ripples, CTA navigation (/register, /supplier-register, /login).",
+      "inputs / outputs": "None (zero API calls).",
+      "database tables": "None.",
+      "api endpoints": "None (GET /api/v1/theme called globally by ThemeProvider).",
+      "accessible roles": "Public (all visitors).",
+      "note": "HERO_VIDEO_URL and WORKFLOW_VIDEO_URL are null slots reserved for future videos. Four older landing components (CapabilitiesSection, PlatformTrustSection, VerifiedNetworkSection, WhyPartsphereSection) remain unused on disk."
+    }
+  },
+  {
+    "number": 2,
+    "slug": "authentication-sessions-account-activation",
+    "name": "Authentication, Sessions & Account Activation",
+    "fields": {
+      "purpose": "Provide secure token-based login/logout for SUPER_ADMIN and TECHNICIAN while strictly blocking VENDOR, and enable email-link password setup for newly provisioned/approved technicians.",
+      "features": "Email/password sign in, Sanctum bearer token with abilities (admin:*/technician:*), session bootstrap (/auth/me), logout, 72-hour SHA-256 activation token validation & activation.",
+      "how it works": "AuthController::login checks lowercase email + Hash::check, denies VENDOR & inactive users (403), logs audit event, and issues a Sanctum token. AccountActivationController validates SHA-256 hash, checks expiry (410), updates password, revokes old tokens, and marks activated_at.",
+      "inputs / outputs": "Login (email, password, optional device_name → { token, user }); Activate (token, password, password_confirmation → { email }).",
+      "tables": "users, personal_access_tokens, audit_logs.",
+      "endpoints": "POST /auth/login, GET /auth/me, POST /auth/logout, GET /auth/activation/{token}, POST /auth/activate.",
+      "roles": "Public (login/activate), SUPER_ADMIN & TECHNICIAN (me/logout).",
+      "workflow": "Login → store token in localStorage → attach Bearer header via Axios → 401 auto-clears session → Logout deletes current token."
+    }
+  },
+  {
+    "number": 3,
+    "slug": "mobile-otp-verification-service",
+    "name": "Mobile OTP Verification Service",
+    "fields": {
+      "purpose": "Verify Indian 10-digit mobile numbers during technician registration under environment-aware policy modes.",
+      "features": "4 policy modes (REQUIRED, BLOCKED_CONFIG_REQUIRED, LOCAL_DEV_OTP, DEFERRED), bcrypt-hashed 6-digit OTPs, 5-minute expiry, 5 max attempts, resend cooldown (15s local dev / 60s default), single-use 64-char verification token (30-min expiry).",
+      "how it works": "SmsOtpService normalizes +91/91 prefixes, invalidates older unverified OTPs, dispatches via http, local_test (storage/logs/otp-local.log), local_dev_ui (returns dev_otp in local env), or disabled (503).",
+      "inputs / outputs": "Send (mobile, purpose=TECHNICIAN_REGISTRATION); Verify (mobile, otp → { otp_verification_token }).",
+      "tables": "otp_verifications, users, audit_logs.",
+      "endpoints": "GET /auth/registration-config, POST /otp/send, POST /otp/verify.",
+      "roles": "Public.",
+      "workflow": "Fetch config → (if otp_required) Send OTP → Enter 6 digits → Verify → Pass otp_verification_token into registration."
+    }
+  },
+  {
+    "number": 4,
+    "slug": "technician-onboarding-kyc-verification",
+    "name": "Technician Onboarding & KYC Verification",
+    "fields": {
+      "purpose": "Register workshops/technicians and enforce Super Admin KYC approval before granting parts-request and ordering privileges.",
+      "features": "4-step registration wizard with optional Leaflet map coordinates (latitude, longitude, selected_address), 5 mandatory document slots (WORKSHOP_FRONT, VISITING_CARD, IDENTITY_PROOF, ADDRESS_PROOF, LIVE_SELFIE), camera-only live selfie enforcement, private storage with SHA-256 hash, document review decisions, status transition state machine, pre-verified admin creation with activation link email.",
+      "how it works": "Registration creates User + TechnicianProfile (PENDING). Technicians upload docs while PENDING or MORE_INFO_REQUIRED and submit (UNDER_REVIEW). Super Admin reviews docs and transitions status (VERIFIED, MORE_INFO_REQUIRED, REJECTED, SUSPENDED, UNDER_REVIEW). verified.technician middleware enforces VERIFIED.",
+      "inputs / outputs": "Registration details, GSTIN, workshop address, map coords, 5 files (<= 5 MB), review status/notes, transition reason.",
+      "tables": "users, technician_profiles, technician_documents, technician_verifications, notifications, audit_logs.",
+      "endpoints": "POST /auth/register-technician, GET /technician/verification, POST /technician/documents, GET /technician/documents/{doc}/file, POST /technician/verification/submit, GET /technician/parts-requests/access-check, GET /admin/technicians, POST /admin/technicians, GET /admin/technicians/pending, GET /admin/technicians/{profile}, GET /admin/technicians/{profile}/documents/{doc}/file, POST /admin/technicians/{profile}/documents/{doc}/review, POST /admin/technicians/{profile}/status.",
+      "roles": "Public (register), TECHNICIAN (self-verification), SUPER_ADMIN (create/review/approve/reject/suspend).",
+      "workflow": "Register → Upload 5 docs (camera selfie) → Submit (UNDER_REVIEW) → Admin reviews docs → Admin approves (VERIFIED) → Technician unlocks sourcing & orders."
+    }
+  },
+  {
+    "number": 5,
+    "slug": "supplier-vendor-management-verification",
+    "name": "Supplier (Vendor) Management & Verification",
+    "fields": {
+      "purpose": "Maintain a vetted directory of external spare-parts suppliers managed solely by Super Admin — without any vendor login accounts.",
+      "features": "Public 3-field supplier application (SUP-YYYY-XXXXX, PENDING), admin direct creation (VERIFIED), edit profile, physical visit logging (4-point checklist), private document uploads (5 types), combined Verify-with-Details modal (address, shop toggle, photo/proof uploads, email notification), status transition matrix, supplier detail view (KPIs, supplied parts, stock history, related orders).",
+      "how it works": "Self-registration validates unique mobile/email and creates a Vendor record with no User row. Admin reviews and verifies/rejects; verified vendors become selectable for SUPPLIER_STOCK parts and procurement POs.",
+      "tables": "vendors, vendor_documents, vendor_visits, vendor_stock, purchase_orders, notifications, audit_logs.",
+      "endpoints": "POST /suppliers/register, POST /vendors/register, GET /admin/vendors, POST /admin/vendors, GET /admin/vendors/{vendor}, PUT /admin/vendors/{vendor}, POST /admin/vendors/{vendor}/status, POST /admin/vendors/{vendor}/verify-details, POST /admin/vendors/{vendor}/visits, POST /admin/vendors/{vendor}/documents, GET /admin/vendors/{vendor}/documents/{doc}/file.",
+      "roles": "Public (apply), SUPER_ADMIN (all management). VENDOR role strictly blocked.",
+      "workflow": "Public apply (PENDING) OR Admin create (VERIFIED) → Optional visit/doc upload → Admin verify/reject (VERIFIED/REJECTED) → Email sent → Eligible for POs & supplier stock."
+    }
+  },
+  {
+    "number": 6,
+    "slug": "universal-categories-subcategories",
+    "name": "Universal Categories & Subcategories",
+    "fields": {
+      "purpose": "Organize parts across multiple industries using a self-referencing 2-level hierarchy (part_categories.parent_id).",
+      "features": "Hierarchical category tree API, main category CRUD, subcategory CRUD (scoped to top-level parent), active/inactive toggle, denormalized name sync to parts.category_name / parts.subcategory_name, seeded 7 industries / 46 subcategories (CategorySubcategorySeeder).",
+      "tables": "part_categories, parts, audit_logs.",
+      "endpoints": "GET /categories/tree, GET /admin/category-tree, GET/POST /admin/categories-main, GET/POST /admin/subcategories, PUT /admin/categories/{category}, POST /admin/categories/{category}/toggle.",
+      "roles": "Public (active tree), SUPER_ADMIN (CRUD & inactive view).",
+      "workflow": "Create main category → Create subcategory under parent → Select/inline-create in SPHERE PARTS or technician requests."
+    }
+  },
+  {
+    "number": 7,
+    "slug": "universal-sphere-parts-catalogue-bulk-excel-import",
+    "name": "Universal SPHERE PARTS Catalogue & Bulk Excel Import",
+    "fields": {
+      "purpose": "Central multi-industry spare-parts catalogue replacing automotive-only constraints, with stock-source tracking, multi-image galleries, and bulk .xlsx import.",
+      "features": "Multi-filter search (category, subcategory, condition, part_source, stock_status, vendor_id, active_only), create/edit parts, OUR_STOCK vs SUPPLIER_STOCK source binding, automatic stock_status sync (IN_STOCK / LOW_STOCK / OUT_OF_STOCK), manual disable flag, stock adjustments (ADD/REDUCE/DAMAGED), multi-image upload (1–10 JPG/PNG/WEBP, 5 MB each), image delete/stream, technician active catalogue view (hides purchase_price & vendor), 3-step Excel Bulk Import (template → preview → confirm).",
+      "tables": "parts, part_categories, vendors, warehouse_stock, vendor_stock, stock_movements, audit_logs.",
+      "endpoints": "GET/POST /admin/sphere-parts, GET/PUT /admin/sphere-parts/{part}, POST /admin/sphere-parts/{part}/stock, POST /admin/sphere-parts/{part}/images, DELETE /admin/sphere-parts/{part}/images/{imageId}, GET /admin/sphere-parts/{part}/images/{imageId}, GET /admin/sphere-parts/import/template, POST /admin/sphere-parts/import/preview, POST /admin/sphere-parts/import/confirm, GET /technician/catalogue/active.",
+      "roles": "SUPER_ADMIN (full CRUD/import), TECHNICIAN (read-only active catalogue).",
+      "workflow (bulk import)": "Download 2-sheet .xlsx template → Fill rows (17 cols, 8 mandatory) → Upload to preview → Review valid/error counts → Confirm import (per-row DB transactions)."
+    }
+  },
+  {
+    "number": 8,
+    "slug": "legacy-vehicle-compatibility-catalogue",
+    "name": "Legacy Vehicle Compatibility Catalogue",
+    "fields": {
+      "purpose": "Preserve backward compatibility with Phase 3 automotive-specific brand/model/variant/fitment records.",
+      "features": "CRUD for vehicle brands, models, variants (year range, fuel, transmission, engine code), legacy automotive parts (unique(brand, part_number)), and part-to-vehicle compatibility matrix (engine_compatibility, chassis_compatibility, fitment notes).",
+      "tables": "vehicle_brands, vehicle_models, vehicle_variants, part_categories, parts, part_compatibilities.",
+      "endpoints": "GET/POST /admin/categories, GET/POST /admin/vehicle-brands, GET/POST /admin/vehicle-models, GET/POST /admin/vehicle-variants, GET/POST /admin/parts, PUT /admin/parts/{part}, GET /admin/parts/{part}/photo, GET/POST /admin/compatibilities, DELETE /admin/compatibilities/{compatibility}, GET /technician/reference-data.",
+      "roles": "SUPER_ADMIN (manage), TECHNICIAN (read reference data).",
+      "note": "/admin/parts in the React router now points to SpherePartsPage, leaving the parts tab inside AdminCataloguePage unlinked."
+    }
+  },
+  {
+    "number": 9,
+    "slug": "dual-inventory-management-movement-ledger",
+    "name": "Dual Inventory Management & Movement Ledger",
+    "fields": {
+      "purpose": "Maintain strict separation between PARTSPHERE-owned warehouse inventory and external supplier-reported stock, with an immutable ledger of every movement.",
+      "features": "Warehouse receive (weighted average cost price, rack/SKU batch, reorder level), warehouse adjustment (ADJUSTMENT_IN, ADJUSTMENT_OUT, DAMAGED_MARK), supplier stock mapping (AVAILABLE, LOW, OUT_OF_STOCK, UNVERIFIED), low-stock filter, immutable movement ledger (latest 150 records).",
+      "stock ownership rule": "available_quantity = max(0, quantity_on_hand - quantity_reserved - quantity_damaged) for warehouse stock. Supplier stock is never added to warehouse totals until purchased, received, and inspected via Module 12.",
+      "tables": "warehouse_stock, vendor_stock, stock_movements, parts, audit_logs.",
+      "endpoints": "GET /admin/inventory/warehouse, POST /admin/inventory/warehouse/receive, POST /admin/inventory/warehouse/adjust, GET /admin/inventory/movements, GET/POST /admin/inventory/vendor.",
+      "roles": "SUPER_ADMIN only."
+    }
+  },
+  {
+    "number": 10,
+    "slug": "parts-requests-multi-item-universal-sourcing",
+    "name": "Parts Requests (Multi-Item Universal Sourcing)",
+    "fields": {
+      "purpose": "Allow verified technicians to request 1–25 universal or automotive spare parts per request, matched to the catalogue or manually entered, with photographic evidence.",
+      "features": "Multi-item request creation (PR-YYYYMMDD-XXXXX), urgency levels (LOW|NORMAL|HIGH|URGENT), expected budget, remarks, delivery contact/address, item photos (reference_image, damaged_part, part_label), admin status management (8 states), item-to-catalogue matching, stock hints (warehouse + verified vendors only).",
+      "tables": "parts_requests, parts_request_items, parts, warehouse_stock, vendor_stock, notifications, audit_logs.",
+      "endpoints": "GET/POST /technician/parts-requests, GET /technician/parts-requests/{pr}, POST /technician/parts-requests/{pr}/items/{item}/photo, GET /parts-requests/{pr}/items/{item}/photos/{photoId}, GET /admin/parts-requests, GET /admin/parts-requests/{pr}, POST /admin/parts-requests/{pr}/status, POST /admin/parts-requests/{pr}/items/{item}/match-part.",
+      "roles": "TECHNICIAN (verified only — own requests), SUPER_ADMIN (all requests)."
+    }
+  },
+  {
+    "number": 11,
+    "slug": "quotations-revisions",
+    "name": "Quotations & Revisions",
+    "fields": {
+      "purpose": "Issue itemized, GST-calculated price quotations to technicians in response to parts requests, supporting negotiation via revisions.",
+      "features": "Auto-numbered QT-YYYYMMDD-R{rev}-XXXX, line-item GST calculation, courier charges, discount amount, configurable validity (quotation_validity_days, default 7), DRAFT or immediate SENT, revision chain (parent_quotation_id), actual part photos per line item, technician responses (ACCEPT, DECLINE, REQUEST_REVISION).",
+      "calculation formula": "Per line: base = round(qty × unit_price, 2), gst = round(base × gst_rate / 100, 2), line_total = round(base + gst, 2). Quote: grand_total = max(0, round(subtotal + gst_total + courier_charges - discount_amount, 2)).",
+      "tables": "quotations, quotation_items, parts_requests, orders, order_items, invoices, notifications, audit_logs.",
+      "endpoints": "GET/POST /admin/quotations, POST /admin/quotations/{q}/items/{item}/photo, GET /quotations/{q}/items/{item}/photos/{photoId}, GET /technician/quotations, POST /technician/quotations/{q}/respond.",
+      "roles": "SUPER_ADMIN (create/view/photos), TECHNICIAN (verified only — view non-draft own quotes & respond)."
+    }
+  },
+  {
+    "number": 12,
+    "slug": "supplier-procurement-purchase-orders-vendor-payments",
+    "name": "Supplier Procurement (Purchase Orders & Vendor Payments)",
+    "fields": {
+      "purpose": "Manage outgoing purchase orders issued to verified suppliers, outgoing vendor payments, and goods-receipt inspection into warehouse stock.",
+      "features": "PO creation (PO-YYYYMMDD-XXXX, verified vendors only, optional link to parts_request_id), PO status transitions (REQUESTED, VENDOR_CONTACTED, PURCHASED, RECEIVED, REJECTED, terminal INSPECTED), vendor payment recording (UPI/Bank/Cash + optional receipt), receive & inspect workflow (computes delta accepted_quantity and pushes units into warehouse_stock via StockService::receiveIntoWarehouse).",
+      "tables": "purchase_orders, purchase_order_items, vendor_payments, warehouse_stock, stock_movements, notifications, audit_logs.",
+      "endpoints": "GET/POST /admin/procurement, POST /admin/procurement/{po}/status, POST /admin/procurement/{po}/payments, POST /admin/procurement/{po}/inspect.",
+      "roles": "SUPER_ADMIN only."
+    }
+  },
+  {
+    "number": 13,
+    "slug": "orders-management-timeline",
+    "name": "Orders Management & Timeline",
+    "fields": {
+      "purpose": "Track confirmed orders created 1:1 from accepted quotations through payment, packing, dispatch, delivery, completion, or dispute.",
+      "features": "Atomic order creation (ORD-YYYYMMDD-XXXXX, initial status PAYMENT_PENDING), automatic stock handling (reserveForOrder for OUR_STOCK, adjustSupplierStock(-qty) for SUPPLIER_STOCK), rich admin order detail view with derived suppliers list and chronological lifecycle timeline.",
+      "tables": "orders, order_items, quotations, warehouse_stock, vendor_stock, stock_movements, invoices, payments, shipments, packing_evidence, delivery_evidence, disputes.",
+      "endpoints": "GET /admin/orders, GET /admin/orders/{order}, GET /technician/orders.",
+      "roles": "SUPER_ADMIN (all orders + full detail), TECHNICIAN (verified only — own orders)."
+    }
+  },
+  {
+    "number": 14,
+    "slug": "offline-payments-manual-verification",
+    "name": "Offline Payments & Manual Verification",
+    "fields": {
+      "purpose": "Support B2B offline payments (UPI, Bank Transfer, Cash) with strict human-in-the-loop bank-statement verification — payments are never auto-verified.",
+      "features": "Admin-configurable payment method toggles (payment_upi_enabled, payment_bank_transfer_enabled, payment_cash_enabled), unique (payment_method, transaction_reference) constraint (409 on duplicate), optional receipt screenshot upload/stream, Super Admin verify/reject decision (bank_statement_reference required on verify; notes required on reject), immutable payment_verifications audit history.",
+      "tables": "payments, payment_verifications, orders, invoices, settings, notifications, audit_logs.",
+      "endpoints": "GET /payment-methods, POST /technician/orders/{order}/payments, GET /admin/payments, POST /admin/payments/{payment}/verify, GET /payments/{payment}/screenshot.",
+      "roles": "TECHNICIAN (verified — submit own), SUPER_ADMIN (list/verify/reject), both (stream authorized receipt & view enabled methods)."
+    }
+  },
+  {
+    "number": 15,
+    "slug": "proforma-final-tax-invoices-dompdf",
+    "name": "Proforma & Final Tax Invoices (DomPDF)",
+    "fields": {
+      "purpose": "Generate compliant, immutable PDF invoices separating pre-payment orders (PROFORMA) from verified paid tax invoices (FINAL).",
+      "features": "Idempotent per (order_id, invoice_type), customizable prefixes (PS-PI- / PS-INV-), frozen JSON company_snapshot and buyer_snapshot, HSN codes copied from parts, FINAL invoices marked PAID and is_locked = true, DomPDF A4 portrait rendering (resources/views/pdf/invoice.blade.php), automatic regeneration if PDF file missing on disk.",
+      "tables": "invoices, invoice_items, orders, settings.",
+      "endpoints": "GET /admin/invoices, GET /technician/invoices, GET /invoices/{invoice}/pdf.",
+      "roles": "SUPER_ADMIN (all), TECHNICIAN (verified — own)."
+    }
+  },
+  {
+    "number": 16,
+    "slug": "fulfilment-packing-evidence-courier-dispatch",
+    "name": "Fulfilment — Packing Evidence, Courier & Dispatch",
+    "fields": {
+      "purpose": "Document pre-dispatch verification and dispatch orders with courier tracking while deducting reserved warehouse stock.",
+      "features": "Packing evidence upload (ACTUAL_PART_PHOTO, PACKAGE_PHOTO, PACKING_VIDEO up to 50 MB) with 4 verification flags (part_verified, part_number_verified, quantity_verified, condition_verified), transitions PAYMENT_VERIFIED → PACKING, courier dispatch (courier_company, tracking_number, dispatch_date, estimated_delivery_date), warehouse stock deduction (skips SUPPLIER_STOCK), links packing evidence to shipment, notifies technician.",
+      "tables": "packing_evidence, shipments, orders, warehouse_stock, stock_movements, notifications, audit_logs.",
+      "endpoints": "GET /admin/packing-evidence, POST /admin/orders/{order}/packing-evidence, GET /packing-evidence/{evidence}/file, GET /admin/shipments, POST /admin/orders/{order}/dispatch.",
+      "roles": "SUPER_ADMIN (manage/upload/dispatch), TECHNICIAN (stream own packing evidence)."
+    }
+  },
+  {
+    "number": 17,
+    "slug": "delivery-evidence-unboxing-confirmation",
+    "name": "Delivery Evidence, Unboxing & Confirmation",
+    "fields": {
+      "purpose": "Collect recipient unboxing proof and finalize order completion.",
+      "features": "Upload UNBOXING_VIDEO (up to 50 MB), RECEIVED_PART_PHOTO, or PACKAGE_CONDITION_PHOTO; confirm delivery (requires >= 1 evidence file and accepted quantity_ok & condition_ok); marks shipment DELIVERED and order COMPLETED; notifies Super Admins.",
+      "tables": "delivery_evidence, shipments, orders, notifications, audit_logs.",
+      "endpoints": "GET /admin/delivery-evidence, POST /technician/orders/{order}/delivery-evidence, POST /technician/orders/{order}/confirm-delivery, GET /delivery-evidence/{evidence}/file.",
+      "roles": "TECHNICIAN (verified — upload/confirm own), SUPER_ADMIN (view all/stream)."
+    }
+  },
+  {
+    "number": 18,
+    "slug": "discrepancy-claims-dispute-management",
+    "name": "Discrepancy Claims / Dispute Management",
+    "fields": {
+      "purpose": "Enable technicians to formally report damaged, wrong, or missing parts and allow Super Admin to track resolution decisions.",
+      "features": "Dispute creation (DSP-YYYYMMDD-XXXX, reasons: WRONG_PART, DAMAGED_PART, MISSING_QUANTITY, INCORRECT_QUANTITY, DISPATCH_MISTAKE, OTHER, description >= 10 chars, optional 20 MB evidence file), moves order to DISPUTED, admin resolution statuses (UNDER_REVIEW, EVIDENCE_REQUESTED, RESOLVED_REPLACEMENT, RESOLVED_REFUND, REJECTED, CLOSED) with resolution notes, email notifications both ways.",
+      "tables": "disputes, orders, notifications, audit_logs.",
+      "endpoints": "GET /technician/disputes, POST /technician/orders/{order}/disputes, GET /admin/disputes, POST /admin/disputes/{dispute}/resolve.",
+      "roles": "TECHNICIAN (verified — raise/list own), SUPER_ADMIN (list/resolve). (Note: No streaming endpoint for dispute evidence currently exists.)"
+    }
+  },
+  {
+    "number": 19,
+    "slug": "governance-dashboards-reports-audit-logs-notifications-email-profile-security-settings",
+    "name": "Governance — Dashboards, Reports, Audit Logs, Notifications/Email, Profile/Security & Settings",
+    "fields": {
+      "purpose": "Provide operational visibility, compliance auditing, communications, user self-service security, and runtime configuration.",
+      "sub-features": "Admin Dashboard: 22 KPI counters, Recharts warehouse/vendor stock split & 6-stage request pipeline, 8 recent audit logs, DB summary. Technician Dashboard: Verification badge, 5 KPI counters, 5 recent notifications. Reports (12 types): technicians, vendors, inventory, stock-movements, parts-requests, quotations, procurement, orders, payments, invoices, shipments, disputes with from/to/search, 500-row cap, and CSV download (export=csv). Audit Logs: Paginated searchable log viewer filterable by module. Module Status Diagnostics: /admin/module-status/{module} inspecting 24 module table groups (legacy Phase 1 diagnostic). Notifications & Email: In-app list (latest 50), mark single/all read, 20 email-enabled events via PartsphereNotificationMail (emails/notification.blade.php), delivery status tracking (PENDING, QUEUED, SENT, LOGGED, FAILED, SKIPPED), SMTP diagnostics (GET /admin/mail/status), and test email (POST /admin/mail/test). Profile & Security: Edit name/email/mobile (requires current_password on email/mobile change), avatar upload/delete/stream (<= 3 MB), change password (revokes other tokens, clears must_change_password), active Sanctum sessions viewer, 25 login/security history entries, revoke other sessions. Settings & Theme: Key/value system settings CRUD, public /theme colors, admin PUT /theme (6-digit hex codes).",
+      "tables": "settings, audit_logs, notifications, users, personal_access_tokens (+ aggregate reads across domain tables).",
+      "roles": "SUPER_ADMIN (admin dashboard, reports, audit logs, settings, theme, mail diagnostics, module status, profile, notifications), TECHNICIAN (tech dashboard, profile, notifications)."
+    }
+  }
+]

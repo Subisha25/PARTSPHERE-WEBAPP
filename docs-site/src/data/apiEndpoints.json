@@ -1,0 +1,1272 @@
+[
+  {
+    "group": "2. Public & Health Endpoints",
+    "method": "GET",
+    "path": "/health",
+    "auth": "api",
+    "purpose": "Health & DB check",
+    "params": "None",
+    "response": "200/503 { app, version, phase: 7, database_connected, database_driver, timestamp }",
+    "screen": "Diagnostics"
+  },
+  {
+    "group": "2. Public & Health Endpoints",
+    "method": "GET",
+    "path": "/theme",
+    "auth": "api",
+    "purpose": "Public theme colors",
+    "params": "None",
+    "response": "200 { primary_color, accent_color } (reads settings)",
+    "screen": "ThemeContext"
+  },
+  {
+    "group": "2. Public & Health Endpoints",
+    "method": "GET",
+    "path": "/categories/tree",
+    "auth": "api",
+    "purpose": "Public active category tree",
+    "params": "?include_inactive (ignored if unauth)",
+    "response": "200 nested part_categories",
+    "screen": "TechnicianRequestsPage"
+  },
+  {
+    "group": "2. Public & Health Endpoints",
+    "method": "POST",
+    "path": "/vendors/register, /suppliers/register",
+    "auth": "$registerLimit",
+    "purpose": "Public supplier application (no login)",
+    "params": "full_name, email, mobile",
+    "response": "201 { id, vendor_code, full_name, status } (vendors, notifications, audit_logs)",
+    "screen": "VendorRegisterPage"
+  },
+  {
+    "group": "2. Public & Health Endpoints",
+    "method": "GET",
+    "path": "/auth/activation/{token}",
+    "auth": "30/min",
+    "purpose": "Validate activation link",
+    "params": "Path {token}",
+    "response": "200 { name, email, expires_at }, 404, 410",
+    "screen": "ActivateAccountPage"
+  },
+  {
+    "group": "2. Public & Health Endpoints",
+    "method": "POST",
+    "path": "/auth/activate",
+    "auth": "$registerLimit",
+    "purpose": "Set password & activate",
+    "params": "token, password, password_confirmation",
+    "response": "200 { email } (updates users, revokes tokens)",
+    "screen": "ActivateAccountPage"
+  },
+  {
+    "group": "2. Public & Health Endpoints",
+    "method": "GET",
+    "path": "/auth/registration-config",
+    "auth": "api",
+    "purpose": "Get OTP policy mode",
+    "params": "None",
+    "response": "200 { mode, otp_required, registration_allowed, dev_otp_visible }",
+    "screen": "TechnicianRegisterPage"
+  },
+  {
+    "group": "2. Public & Health Endpoints",
+    "method": "POST",
+    "path": "/otp/send",
+    "auth": "$otpSendLimit",
+    "purpose": "Send 6-digit OTP",
+    "params": "mobile, purpose?",
+    "response": "200 (includes dev_otp in local dev only), 409, 422, 429, 503",
+    "screen": "TechnicianRegisterPage"
+  },
+  {
+    "group": "2. Public & Health Endpoints",
+    "method": "POST",
+    "path": "/otp/verify",
+    "auth": "$otpVerifyLimit",
+    "purpose": "Verify 6-digit OTP",
+    "params": "mobile, otp, purpose?",
+    "response": "200 { otp_verification_token }, 422, 429",
+    "screen": "TechnicianRegisterPage"
+  },
+  {
+    "group": "2. Public & Health Endpoints",
+    "method": "POST",
+    "path": "/auth/login",
+    "auth": "$registerLimit",
+    "purpose": "Sign in (blocks VENDOR)",
+    "params": "email, password, device_name?",
+    "response": "200 { token, user }, 401, 403",
+    "screen": "LoginPage"
+  },
+  {
+    "group": "2. Public & Health Endpoints",
+    "method": "POST",
+    "path": "/auth/register-technician",
+    "auth": "$registerLimit",
+    "purpose": "Create technician & profile",
+    "params": "name, mobile, email, password, password_confirmation, otp_verification_token?, workshop_*, city, district, state, pincode, latitude?, longitude?, selected_address?, years_of_experience, gstin?, business_details?",
+    "response": "201 { token, mobile_verification_status, user }",
+    "screen": "TechnicianRegisterPage"
+  },
+  {
+    "group": "3. Shared Authenticated Endpoints (auth:sanctum, active)",
+    "method": "GET",
+    "path": "/auth/me",
+    "auth": "ADMIN, TECH",
+    "purpose": "Current user & badge count",
+    "params": "None",
+    "response": "200 formatted user + technician_profile",
+    "screen": "AuthContext"
+  },
+  {
+    "group": "3. Shared Authenticated Endpoints (auth:sanctum, active)",
+    "method": "POST",
+    "path": "/auth/logout",
+    "auth": "ADMIN, TECH",
+    "purpose": "Revoke current token",
+    "params": "None",
+    "response": "200 data: null",
+    "screen": "AppLayout"
+  },
+  {
+    "group": "3. Shared Authenticated Endpoints (auth:sanctum, active)",
+    "method": "GET",
+    "path": "/notifications",
+    "auth": "ADMIN, TECH",
+    "purpose": "Latest 50 notifications",
+    "params": "None",
+    "response": "200 array",
+    "screen": "AppLayout bell, (orphaned NotificationsPage)"
+  },
+  {
+    "group": "3. Shared Authenticated Endpoints (auth:sanctum, active)",
+    "method": "POST",
+    "path": "/notifications/{id}/read",
+    "auth": "ADMIN, TECH",
+    "purpose": "Mark single read",
+    "params": "Path {id}",
+    "response": "200 { id, read_at }, 404",
+    "screen": "AppLayout"
+  },
+  {
+    "group": "3. Shared Authenticated Endpoints (auth:sanctum, active)",
+    "method": "POST",
+    "path": "/notifications/read-all",
+    "auth": "ADMIN, TECH",
+    "purpose": "Mark all read",
+    "params": "None",
+    "response": "200",
+    "screen": "AppLayout"
+  },
+  {
+    "group": "3. Shared Authenticated Endpoints (auth:sanctum, active)",
+    "method": "GET",
+    "path": "/payment-methods",
+    "auth": "ADMIN, TECH",
+    "purpose": "Enabled offline methods",
+    "params": "None",
+    "response": "200 { UPI, BANK_TRANSFER, CASH }",
+    "screen": "Backend utility"
+  },
+  {
+    "group": "3. Shared Authenticated Endpoints (auth:sanctum, active)",
+    "method": "GET",
+    "path": "/profile",
+    "auth": "ADMIN, TECH",
+    "purpose": "Get own profile",
+    "params": "None",
+    "response": "200 profile summary",
+    "screen": "ProfilePage"
+  },
+  {
+    "group": "3. Shared Authenticated Endpoints (auth:sanctum, active)",
+    "method": "PUT",
+    "path": "/profile",
+    "auth": "ADMIN, TECH",
+    "purpose": "Update name/email/mobile",
+    "params": "name, email, mobile, current_password? (req if email/mobile changed)",
+    "response": "200 profile",
+    "screen": "ProfilePage"
+  },
+  {
+    "group": "3. Shared Authenticated Endpoints (auth:sanctum, active)",
+    "method": "POST",
+    "path": "/profile/photo",
+    "auth": "ADMIN, TECH",
+    "purpose": "Upload avatar (<= 3 MB)",
+    "params": "multipart photo",
+    "response": "200 profile",
+    "screen": "ProfilePage"
+  },
+  {
+    "group": "3. Shared Authenticated Endpoints (auth:sanctum, active)",
+    "method": "DELETE",
+    "path": "/profile/photo",
+    "auth": "ADMIN, TECH",
+    "purpose": "Remove avatar",
+    "params": "None",
+    "response": "200 profile",
+    "screen": "ProfilePage"
+  },
+  {
+    "group": "3. Shared Authenticated Endpoints (auth:sanctum, active)",
+    "method": "GET",
+    "path": "/profile/photo",
+    "auth": "ADMIN, TECH",
+    "purpose": "Stream avatar inline",
+    "params": "None",
+    "response": "Binary stream (404 if none)",
+    "screen": "AppLayout, ProfilePage"
+  },
+  {
+    "group": "3. Shared Authenticated Endpoints (auth:sanctum, active)",
+    "method": "POST",
+    "path": "/profile/change-password",
+    "auth": "ADMIN, TECH (10/min)",
+    "purpose": "Change password + revoke others",
+    "params": "current_password, new_password, new_password_confirmation",
+    "response": "200 profile",
+    "screen": "ProfilePage"
+  },
+  {
+    "group": "3. Shared Authenticated Endpoints (auth:sanctum, active)",
+    "method": "GET",
+    "path": "/profile/security",
+    "auth": "ADMIN, TECH",
+    "purpose": "Active sessions & 25 logs",
+    "params": "None",
+    "response": "200 { last_login_at, sessions, login_history }",
+    "screen": "ProfilePage"
+  },
+  {
+    "group": "3. Shared Authenticated Endpoints (auth:sanctum, active)",
+    "method": "POST",
+    "path": "/profile/logout-others",
+    "auth": "ADMIN, TECH",
+    "purpose": "Revoke other tokens",
+    "params": "None",
+    "response": "200 { revoked_count }",
+    "screen": "ProfilePage"
+  },
+  {
+    "group": "3. Shared Authenticated Endpoints (auth:sanctum, active)",
+    "method": "GET",
+    "path": "/invoices/{invoice}/pdf",
+    "auth": "ADMIN, owner TECH",
+    "purpose": "Stream/download invoice PDF",
+    "params": "?download=1 (default true)",
+    "response": "Binary PDF stream",
+    "screen": "AdminOrdersPage, AdminOrderDetailPage, AdminInvoicesPage, TechnicianOrdersPage"
+  },
+  {
+    "group": "3. Shared Authenticated Endpoints (auth:sanctum, active)",
+    "method": "GET",
+    "path": "/payments/{payment}/screenshot",
+    "auth": "ADMIN, owner TECH",
+    "purpose": "Stream payment receipt",
+    "params": "None",
+    "response": "Binary stream inline",
+    "screen": "(Not yet wired in UI)"
+  },
+  {
+    "group": "3. Shared Authenticated Endpoints (auth:sanctum, active)",
+    "method": "GET",
+    "path": "/packing-evidence/{evidence}/file",
+    "auth": "ADMIN, owner TECH",
+    "purpose": "Stream packing media",
+    "params": "?download=1",
+    "response": "Binary stream",
+    "screen": "AdminOrderDetailPage"
+  },
+  {
+    "group": "3. Shared Authenticated Endpoints (auth:sanctum, active)",
+    "method": "GET",
+    "path": "/delivery-evidence/{evidence}/file",
+    "auth": "ADMIN, owner TECH",
+    "purpose": "Stream delivery media",
+    "params": "?download=1",
+    "response": "Binary stream",
+    "screen": "AdminOrderDetailPage"
+  },
+  {
+    "group": "3. Shared Authenticated Endpoints (auth:sanctum, active)",
+    "method": "GET",
+    "path": "/parts-requests/{pr}/items/{item}/photos/{photoId}",
+    "auth": "ADMIN, owner TECH",
+    "purpose": "Stream request photo",
+    "params": "Path IDs",
+    "response": "Binary stream inline",
+    "screen": "(Not yet wired in UI)"
+  },
+  {
+    "group": "3. Shared Authenticated Endpoints (auth:sanctum, active)",
+    "method": "GET",
+    "path": "/quotations/{q}/items/{item}/photos/{photoId}",
+    "auth": "ADMIN, owner TECH",
+    "purpose": "Stream quoted part photo",
+    "params": "Path IDs",
+    "response": "Binary stream inline",
+    "screen": "(Not yet wired in UI)"
+  },
+  {
+    "group": "4.1 Governance, Settings, Mail & Diagnostics",
+    "method": "GET",
+    "path": "/admin/dashboard",
+    "auth": "SUPER_ADMIN",
+    "purpose": "22 KPIs, charts, logs, DB info",
+    "params": "None",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminDashboardPage"
+  },
+  {
+    "group": "4.1 Governance, Settings, Mail & Diagnostics",
+    "method": "GET",
+    "path": "/admin/audit-logs",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Paginated audit logs",
+    "params": "?per_page&search&module",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AuditLogsPage"
+  },
+  {
+    "group": "4.1 Governance, Settings, Mail & Diagnostics",
+    "method": "GET",
+    "path": "/admin/settings",
+    "auth": "SUPER_ADMIN",
+    "purpose": "List all system settings",
+    "params": "None",
+    "response": "200 / 201 JSON envelope",
+    "screen": "(API only)"
+  },
+  {
+    "group": "4.1 Governance, Settings, Mail & Diagnostics",
+    "method": "PUT",
+    "path": "/admin/settings",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Bulk update settings",
+    "params": "{ settings: [{ key, value }] }",
+    "response": "200 / 201 JSON envelope",
+    "screen": "(API only)"
+  },
+  {
+    "group": "4.1 Governance, Settings, Mail & Diagnostics",
+    "method": "GET",
+    "path": "/admin/theme",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Get theme colors",
+    "params": "None",
+    "response": "200 / 201 JSON envelope",
+    "screen": "(API only)"
+  },
+  {
+    "group": "4.1 Governance, Settings, Mail & Diagnostics",
+    "method": "PUT",
+    "path": "/admin/theme",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Save theme hex colors",
+    "params": "{ primary_color, accent_color }",
+    "response": "200 / 201 JSON envelope",
+    "screen": "SettingsPage"
+  },
+  {
+    "group": "4.1 Governance, Settings, Mail & Diagnostics",
+    "method": "GET",
+    "path": "/admin/mail/status",
+    "auth": "SUPER_ADMIN",
+    "purpose": "SMTP diagnostics (no secrets)",
+    "params": "None",
+    "response": "200 / 201 JSON envelope",
+    "screen": "(API only)"
+  },
+  {
+    "group": "4.1 Governance, Settings, Mail & Diagnostics",
+    "method": "POST",
+    "path": "/admin/mail/test (5/min)",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Send test email synchronously",
+    "params": "{ recipient_email } (502 on failure)",
+    "response": "200 / 201 JSON envelope",
+    "screen": "(API only)"
+  },
+  {
+    "group": "4.1 Governance, Settings, Mail & Diagnostics",
+    "method": "GET",
+    "path": "/admin/module-status/{module}",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Phase 1 table status (24 keys)",
+    "params": "Path {module}",
+    "response": "200 / 201 JSON envelope",
+    "screen": "(Orphaned ModulePlaceholderPage)"
+  },
+  {
+    "group": "4.1 Governance, Settings, Mail & Diagnostics",
+    "method": "GET",
+    "path": "/admin/reports/{type}",
+    "auth": "SUPER_ADMIN",
+    "purpose": "12 reports + CSV export (cap 500)",
+    "params": "?from&to&search&export=csv",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminReportsPage"
+  },
+  {
+    "group": "4.2 Technician Management & Verification",
+    "method": "GET",
+    "path": "/admin/technicians",
+    "auth": "SUPER_ADMIN",
+    "purpose": "List technicians + summary",
+    "params": "?per_page&search&status&state",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminTechniciansPage"
+  },
+  {
+    "group": "4.2 Technician Management & Verification",
+    "method": "POST",
+    "path": "/admin/technicians",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Create pre-verified tech + email link",
+    "params": "name, email, mobile, workshop_*, city, district?, state, pincode, years_of_experience?, business_details?",
+    "response": "200 / 201 JSON envelope",
+    "screen": "(API only — no UI button yet)"
+  },
+  {
+    "group": "4.2 Technician Management & Verification",
+    "method": "GET",
+    "path": "/admin/technicians/pending",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Pending/under-review/more-info queue",
+    "params": "Same as above",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminTechniciansPage"
+  },
+  {
+    "group": "4.2 Technician Management & Verification",
+    "method": "GET",
+    "path": "/admin/technicians/{profile}",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Full detail, checklist, history",
+    "params": "Path {profile}",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminTechnicianDetailPage"
+  },
+  {
+    "group": "4.2 Technician Management & Verification",
+    "method": "GET",
+    "path": "/admin/technicians/{profile}/documents/{doc}/file",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Stream private KYC doc",
+    "params": "?download=1",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminTechnicianDetailPage"
+  },
+  {
+    "group": "4.2 Technician Management & Verification",
+    "method": "POST",
+    "path": "/admin/technicians/{profile}/documents/{doc}/review",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Review single doc",
+    "params": "{ review_status, review_notes? }",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminTechnicianDetailPage"
+  },
+  {
+    "group": "4.2 Technician Management & Verification",
+    "method": "POST",
+    "path": "/admin/technicians/{profile}/status",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Transition status (VERIFIED sends 72h link)",
+    "params": "{ status, reason?, admin_notes? }",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminTechnicianDetailPage"
+  },
+  {
+    "group": "4.3 Supplier (Vendor) Management",
+    "method": "GET",
+    "path": "/admin/vendors",
+    "auth": "SUPER_ADMIN",
+    "purpose": "List suppliers + summary",
+    "params": "?per_page&search&status",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminVendorsPage"
+  },
+  {
+    "group": "4.3 Supplier (Vendor) Management",
+    "method": "POST",
+    "path": "/admin/vendors",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Create VERIFIED supplier",
+    "params": "full_name, shop_name, mobile, email?, address, city, state, pincode?, gstin?, products_supplied?, etc.",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminVendorsPage"
+  },
+  {
+    "group": "4.3 Supplier (Vendor) Management",
+    "method": "GET",
+    "path": "/admin/vendors/{vendor}",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Supplier detail + parts + history + orders",
+    "params": "Path {vendor}",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminSupplierDetailPage"
+  },
+  {
+    "group": "4.3 Supplier (Vendor) Management",
+    "method": "PUT",
+    "path": "/admin/vendors/{vendor}",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Edit supplier profile",
+    "params": "Same as create (sometimes)",
+    "response": "200 / 201 JSON envelope",
+    "screen": "(API only)"
+  },
+  {
+    "group": "4.3 Supplier (Vendor) Management",
+    "method": "POST",
+    "path": "/admin/vendors/{vendor}/status",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Transition supplier status",
+    "params": "{ status, notes?, physical_visit_date? }",
+    "response": "200 / 201 JSON envelope",
+    "screen": "(API only)"
+  },
+  {
+    "group": "4.3 Supplier (Vendor) Management",
+    "method": "POST",
+    "path": "/admin/vendors/{vendor}/verify-details",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Verify/reject + docs + shop info",
+    "params": "multipart decision, address?, has_shop?, shop_name?, shop_details?, notes?, supplier_photo?, shop_photo?, business_proof?",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminVendorsPage"
+  },
+  {
+    "group": "4.3 Supplier (Vendor) Management",
+    "method": "POST",
+    "path": "/admin/vendors/{vendor}/visits",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Log physical visit checklist",
+    "params": "scheduled_date, visited_date?, 4 bools, outcome, notes?",
+    "response": "200 / 201 JSON envelope",
+    "screen": "(API only)"
+  },
+  {
+    "group": "4.3 Supplier (Vendor) Management",
+    "method": "POST",
+    "path": "/admin/vendors/{vendor}/documents",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Upload supplier doc (<= 5 MB)",
+    "params": "multipart document_type, file, capture_source?, notes?",
+    "response": "200 / 201 JSON envelope",
+    "screen": "(API only)"
+  },
+  {
+    "group": "4.3 Supplier (Vendor) Management",
+    "method": "GET",
+    "path": "/admin/vendors/{vendor}/documents/{doc}/file",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Stream supplier doc",
+    "params": "?download=1",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminSupplierDetailPage"
+  },
+  {
+    "group": "4.4 Universal Categories, SPHERE PARTS & Bulk Import",
+    "method": "GET",
+    "path": "/admin/category-tree",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Nested tree (optional inactive)",
+    "params": "?include_inactive",
+    "response": "200 / 201 JSON envelope",
+    "screen": "SpherePartsPage"
+  },
+  {
+    "group": "4.4 Universal Categories, SPHERE PARTS & Bulk Import",
+    "method": "GET/POST",
+    "path": "/admin/categories-main",
+    "auth": "SUPER_ADMIN",
+    "purpose": "List / create main categories",
+    "params": "name, description?",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminCategoriesPage, SpherePartsPage"
+  },
+  {
+    "group": "4.4 Universal Categories, SPHERE PARTS & Bulk Import",
+    "method": "GET/POST",
+    "path": "/admin/subcategories",
+    "auth": "SUPER_ADMIN",
+    "purpose": "List / create subcategories",
+    "params": "parent_id, name, description?",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminSubcategoriesPage, SpherePartsPage"
+  },
+  {
+    "group": "4.4 Universal Categories, SPHERE PARTS & Bulk Import",
+    "method": "PUT",
+    "path": "/admin/categories/{category}",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Edit category/subcategory",
+    "params": "name, description?, parent_id?, is_active?",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminCategoriesPage, AdminSubcategoriesPage"
+  },
+  {
+    "group": "4.4 Universal Categories, SPHERE PARTS & Bulk Import",
+    "method": "POST",
+    "path": "/admin/categories/{category}/toggle",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Toggle is_active",
+    "params": "None",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminCategoriesPage, AdminSubcategoriesPage"
+  },
+  {
+    "group": "4.4 Universal Categories, SPHERE PARTS & Bulk Import",
+    "method": "GET",
+    "path": "/admin/sphere-parts/import/template",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Download .xlsx template",
+    "params": "None",
+    "response": "200 / 201 JSON envelope",
+    "screen": "SpherePartsPage"
+  },
+  {
+    "group": "4.4 Universal Categories, SPHERE PARTS & Bulk Import",
+    "method": "POST",
+    "path": "/admin/sphere-parts/import/preview",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Parse & validate Excel/CSV",
+    "params": "multipart file (<= 10 MB)",
+    "response": "200 / 201 JSON envelope",
+    "screen": "SpherePartsPage"
+  },
+  {
+    "group": "4.4 Universal Categories, SPHERE PARTS & Bulk Import",
+    "method": "POST",
+    "path": "/admin/sphere-parts/import/confirm",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Import validated rows",
+    "params": "{ rows: [...] } (1..1000)",
+    "response": "200 / 201 JSON envelope",
+    "screen": "SpherePartsPage"
+  },
+  {
+    "group": "4.4 Universal Categories, SPHERE PARTS & Bulk Import",
+    "method": "GET/POST",
+    "path": "/admin/sphere-parts",
+    "auth": "SUPER_ADMIN",
+    "purpose": "List / create universal part",
+    "params": "multipart (1–10 images required on create)",
+    "response": "200 / 201 JSON envelope",
+    "screen": "SpherePartsPage"
+  },
+  {
+    "group": "4.4 Universal Categories, SPHERE PARTS & Bulk Import",
+    "method": "GET/PUT",
+    "path": "/admin/sphere-parts/{part}",
+    "auth": "SUPER_ADMIN",
+    "purpose": "View / update part",
+    "params": "sometimes fields (no images/part_source)",
+    "response": "200 / 201 JSON envelope",
+    "screen": "SpherePartsPage"
+  },
+  {
+    "group": "4.4 Universal Categories, SPHERE PARTS & Bulk Import",
+    "method": "POST",
+    "path": "/admin/sphere-parts/{part}/stock",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Adjust stock",
+    "params": "{ mode: ADD\\|REDUCE\\|DAMAGED, quantity, unit_cost?, reason }",
+    "response": "200 / 201 JSON envelope",
+    "screen": "SpherePartsPage"
+  },
+  {
+    "group": "4.4 Universal Categories, SPHERE PARTS & Bulk Import",
+    "method": "POST",
+    "path": "/admin/sphere-parts/{part}/images",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Append images (1–10)",
+    "params": "multipart images[]",
+    "response": "200 / 201 JSON envelope",
+    "screen": "SpherePartsPage"
+  },
+  {
+    "group": "4.4 Universal Categories, SPHERE PARTS & Bulk Import",
+    "method": "DELETE",
+    "path": "/admin/sphere-parts/{part}/images/{imageId}",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Remove image (keeps >= 1)",
+    "params": "Path IDs",
+    "response": "200 / 201 JSON envelope",
+    "screen": "SpherePartsPage"
+  },
+  {
+    "group": "4.4 Universal Categories, SPHERE PARTS & Bulk Import",
+    "method": "GET",
+    "path": "/admin/sphere-parts/{part}/images/{imageId}",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Stream part image",
+    "params": "Path IDs",
+    "response": "200 / 201 JSON envelope",
+    "screen": "SpherePartsPage, AdminOrderDetailPage"
+  },
+  {
+    "group": "4.5 Legacy Catalogue & Compatibility",
+    "method": "GET/POST",
+    "path": "/admin/categories",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Legacy categories list/create",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminCataloguePage"
+  },
+  {
+    "group": "4.5 Legacy Catalogue & Compatibility",
+    "method": "GET/POST",
+    "path": "/admin/vehicle-brands",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Vehicle brands list/create",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminCataloguePage"
+  },
+  {
+    "group": "4.5 Legacy Catalogue & Compatibility",
+    "method": "GET/POST",
+    "path": "/admin/vehicle-models",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Vehicle models list/create",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminCataloguePage"
+  },
+  {
+    "group": "4.5 Legacy Catalogue & Compatibility",
+    "method": "GET/POST",
+    "path": "/admin/vehicle-variants",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Vehicle variants list/create",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminCataloguePage"
+  },
+  {
+    "group": "4.5 Legacy Catalogue & Compatibility",
+    "method": "GET/POST",
+    "path": "/admin/parts",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Legacy parts list/create",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminInventoryPage, AdminRequestsPage, AdminProcurementPage"
+  },
+  {
+    "group": "4.5 Legacy Catalogue & Compatibility",
+    "method": "PUT",
+    "path": "/admin/parts/{part}",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Legacy part update",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminCataloguePage"
+  },
+  {
+    "group": "4.5 Legacy Catalogue & Compatibility",
+    "method": "GET",
+    "path": "/admin/parts/{part}/photo",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Stream legacy primary photo",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "SpherePartsPage (fallback)"
+  },
+  {
+    "group": "4.5 Legacy Catalogue & Compatibility",
+    "method": "GET/POST",
+    "path": "/admin/compatibilities",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Fitment matrix list/create",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminCataloguePage"
+  },
+  {
+    "group": "4.5 Legacy Catalogue & Compatibility",
+    "method": "DELETE",
+    "path": "/admin/compatibilities/{id}",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Delete fitment row",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminCataloguePage"
+  },
+  {
+    "group": "4.6 Dual Inventory",
+    "method": "GET",
+    "path": "/admin/inventory/warehouse",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Warehouse stock list",
+    "params": "?search&low_stock_only",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminInventoryPage"
+  },
+  {
+    "group": "4.6 Dual Inventory",
+    "method": "POST",
+    "path": "/admin/inventory/warehouse/receive",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Receive stock + avg cost",
+    "params": "part_id, quantity, unit_cost, default_selling_price?, reorder_level?, rack_location?, sku_batch?, notes?",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminInventoryPage"
+  },
+  {
+    "group": "4.6 Dual Inventory",
+    "method": "POST",
+    "path": "/admin/inventory/warehouse/adjust",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Adjust or mark damaged",
+    "params": "part_id, adjustment_type, quantity, reason",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminInventoryPage"
+  },
+  {
+    "group": "4.6 Dual Inventory",
+    "method": "GET",
+    "path": "/admin/inventory/movements",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Latest 150 stock movements",
+    "params": "?part_id&inventory_type",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminInventoryPage"
+  },
+  {
+    "group": "4.6 Dual Inventory",
+    "method": "GET/POST",
+    "path": "/admin/inventory/vendor",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Vendor stock list/upsert",
+    "params": "vendor_id, part_id, available_quantity, purchase_price, stock_status, compatible_vehicle?, last_verified_date?, notes?",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminInventoryPage"
+  },
+  {
+    "group": "4.7 Requests, Quotations, Procurement, Orders, Payments, Invoices, Fulfilment & Disputes",
+    "method": "GET",
+    "path": "/admin/parts-requests",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Paginated requests (20/page)",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminRequestsPage"
+  },
+  {
+    "group": "4.7 Requests, Quotations, Procurement, Orders, Payments, Invoices, Fulfilment & Disputes",
+    "method": "GET",
+    "path": "/admin/parts-requests/{pr}",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Detail + stock hints",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "(API only)"
+  },
+  {
+    "group": "4.7 Requests, Quotations, Procurement, Orders, Payments, Invoices, Fulfilment & Disputes",
+    "method": "POST",
+    "path": "/admin/parts-requests/{pr}/status",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Update request status",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "(API only)"
+  },
+  {
+    "group": "4.7 Requests, Quotations, Procurement, Orders, Payments, Invoices, Fulfilment & Disputes",
+    "method": "POST",
+    "path": "/admin/parts-requests/{pr}/items/{item}/match-part",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Match item to catalogue part",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "(API only)"
+  },
+  {
+    "group": "4.7 Requests, Quotations, Procurement, Orders, Payments, Invoices, Fulfilment & Disputes",
+    "method": "GET/POST",
+    "path": "/admin/quotations",
+    "auth": "SUPER_ADMIN",
+    "purpose": "List / create quotation (revision supported)",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminQuotationsPage, AdminRequestsPage"
+  },
+  {
+    "group": "4.7 Requests, Quotations, Procurement, Orders, Payments, Invoices, Fulfilment & Disputes",
+    "method": "POST",
+    "path": "/admin/quotations/{q}/items/{item}/photo",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Upload actual quoted part photo",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "(API only)"
+  },
+  {
+    "group": "4.7 Requests, Quotations, Procurement, Orders, Payments, Invoices, Fulfilment & Disputes",
+    "method": "GET/POST",
+    "path": "/admin/procurement",
+    "auth": "SUPER_ADMIN",
+    "purpose": "List / create PO",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminProcurementPage"
+  },
+  {
+    "group": "4.7 Requests, Quotations, Procurement, Orders, Payments, Invoices, Fulfilment & Disputes",
+    "method": "POST",
+    "path": "/admin/procurement/{po}/status",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Update PO status",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "(API only)"
+  },
+  {
+    "group": "4.7 Requests, Quotations, Procurement, Orders, Payments, Invoices, Fulfilment & Disputes",
+    "method": "POST",
+    "path": "/admin/procurement/{po}/payments",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Record vendor payment + receipt",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminProcurementPage"
+  },
+  {
+    "group": "4.7 Requests, Quotations, Procurement, Orders, Payments, Invoices, Fulfilment & Disputes",
+    "method": "POST",
+    "path": "/admin/procurement/{po}/inspect",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Receive & inspect → warehouse stock",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminProcurementPage"
+  },
+  {
+    "group": "4.7 Requests, Quotations, Procurement, Orders, Payments, Invoices, Fulfilment & Disputes",
+    "method": "GET",
+    "path": "/admin/orders",
+    "auth": "SUPER_ADMIN",
+    "purpose": "List all orders",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminOrdersPage"
+  },
+  {
+    "group": "4.7 Requests, Quotations, Procurement, Orders, Payments, Invoices, Fulfilment & Disputes",
+    "method": "GET",
+    "path": "/admin/orders/{order}",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Full order detail + suppliers + timeline",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminOrderDetailPage"
+  },
+  {
+    "group": "4.7 Requests, Quotations, Procurement, Orders, Payments, Invoices, Fulfilment & Disputes",
+    "method": "GET",
+    "path": "/admin/payments",
+    "auth": "SUPER_ADMIN",
+    "purpose": "List all offline payments",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminPaymentsPage"
+  },
+  {
+    "group": "4.7 Requests, Quotations, Procurement, Orders, Payments, Invoices, Fulfilment & Disputes",
+    "method": "POST",
+    "path": "/admin/payments/{payment}/verify",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Verify (FINAL invoice) or reject",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminPaymentsPage"
+  },
+  {
+    "group": "4.7 Requests, Quotations, Procurement, Orders, Payments, Invoices, Fulfilment & Disputes",
+    "method": "GET",
+    "path": "/admin/invoices",
+    "auth": "SUPER_ADMIN",
+    "purpose": "List invoices (?invoice_type)",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminInvoicesPage"
+  },
+  {
+    "group": "4.7 Requests, Quotations, Procurement, Orders, Payments, Invoices, Fulfilment & Disputes",
+    "method": "GET",
+    "path": "/admin/packing-evidence",
+    "auth": "SUPER_ADMIN",
+    "purpose": "List packing evidence",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminFulfilmentPage"
+  },
+  {
+    "group": "4.7 Requests, Quotations, Procurement, Orders, Payments, Invoices, Fulfilment & Disputes",
+    "method": "POST",
+    "path": "/admin/orders/{order}/packing-evidence",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Upload packing photo/video (50 MB)",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminOrdersPage"
+  },
+  {
+    "group": "4.7 Requests, Quotations, Procurement, Orders, Payments, Invoices, Fulfilment & Disputes",
+    "method": "GET",
+    "path": "/admin/shipments",
+    "auth": "SUPER_ADMIN",
+    "purpose": "List shipments",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminFulfilmentPage"
+  },
+  {
+    "group": "4.7 Requests, Quotations, Procurement, Orders, Payments, Invoices, Fulfilment & Disputes",
+    "method": "POST",
+    "path": "/admin/orders/{order}/dispatch",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Dispatch + deduct reserved stock",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminOrdersPage"
+  },
+  {
+    "group": "4.7 Requests, Quotations, Procurement, Orders, Payments, Invoices, Fulfilment & Disputes",
+    "method": "GET",
+    "path": "/admin/delivery-evidence",
+    "auth": "SUPER_ADMIN",
+    "purpose": "List delivery evidence",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminFulfilmentPage"
+  },
+  {
+    "group": "4.7 Requests, Quotations, Procurement, Orders, Payments, Invoices, Fulfilment & Disputes",
+    "method": "GET",
+    "path": "/admin/disputes",
+    "auth": "SUPER_ADMIN",
+    "purpose": "List disputes",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminDisputesPage"
+  },
+  {
+    "group": "4.7 Requests, Quotations, Procurement, Orders, Payments, Invoices, Fulfilment & Disputes",
+    "method": "POST",
+    "path": "/admin/disputes/{dispute}/resolve",
+    "auth": "SUPER_ADMIN",
+    "purpose": "Resolve dispute + notes",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "AdminDisputesPage"
+  },
+  {
+    "group": "5.1 Pre-Verification Allowed (role:TECHNICIAN)",
+    "method": "GET",
+    "path": "/technician/dashboard",
+    "auth": "TECHNICIAN",
+    "purpose": "Status, 5 counts, 5 notifications",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "TechnicianDashboardPage"
+  },
+  {
+    "group": "5.1 Pre-Verification Allowed (role:TECHNICIAN)",
+    "method": "GET",
+    "path": "/technician/verification",
+    "auth": "TECHNICIAN",
+    "purpose": "Profile, 5-doc checklist, history",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "TechnicianVerificationPage"
+  },
+  {
+    "group": "5.1 Pre-Verification Allowed (role:TECHNICIAN)",
+    "method": "POST",
+    "path": "/technician/documents",
+    "auth": "TECHNICIAN",
+    "purpose": "Upload/capture mandatory doc (<= 5 MB)",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "TechnicianRegisterPage, TechnicianVerificationPage"
+  },
+  {
+    "group": "5.1 Pre-Verification Allowed (role:TECHNICIAN)",
+    "method": "GET",
+    "path": "/technician/documents/{doc}/file",
+    "auth": "TECHNICIAN",
+    "purpose": "Stream own doc (?download=1)",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "TechnicianVerificationPage"
+  },
+  {
+    "group": "5.1 Pre-Verification Allowed (role:TECHNICIAN)",
+    "method": "POST",
+    "path": "/technician/verification/submit",
+    "auth": "TECHNICIAN",
+    "purpose": "Submit all 5 docs for review",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "TechnicianRegisterPage, TechnicianVerificationPage"
+  },
+  {
+    "group": "5.1 Pre-Verification Allowed (role:TECHNICIAN)",
+    "method": "GET",
+    "path": "/technician/reference-data",
+    "auth": "TECHNICIAN",
+    "purpose": "Legacy active categories/brands/models/variants",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "(API only)"
+  },
+  {
+    "group": "5.1 Pre-Verification Allowed (role:TECHNICIAN)",
+    "method": "GET",
+    "path": "/technician/catalogue/active",
+    "auth": "TECHNICIAN",
+    "purpose": "Active SPHERE PARTS (cap 150, no cost/vendor)",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "TechnicianRequestsPage"
+  },
+  {
+    "group": "5.2 Strictly Verified Technicians Only (+ verified.technician)",
+    "method": "GET",
+    "path": "/technician/parts-requests/access-check",
+    "auth": "TECHNICIAN",
+    "purpose": "Verify KYC gate access",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "(API/test)"
+  },
+  {
+    "group": "5.2 Strictly Verified Technicians Only (+ verified.technician)",
+    "method": "GET/POST",
+    "path": "/technician/parts-requests",
+    "auth": "TECHNICIAN",
+    "purpose": "List / submit multi-item request",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "TechnicianRequestsPage"
+  },
+  {
+    "group": "5.2 Strictly Verified Technicians Only (+ verified.technician)",
+    "method": "GET",
+    "path": "/technician/parts-requests/{pr}",
+    "auth": "TECHNICIAN",
+    "purpose": "View own request detail",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "(API only)"
+  },
+  {
+    "group": "5.2 Strictly Verified Technicians Only (+ verified.technician)",
+    "method": "POST",
+    "path": "/technician/parts-requests/{pr}/items/{item}/photo",
+    "auth": "TECHNICIAN",
+    "purpose": "Upload item photo (<= 5 MB)",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "TechnicianRequestsPage"
+  },
+  {
+    "group": "5.2 Strictly Verified Technicians Only (+ verified.technician)",
+    "method": "GET",
+    "path": "/technician/quotations",
+    "auth": "TECHNICIAN",
+    "purpose": "List own non-draft quotations",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "TechnicianQuotationsPage"
+  },
+  {
+    "group": "5.2 Strictly Verified Technicians Only (+ verified.technician)",
+    "method": "POST",
+    "path": "/technician/quotations/{q}/respond",
+    "auth": "TECHNICIAN",
+    "purpose": "ACCEPT / DECLINE / REQUEST_REVISION",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "TechnicianQuotationsPage"
+  },
+  {
+    "group": "5.2 Strictly Verified Technicians Only (+ verified.technician)",
+    "method": "GET",
+    "path": "/technician/orders",
+    "auth": "TECHNICIAN",
+    "purpose": "List own orders",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "TechnicianOrdersPage"
+  },
+  {
+    "group": "5.2 Strictly Verified Technicians Only (+ verified.technician)",
+    "method": "POST",
+    "path": "/technician/orders/{order}/payments",
+    "auth": "TECHNICIAN",
+    "purpose": "Submit offline payment + screenshot",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "TechnicianOrdersPage"
+  },
+  {
+    "group": "5.2 Strictly Verified Technicians Only (+ verified.technician)",
+    "method": "GET",
+    "path": "/technician/invoices",
+    "auth": "TECHNICIAN",
+    "purpose": "List own invoices",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "(API only)"
+  },
+  {
+    "group": "5.2 Strictly Verified Technicians Only (+ verified.technician)",
+    "method": "POST",
+    "path": "/technician/orders/{order}/delivery-evidence",
+    "auth": "TECHNICIAN",
+    "purpose": "Upload unboxing/photo evidence (50 MB)",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "TechnicianOrdersPage"
+  },
+  {
+    "group": "5.2 Strictly Verified Technicians Only (+ verified.technician)",
+    "method": "POST",
+    "path": "/technician/orders/{order}/confirm-delivery",
+    "auth": "TECHNICIAN",
+    "purpose": "Confirm delivery (COMPLETED)",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "TechnicianOrdersPage"
+  },
+  {
+    "group": "5.2 Strictly Verified Technicians Only (+ verified.technician)",
+    "method": "GET",
+    "path": "/technician/disputes",
+    "auth": "TECHNICIAN",
+    "purpose": "List own disputes",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "TechnicianDisputesPage"
+  },
+  {
+    "group": "5.2 Strictly Verified Technicians Only (+ verified.technician)",
+    "method": "POST",
+    "path": "/technician/orders/{order}/disputes",
+    "auth": "TECHNICIAN",
+    "purpose": "Open claim (+ 20 MB evidence)",
+    "params": "See controller / route",
+    "response": "200 / 201 JSON envelope",
+    "screen": "TechnicianOrdersPage"
+  }
+]

@@ -1,0 +1,142 @@
+[
+  {
+    "num": 1,
+    "file": "0001_01_01_000000_create_users_table",
+    "applied": true,
+    "status": "Yes",
+    "action": "Creates users, password_reset_tokens, sessions"
+  },
+  {
+    "num": 2,
+    "file": "0001_01_01_000001_create_cache_table",
+    "applied": true,
+    "status": "Yes",
+    "action": "Creates cache, cache_locks"
+  },
+  {
+    "num": 3,
+    "file": "0001_01_01_000002_create_jobs_table",
+    "applied": true,
+    "status": "Yes",
+    "action": "Creates jobs, job_batches, failed_jobs"
+  },
+  {
+    "num": 4,
+    "file": "2026_12_23_100707_create_personal_access_tokens_table",
+    "applied": true,
+    "status": "Yes",
+    "action": "Creates personal_access_tokens"
+  },
+  {
+    "num": 5,
+    "file": "2026_12_23_110001_add_partsphere_columns_to_users_table",
+    "applied": true,
+    "status": "Yes",
+    "action": "Alters users (mobile, role, is_active, mobile_verified_at, last_login_at, deleted_at)"
+  },
+  {
+    "num": 6,
+    "file": "2026_12_23_110002_create_technician_tables",
+    "applied": true,
+    "status": "Yes",
+    "action": "Creates technician_profiles, technician_documents, technician_verifications"
+  },
+  {
+    "num": 7,
+    "file": "2026_12_23_110003_create_vendor_tables",
+    "applied": true,
+    "status": "Yes",
+    "action": "Creates vendors, vendor_documents, vendor_visits"
+  },
+  {
+    "num": 8,
+    "file": "2026_12_23_110004_create_catalogue_tables",
+    "applied": true,
+    "status": "Yes",
+    "action": "Creates vehicle_brands, vehicle_models, vehicle_variants, part_categories, parts, part_compatibilities"
+  },
+  {
+    "num": 9,
+    "file": "2026_12_23_110005_create_inventory_tables",
+    "applied": true,
+    "status": "Yes",
+    "action": "Creates warehouse_stock, vendor_stock, stock_movements"
+  },
+  {
+    "num": 10,
+    "file": "2026_12_23_110006_create_request_and_quotation_tables",
+    "applied": true,
+    "status": "Yes",
+    "action": "Creates parts_requests, parts_request_items, quotations, quotation_items"
+  },
+  {
+    "num": 11,
+    "file": "2026_12_23_110007_create_procurement_tables",
+    "applied": true,
+    "status": "Yes",
+    "action": "Creates purchase_orders, purchase_order_items, vendor_payments"
+  },
+  {
+    "num": 12,
+    "file": "2026_12_23_110008_create_order_payment_invoice_tables",
+    "applied": true,
+    "status": "Yes",
+    "action": "Creates orders, order_items, payments, payment_verifications, invoices, invoice_items"
+  },
+  {
+    "num": 13,
+    "file": "2026_12_23_110009_create_fulfilment_and_dispute_tables",
+    "applied": true,
+    "status": "Yes",
+    "action": "Creates shipments, packing_evidence, delivery_evidence, disputes"
+  },
+  {
+    "num": 14,
+    "file": "2026_12_23_110010_create_system_tables",
+    "applied": true,
+    "status": "Yes",
+    "action": "Creates notifications, audit_logs, settings"
+  },
+  {
+    "num": 15,
+    "file": "2026_12_23_120001_create_otp_verifications_table",
+    "applied": true,
+    "status": "Yes",
+    "action": "Creates otp_verifications"
+  },
+  {
+    "num": 16,
+    "file": "2026_12_23_130001_add_phase3_to_7_columns",
+    "applied": true,
+    "status": "Yes",
+    "action": "Alters vendors, part_compatibilities, warehouse_stock, quotations, orders, invoices, purchase_orders"
+  },
+  {
+    "num": 17,
+    "file": "2026_12_23_140001_add_profile_and_security_columns_to_users_table",
+    "applied": true,
+    "status": "Yes",
+    "action": "Alters users (profile_photo_path, must_change_password, password_changed_at)"
+  },
+  {
+    "num": 18,
+    "file": "2026_12_23_150001_add_otp_status_and_email_tracking_columns",
+    "applied": true,
+    "status": "Yes",
+    "action": "Alters users (mobile_verification_status) & notifications (email tracking)"
+  },
+  {
+    "num": 19,
+    "file": "2026_12_23_160001_upgrade_to_universal_sphere_parts",
+    "applied": false,
+    "status": "PENDING",
+    "action": "Alters parts, parts_requests, parts_request_items, vendors"
+  },
+  {
+    "num": 20,
+    "file": "2026_12_23_180001_workflow_simplification_and_enhancements",
+    "applied": false,
+    "status": "PENDING",
+    "action": "Alters parts, parts_requests, parts_request_items, technician_profiles, users, vendors"
+  }
+]
