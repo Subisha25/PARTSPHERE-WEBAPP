@@ -283,6 +283,7 @@ class ProfileAndSecurityController extends Controller
             'password_changed_at' => $user->password_changed_at?->toIso8601String(),
             'last_login_at' => $user->last_login_at?->toIso8601String(),
             'created_at' => $user->created_at?->toIso8601String(),
+            'unread_notifications_count' => $user->appNotifications()->whereNull('read_at')->count(),
         ];
     }
 }

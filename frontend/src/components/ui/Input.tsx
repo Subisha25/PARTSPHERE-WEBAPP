@@ -1,4 +1,5 @@
-import { forwardRef, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes, type ReactNode } from 'react';
+import { forwardRef, useState, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes, type ReactNode } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
 interface FieldWrapperProps {
@@ -53,10 +54,26 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 }
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
-  { label, error, hint, required, leftIcon, rightElement, id, className, ...props },
+  { label, error, hint, required, leftIcon, rightElement, id, className, type, ...props },
   ref,
 ) {
   const inputId = id || props.name;
+  const [showPassword, setShowPassword] = useState(false);
+  const isPassword = type === 'password';
+  const effectiveType = isPassword ? (showPassword ? 'text' : 'password') : type;
+  const resolvedRight =
+    rightElement ??
+    (isPassword ? (
+      <button
+        type="button"
+        onClick={() => setShowPassword((prev) => !prev)}
+        className="text-[#8292A1] hover:text-[#102A35] transition-colors p-0.5 rounded focus:outline-none focus:ring-2 focus:ring-[#35B7A1]/40"
+        aria-label={showPassword ? 'Hide password' : 'Show password'}
+      >
+        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+      </button>
+    ) : undefined);
+
   return (
     <FieldWrapper label={label} error={error} hint={hint} required={required} htmlFor={inputId}>
       <div className="relative flex items-center">
@@ -68,19 +85,20 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
         <input
           ref={ref}
           id={inputId}
+          type={effectiveType}
           required={required}
           className={cn(
             baseInputClasses,
             'h-9.5 px-3',
             Boolean(leftIcon) && 'pl-9',
-            Boolean(rightElement) && 'pr-10',
+            Boolean(resolvedRight) && 'pr-10',
             error ? 'border-[#D92D20] focus:ring-[#D92D20]/20 focus:border-[#D92D20]' : 'border-[#CBD8D2]',
             className,
           )}
           {...props}
         />
-        {rightElement && (
-          <span className="absolute right-2.5 flex items-center">{rightElement}</span>
+        {resolvedRight && (
+          <span className="absolute right-2.5 flex items-center">{resolvedRight}</span>
         )}
       </div>
     </FieldWrapper>

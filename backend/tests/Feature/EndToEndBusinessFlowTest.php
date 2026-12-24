@@ -139,9 +139,20 @@ class EndToEndBusinessFlowTest extends TestCase
             'condition_type' => 'OEM_NEW',
         ])->assertStatus(201)->json('data.id');
 
-        // Unverified vendor procurement must fail (422)
+        // Unverified (PENDING) supplier procurement must still fail (422)
+        $pendingVendorId = (int) \App\Models\Vendor::query()->create([
+            'vendor_code' => 'SUP-TEST-PEND',
+            'full_name' => 'Pending Supplier',
+            'shop_name' => 'Pending Shop',
+            'mobile' => '9811990001',
+            'address' => '99 Test Rd',
+            'city' => 'Pune',
+            'state' => 'Maharashtra',
+            'status' => 'PENDING',
+            'application_source' => 'SELF_REGISTRATION',
+        ])->id;
         $this->asToken($adminToken)->postJson('/api/v1/admin/procurement', [
-            'vendor_id' => $vendorId,
+            'vendor_id' => $pendingVendorId,
             'items' => [['part_id' => $partId, 'ordered_quantity' => 2, 'negotiated_unit_price' => 1500, 'gst_rate' => 28]],
         ])->assertStatus(422);
 

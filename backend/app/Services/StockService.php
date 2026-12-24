@@ -2,13 +2,58 @@
 
 namespace App\Services;
 
+use App\Models\Part;
 use App\Models\StockMovement;
 use App\Models\User;
+use App\Models\VendorStock;
 use App\Models\WarehouseStock;
 use InvalidArgumentException;
 
 class StockService
 {
+    /**
+     * Recalculate a part's stock_status and automatic active/inactive state.
+     * - When available stock reaches 0 -> OUT_OF_STOCK & is_active = false.
+     * - When available stock > 0 -> LOW_STOCK or IN_STOCK, and reactivates ONLY if not manually_disabled.
+     */
+    public function syncPartStockStatus(int $partId): ?Part
+    {
+        $part = Part::query()->find($partId);
+        if (! $part) {
+            return null;
+        }
+
+        if ($part->part_source === 'SUPPLIER_STOCK' && $part->vendor_id) {
+            $available = (int) VendorStock::query()
+                ->where('part_id', $part->id)
+                ->where('vendor_id', $part->vendor_id)
+                ->sum('available_quantity');
+        } else {
+            $ws = WarehouseStock::query()->where('part_id', $part->id)->first();
+            $available = $ws ? max(0, (int) $ws->quantity_on_hand - (int) $ws->quantity_reserved - (int) $ws->quantity_damaged) : 0;
+        }
+
+        $stockStatus = match (true) {
+            $available <= 0 => 'OUT_OF_STOCK',
+            $part->min_stock_alert > 0 && $available <= $part->min_stock_alert => 'LOW_STOCK',
+            default => 'IN_STOCK',
+        };
+
+        $isActive = $part->is_active;
+        if ($available <= 0) {
+            $isActive = false;
+        } elseif (! $part->manually_disabled) {
+            $isActive = true;
+        }
+
+        $part->forceFill([
+            'stock_status' => $stockStatus,
+            'is_active' => $isActive,
+        ])->save();
+
+        return $part->fresh();
+    }
+
     /**
      * Lock or create the warehouse_stock row for a given part inside an active DB transaction.
      */
@@ -77,6 +122,8 @@ class StockService
             'acted_by' => $actor?->id,
         ]);
 
+        $this->syncPartStockStatus($partId);
+
         return $row->fresh();
     }
 
@@ -131,6 +178,8 @@ class StockService
             'acted_by' => $actor?->id,
         ]);
 
+        $this->syncPartStockStatus($partId);
+
         return $row->fresh();
     }
 
@@ -165,6 +214,8 @@ class StockService
             'acted_by' => $actor?->id,
         ]);
 
+        $this->syncPartStockStatus($partId);
+
         return $row->fresh();
     }
 
@@ -196,6 +247,8 @@ class StockService
             'acted_by' => $actor?->id,
         ]);
 
+        $this->syncPartStockStatus($partId);
+
         return $row->fresh();
     }
 
@@ -225,5 +278,78 @@ class StockService
             'notes' => "Released {$release} reserved unit(s) for Order #{$orderId}.",
             'acted_by' => $actor?->id,
         ]);
+
+        $this->syncPartStockStatus($partId);
+    }
+
+    /**
+     * Adjust Supplier-owned stock specifically (never touches warehouse or another supplier's stock).
+     */
+    public function adjustSupplierStock(
+        int $vendorId,
+        int $partId,
+        int $quantityChange,
+        float $purchasePrice,
+        string $reason,
+        string $movementType = 'ADJUSTMENT_IN',
+        ?int $orderId = null,
+        ?User $actor = null,
+    ): VendorStock {
+        $vs = VendorStock::query()
+            ->where('vendor_id', $vendorId)
+            ->where('part_id', $partId)
+            ->lockForUpdate()
+            ->first();
+
+        if (! $vs) {
+            if ($quantityChange < 0) {
+                throw new InvalidArgumentException("Insufficient supplier stock for supplier #{$vendorId}.");
+            }
+            $part = Part::query()->find($partId);
+            $vs = VendorStock::query()->create([
+                'vendor_id' => $vendorId,
+                'part_id' => $partId,
+                'part_number' => $part?->part_number ?: "PART-{$partId}",
+                'brand' => $part?->brand ?: 'Generic',
+                'available_quantity' => 0,
+                'purchase_price' => $purchasePrice,
+                'stock_status' => 'OUT_OF_STOCK',
+                'last_verified_date' => now()->toDateString(),
+                'updated_by' => $actor?->id,
+            ]);
+            $vs = VendorStock::query()->whereKey($vs->id)->lockForUpdate()->firstOrFail();
+        }
+
+        $before = (int) $vs->available_quantity;
+        $after = $before + $quantityChange;
+        if ($after < 0) {
+            throw new InvalidArgumentException("Insufficient supplier stock. Available: {$before}.");
+        }
+
+        $vs->forceFill([
+            'available_quantity' => $after,
+            'purchase_price' => $purchasePrice > 0 ? $purchasePrice : $vs->purchase_price,
+            'stock_status' => $after > 0 ? 'AVAILABLE' : 'OUT_OF_STOCK',
+            'last_verified_date' => now()->toDateString(),
+            'updated_by' => $actor?->id,
+        ])->save();
+
+        StockMovement::query()->create([
+            'inventory_type' => 'VENDOR_AVAILABLE_STOCK',
+            'part_id' => $partId,
+            'vendor_id' => $vendorId,
+            'movement_type' => $movementType,
+            'quantity_change' => $quantityChange,
+            'quantity_before' => $before,
+            'quantity_after' => $after,
+            'reference_type' => $orderId ? 'Order' : null,
+            'reference_id' => $orderId,
+            'notes' => $reason,
+            'acted_by' => $actor?->id,
+        ]);
+
+        $this->syncPartStockStatus($partId);
+
+        return $vs->fresh();
     }
 }

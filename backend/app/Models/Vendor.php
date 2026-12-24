@@ -13,8 +13,9 @@ class Vendor extends Model
 
     protected $fillable = [
         'vendor_code', 'full_name', 'shop_name', 'mobile', 'alternate_mobile', 'email',
-        'address', 'city', 'district', 'state', 'pincode', 'business_details', 'gstin',
-        'status', 'physical_visit_date', 'admin_verification_notes',
+        'address', 'city', 'district', 'state', 'pincode', 'business_details',
+        'business_type', 'products_supplied', 'categories_supplied', 'gstin',
+        'status', 'application_source', 'physical_visit_date', 'admin_verification_notes', 'rejection_reason',
         'verified_at', 'verified_by', 'created_by',
     ];
 

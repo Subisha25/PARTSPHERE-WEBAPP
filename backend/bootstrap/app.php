@@ -27,7 +27,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'verified.technician' => EnsureTechnicianVerified::class,
         ]);
 
-        $middleware->throttleApi('60,1');
+        $middleware->throttleApi('api');
     })
     ->withExceptions(function (Exceptions $exceptions) {
         $exceptions->render(function (AuthenticationException $e, Request $request) {

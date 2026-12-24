@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\NotificationService;
 use App\Services\SmsOtpService;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -44,7 +45,8 @@ class TechnicianRegistrationController extends Controller
         $validated = $request->validated();
         $otpRequired = $policy['otp_required'];
 
-        $result = DB::transaction(function () use ($validated, $otpRequired, $request) {
+        try {
+            $result = DB::transaction(function () use ($validated, $otpRequired, $request) {
             $mobileVerifiedAt = null;
             $mobileVerificationStatus = 'DEFERRED';
 
@@ -82,6 +84,9 @@ class TechnicianRegistrationController extends Controller
                 'district' => trim($validated['district']),
                 'state' => trim($validated['state']),
                 'pincode' => $validated['pincode'],
+                'latitude' => isset($validated['latitude']) && $validated['latitude'] !== '' ? (float) $validated['latitude'] : null,
+                'longitude' => isset($validated['longitude']) && $validated['longitude'] !== '' ? (float) $validated['longitude'] : null,
+                'selected_address' => $validated['selected_address'] ?? null,
                 'years_of_experience' => (int) $validated['years_of_experience'],
                 'business_details' => $validated['business_details'] ?? null,
                 'gstin' => $validated['gstin'] ?? null,
@@ -129,14 +134,21 @@ class TechnicianRegistrationController extends Controller
             NotificationService::notifySuperAdmins(
                 eventType: 'TECHNICIAN_REGISTERED',
                 title: 'New Technician Registration',
-                message: "{$user->name} ({$profile->workshop_name}, {$profile->city}) registered (mobile OTP: {$mobileVerificationStatus}).",
+                message: "Technician: {$user->name} ({$profile->workshop_name}, {$profile->city}) registered (mobile OTP: {$mobileVerificationStatus}).",
                 severity: 'info',
-                actionUrl: "/admin/technicians/{$profile->id}",
+                actionUrl: "/admin/technician-verifications?highlight={$profile->id}",
                 metadata: ['technician_profile_id' => $profile->id],
             );
 
             return ['user' => $user->load('technicianProfile'), 'profile' => $profile, 'token' => $token];
         });
+        } catch (UniqueConstraintViolationException) {
+            return response()->json([
+                'success' => false,
+                'message' => 'An account with this email address or mobile number already exists.',
+                'errors' => ['email' => ['Email or mobile number is already registered.']],
+            ], 422);
+        }
 
         if (! $result) {
             return response()->json([

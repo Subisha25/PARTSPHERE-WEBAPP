@@ -39,6 +39,79 @@ class OrderPaymentInvoiceController extends Controller
         return response()->json(['success' => true, 'message' => 'Orders retrieved.', 'data' => $q->get()]);
     }
 
+    public function showAdminOrder(Order $order): JsonResponse
+    {
+        $order->load([
+            'technicianProfile.user:id,name,email,mobile',
+            'items.part:id,name,category_name,subcategory_name,part_number,images,primary_photo_path,vendor_id,part_source',
+            'items.part.vendor:id,vendor_code,shop_name,mobile,city,state',
+            'payments.verifications.verifier:id,name',
+            'invoices',
+            'shipment.dispatcher:id,name',
+            'packingEvidence',
+            'deliveryEvidence',
+            'disputes.resolver:id,name',
+            'partsRequest:id,request_number,equipment_name,category_name,subcategory_name,created_at',
+            'quotation:id,quotation_number,revision_number,created_at,responded_at',
+        ]);
+
+        // Derive unique suppliers involved in this order
+        $suppliers = $order->items
+            ->map(fn ($item) => $item->part?->vendor)
+            ->filter()
+            ->unique('id')
+            ->values()
+            ->map(fn ($v) => [
+                'id' => $v->id,
+                'supplier_code' => $v->vendor_code,
+                'shop_name' => $v->shop_name,
+                'mobile' => $v->mobile,
+                'city' => $v->city,
+                'state' => $v->state,
+            ]);
+
+        // Build chronological order timeline
+        $timeline = collect();
+        if ($order->partsRequest) {
+            $timeline->push(['stage' => 'Request Submitted', 'detail' => $order->partsRequest->request_number, 'at' => $order->partsRequest->created_at?->toIso8601String(), 'severity' => 'info']);
+        }
+        if ($order->quotation) {
+            $timeline->push(['stage' => 'Quotation Issued', 'detail' => "{$order->quotation->quotation_number} (Rev {$order->quotation->revision_number})", 'at' => $order->quotation->created_at?->toIso8601String(), 'severity' => 'info']);
+        }
+        $timeline->push(['stage' => 'Order Confirmed', 'detail' => $order->order_number, 'at' => ($order->confirmed_at ?? $order->created_at)?->toIso8601String(), 'severity' => 'success']);
+        foreach ($order->invoices as $inv) {
+            $timeline->push(['stage' => $inv->invoice_type === 'FINAL' ? 'Final Invoice Generated' : 'Proforma Invoice Generated', 'detail' => $inv->invoice_number, 'at' => $inv->created_at?->toIso8601String(), 'severity' => 'info']);
+        }
+        foreach ($order->payments as $pm) {
+            $timeline->push(['stage' => "Payment {$pm->status}", 'detail' => "{$pm->payment_method} • {$pm->transaction_reference}", 'at' => ($pm->verified_at ?? $pm->created_at)?->toIso8601String(), 'severity' => $pm->status === 'VERIFIED' ? 'success' : ($pm->status === 'REJECTED' ? 'danger' : 'warning')]);
+        }
+        foreach ($order->packingEvidence as $pe) {
+            $timeline->push(['stage' => 'Packing Evidence', 'detail' => str_replace('_', ' ', $pe->evidence_type), 'at' => $pe->created_at?->toIso8601String(), 'severity' => 'info']);
+        }
+        if ($order->shipment) {
+            $timeline->push(['stage' => 'Dispatched', 'detail' => "{$order->shipment->courier_company} • {$order->shipment->tracking_number}", 'at' => ($order->dispatched_at ?? $order->shipment->created_at)?->toIso8601String(), 'severity' => 'info']);
+        }
+        foreach ($order->deliveryEvidence as $de) {
+            $timeline->push(['stage' => 'Delivery Evidence', 'detail' => str_replace('_', ' ', $de->evidence_type), 'at' => $de->created_at?->toIso8601String(), 'severity' => 'success']);
+        }
+        if ($order->completed_at) {
+            $timeline->push(['stage' => 'Order Completed', 'detail' => 'Delivery confirmed by technician', 'at' => $order->completed_at->toIso8601String(), 'severity' => 'success']);
+        }
+        foreach ($order->disputes as $dp) {
+            $timeline->push(['stage' => "Claim: {$dp->status}", 'detail' => "{$dp->dispute_number} • {$dp->reason_type}", 'at' => ($dp->resolved_at ?? $dp->created_at)?->toIso8601String(), 'severity' => str_contains($dp->status, 'RESOLVED') ? 'success' : 'danger']);
+        }
+
+        $payload = $order->toArray();
+        $payload['suppliers'] = $suppliers->all();
+        $payload['timeline'] = $timeline->sortBy('at')->values()->all();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Complete order details loaded.',
+            'data' => $payload,
+        ]);
+    }
+
     public function technicianOrders(Request $request): JsonResponse
     {
         $profile = $request->user()->technicianProfile;

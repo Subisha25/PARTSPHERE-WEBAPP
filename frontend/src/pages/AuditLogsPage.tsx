@@ -153,7 +153,7 @@ export function AuditLogsPage() {
                   { value: 'auth', label: 'Authentication' },
                   { value: 'settings', label: 'Settings' },
                   { value: 'technicians', label: 'Technicians' },
-                  { value: 'vendors', label: 'Vendors' },
+                  { value: 'vendors', label: 'Suppliers' },
                   { value: 'inventory', label: 'Inventory' },
                   { value: 'payments', label: 'Payments' },
                 ]}

@@ -8,7 +8,7 @@ import { Alert, Button, Card, CardContent, DataTable, Input, Select } from '../c
 
 const REPORT_OPTIONS = [
   { value: 'technicians', label: 'Technician Report' },
-  { value: 'vendors', label: 'Vendor Report' },
+  { value: 'vendors', label: 'Supplier Report' },
   { value: 'inventory', label: 'Parts Inventory Report' },
   { value: 'stock-movements', label: 'Stock Movement Report' },
   { value: 'parts-requests', label: 'Parts Request Report' },

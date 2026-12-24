@@ -71,45 +71,68 @@ class TechnicianRequestController extends Controller
         $profile = $request->user()->technicianProfile;
 
         $v = $request->validate([
+            'equipment_name' => ['required_without:vehicle_brand_name', 'nullable', 'string', 'max:200'],
+            'category_name' => ['nullable', 'string', 'max:150'],
+            'subcategory_name' => ['nullable', 'string', 'max:150'],
+            'brand' => ['nullable', 'string', 'max:120'],
+            'model_type' => ['nullable', 'string', 'max:150'],
             'vehicle_brand_id' => ['nullable', 'exists:vehicle_brands,id'],
             'vehicle_model_id' => ['nullable', 'exists:vehicle_models,id'],
             'vehicle_variant_id' => ['nullable', 'exists:vehicle_variants,id'],
-            'vehicle_brand_name' => ['required', 'string', 'max:120'],
-            'vehicle_model_name' => ['required', 'string', 'max:120'],
+            'vehicle_brand_name' => ['nullable', 'string', 'max:120'],
+            'vehicle_model_name' => ['nullable', 'string', 'max:120'],
             'manufacturing_year' => ['nullable', 'integer', 'min:1950', 'max:2035'],
             'variant_name' => ['nullable', 'string', 'max:120'],
             'engine_number' => ['nullable', 'string', 'max:80'],
             'chassis_number' => ['nullable', 'string', 'max:80'],
             'urgency' => ['required', 'string', 'in:LOW,NORMAL,HIGH,URGENT'],
+            'expected_budget' => ['nullable', 'numeric', 'min:0'],
+            'remarks' => ['nullable', 'string', 'max:2000'],
             'delivery_address' => ['required', 'string', 'min:5', 'max:1000'],
             'contact_name' => ['required', 'string', 'max:120'],
             'contact_mobile' => ['required', 'string', 'max:20'],
             'items' => ['required', 'array', 'min:1', 'max:25'],
             'items.*.part_category_id' => ['nullable', 'exists:part_categories,id'],
+            'items.*.equipment_name' => ['nullable', 'string', 'max:200'],
+            'items.*.category_name' => ['nullable', 'string', 'max:150'],
+            'items.*.subcategory_name' => ['nullable', 'string', 'max:150'],
+            'items.*.matched_part_id' => ['nullable', 'integer', 'exists:parts,id'],
+            'items.*.is_manual_part' => ['nullable', 'boolean'],
+            'items.*.model_type' => ['nullable', 'string', 'max:150'],
             'items.*.part_name' => ['required', 'string', 'max:200'],
             'items.*.brand' => ['nullable', 'string', 'max:120'],
             'items.*.part_number' => ['nullable', 'string', 'max:100'],
             'items.*.required_quantity' => ['required', 'integer', 'min:1', 'max:500'],
-            'items.*.condition_preference' => ['nullable', 'string', 'in:OEM_NEW,AFTERMARKET_NEW,REFURBISHED,ANY'],
+            'items.*.expected_budget' => ['nullable', 'numeric', 'min:0'],
+            'items.*.condition_preference' => ['nullable', 'string', 'max:40'],
             'items.*.description' => ['nullable', 'string', 'max:1500'],
         ]);
 
         $created = DB::transaction(function () use ($v, $profile, $request) {
             $reqNo = 'PR-'.now()->format('Ymd').'-'.strtoupper(Str::random(5));
 
+            $equip = $v['equipment_name'] ?? trim(($v['vehicle_brand_name'] ?? '').' '.($v['vehicle_model_name'] ?? ''));
+
             $pr = PartsRequest::query()->create([
                 'request_number' => $reqNo,
                 'technician_profile_id' => $profile->id,
+                'equipment_name' => $equip ?: null,
+                'category_name' => $v['category_name'] ?? null,
+                'subcategory_name' => $v['subcategory_name'] ?? null,
+                'brand' => $v['brand'] ?? ($v['vehicle_brand_name'] ?? null),
+                'model_type' => $v['model_type'] ?? ($v['vehicle_model_name'] ?? null),
                 'vehicle_brand_id' => $v['vehicle_brand_id'] ?? null,
                 'vehicle_model_id' => $v['vehicle_model_id'] ?? null,
                 'vehicle_variant_id' => $v['vehicle_variant_id'] ?? null,
-                'vehicle_brand_name' => $v['vehicle_brand_name'],
-                'vehicle_model_name' => $v['vehicle_model_name'],
+                'vehicle_brand_name' => $v['vehicle_brand_name'] ?? ($v['brand'] ?? ($equip ?: 'Universal')),
+                'vehicle_model_name' => $v['vehicle_model_name'] ?? ($v['model_type'] ?? 'General'),
                 'manufacturing_year' => $v['manufacturing_year'] ?? null,
                 'variant_name' => $v['variant_name'] ?? null,
                 'engine_number' => $v['engine_number'] ?? null,
                 'chassis_number' => $v['chassis_number'] ?? null,
                 'urgency' => $v['urgency'],
+                'expected_budget' => $v['expected_budget'] ?? null,
+                'remarks' => $v['remarks'] ?? null,
                 'delivery_address' => $v['delivery_address'],
                 'contact_name' => $v['contact_name'],
                 'contact_mobile' => $v['contact_mobile'],
@@ -120,17 +143,24 @@ class TechnicianRequestController extends Controller
                 PartsRequestItem::query()->create([
                     'parts_request_id' => $pr->id,
                     'part_category_id' => $item['part_category_id'] ?? null,
+                    'equipment_name' => $item['equipment_name'] ?? $equip,
+                    'category_name' => $item['category_name'] ?? ($v['category_name'] ?? null),
+                    'subcategory_name' => $item['subcategory_name'] ?? ($v['subcategory_name'] ?? null),
+                    'matched_part_id' => $item['matched_part_id'] ?? null,
+                    'is_manual_part' => (bool) ($item['is_manual_part'] ?? empty($item['matched_part_id'])),
+                    'model_type' => $item['model_type'] ?? ($v['model_type'] ?? null),
                     'part_name' => $item['part_name'],
                     'brand' => $item['brand'] ?? null,
                     'part_number' => $item['part_number'] ?? null,
                     'required_quantity' => $item['required_quantity'],
+                    'expected_budget' => $item['expected_budget'] ?? null,
                     'condition_preference' => $item['condition_preference'] ?? 'ANY',
                     'description' => $item['description'] ?? null,
                 ]);
             }
 
             AuditLogger::log('PARTS_REQUEST_SUBMITTED', 'requests', "Parts request {$reqNo} submitted by {$profile->workshop_name}.", $request->user(), PartsRequest::class, $pr->id, null, $request);
-            NotificationService::notifySuperAdmins('PARTS_REQUEST_SUBMITTED', 'New Parts Request', "{$profile->workshop_name} submitted {$reqNo} ({$v['vehicle_brand_name']} {$v['vehicle_model_name']}).", 'warning', "/admin/parts-requests");
+            NotificationService::notifySuperAdmins('PARTS_REQUEST_SUBMITTED', 'New Parts Request', "{$profile->workshop_name} submitted {$reqNo} ({$equip}).", 'warning', '/admin/parts-requests');
 
             return $pr->load('items');
         });
@@ -274,7 +304,21 @@ class TechnicianRequestController extends Controller
                 foreach ($lockedQuote->items as $qItem) {
                     $reservedQty = 0;
                     if ($qItem->part_id) {
-                        $this->stockService->reserveForOrder($qItem->part_id, $qItem->quantity, $order->id, $request->user());
+                        $partModel = \App\Models\Part::query()->find($qItem->part_id);
+                        if ($partModel && $partModel->part_source === 'SUPPLIER_STOCK' && $partModel->vendor_id) {
+                            $this->stockService->adjustSupplierStock(
+                                vendorId: $partModel->vendor_id,
+                                partId: $partModel->id,
+                                quantityChange: -$qItem->quantity,
+                                purchasePrice: (float) ($partModel->purchase_price ?? 0),
+                                reason: "Order {$orderNo} confirmed — reduced supplier stock.",
+                                movementType: 'ORDER_CONFIRMATION',
+                                orderId: $order->id,
+                                actor: $request->user(),
+                            );
+                        } else {
+                            $this->stockService->reserveForOrder($qItem->part_id, $qItem->quantity, $order->id, $request->user());
+                        }
                         $reservedQty = $qItem->quantity;
                     }
 

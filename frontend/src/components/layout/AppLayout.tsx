@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
   Bell,
+  CheckCheck,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -10,13 +11,16 @@ import {
   Menu,
   ShieldAlert,
   ShieldCheck,
+  Store,
   UserCheck,
+  Users,
   X,
 } from 'lucide-react';
 import { ADMIN_NAVIGATION, TECHNICIAN_NAVIGATION, type NavGroup } from '../../config/navigation';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../lib/api';
-import { cn, formatStatusLabel } from '../../lib/utils';
+import { cn, formatDateTime, formatStatusLabel } from '../../lib/utils';
+import type { ApiResponse, AppNotification } from '../../types';
 import { BrandLogo } from './BrandLogo';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 
@@ -27,6 +31,8 @@ export interface SidebarBadges {
   unread_notifications?: number;
 }
 
+const SIDEBAR_SCROLL_KEY = 'partsphere_sidebar_scroll_top';
+
 export function AppLayout({
   children,
   badges,
@@ -34,22 +40,46 @@ export function AppLayout({
   children: ReactNode;
   badges?: SidebarBadges;
 }) {
-  const { user, logout } = useAuth();
+  const { user, logout, updateUser } = useAuth();
   const navigate = useNavigate();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [bellOpen, setBellOpen] = useState(false);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [loadingNotifs, setLoadingNotifs] = useState(false);
+  const [unreadCount, setUnreadCount] = useState<number>(user?.unread_notifications_count ?? 0);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+
   const menuRef = useRef<HTMLDivElement>(null);
+  const bellRef = useRef<HTMLDivElement>(null);
+  const navScrollRef = useRef<HTMLElement>(null);
 
   const profilePath = user?.role === 'SUPER_ADMIN' ? '/admin/profile' : '/technician/profile';
+
+  // Restore sidebar scroll position cleanly on mount & keep it unchanged across route transitions
+  useEffect(() => {
+    const el = navScrollRef.current;
+    if (!el) return;
+    const saved = Number(sessionStorage.getItem(SIDEBAR_SCROLL_KEY) || '0');
+    if (saved > 0) {
+      el.scrollTop = saved;
+    }
+  }, []);
+
+  useEffect(() => {
+    setUnreadCount(badges?.unread_notifications ?? user?.unread_notifications_count ?? 0);
+  }, [badges?.unread_notifications, user?.unread_notifications_count]);
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setMenuOpen(false);
+      }
+      if (bellRef.current && !bellRef.current.contains(e.target as Node)) {
+        setBellOpen(false);
       }
     };
     document.addEventListener('mousedown', handleOutside);
@@ -78,6 +108,84 @@ export function AppLayout({
     };
   }, [user?.has_profile_photo, user?.id]);
 
+  const loadNotifications = async () => {
+    setLoadingNotifs(true);
+    try {
+      const res = await api.get<ApiResponse<AppNotification[]>>('/notifications', { params: { per_page: 25 } });
+      setNotifications(res.data.data);
+      const unread = res.data.data.filter((n) => !n.read_at).length;
+      setUnreadCount(unread);
+      updateUser({ unread_notifications_count: unread });
+    } catch {
+      // Keep current list on transient error
+    } finally {
+      setLoadingNotifs(false);
+    }
+  };
+
+  const handleToggleBell = () => {
+    const next = !bellOpen;
+    setBellOpen(next);
+    if (next) void loadNotifications();
+  };
+
+  const resolveNotificationTarget = (n: AppNotification): string => {
+    const rawUrl = n.action_url || '';
+    const ev = n.event_type || '';
+    if (user?.role === 'SUPER_ADMIN') {
+      if (ev.includes('SUPPLIER') || ev.includes('VENDOR') || rawUrl.includes('/vendor') || rawUrl.includes('/supplier')) {
+        return '/admin/supplier-verifications';
+      }
+      if (ev.includes('TECHNICIAN') || rawUrl.includes('/technician')) {
+        return '/admin/technician-verifications';
+      }
+      if (ev.includes('ORDER') || ev.includes('DISPATCH') || ev.includes('DELIVERY')) {
+        return '/admin/orders';
+      }
+      if (ev.includes('PARTS_REQUEST')) {
+        return '/admin/parts-requests';
+      }
+      return rawUrl || '/admin/dashboard';
+    }
+    return rawUrl || '/technician/dashboard';
+  };
+
+  const handleNotificationClick = async (n: AppNotification) => {
+    if (!n.read_at) {
+      try {
+        await api.post(`/notifications/${n.id}/read`);
+        setNotifications((prev) =>
+          prev.map((row) => (row.id === n.id ? { ...row, read_at: new Date().toISOString() } : row)),
+        );
+        const nextUnread = Math.max(0, unreadCount - 1);
+        setUnreadCount(nextUnread);
+        updateUser({ unread_notifications_count: nextUnread });
+      } catch {
+        // Proceed with navigation even if read call fails
+      }
+    }
+    setBellOpen(false);
+    navigate(resolveNotificationTarget(n));
+  };
+
+  const handleMarkAllRead = async () => {
+    try {
+      await api.post('/notifications/read-all');
+      setNotifications((prev) => prev.map((n) => ({ ...n, read_at: n.read_at ?? new Date().toISOString() })));
+      setUnreadCount(0);
+      updateUser({ unread_notifications_count: 0 });
+    } catch {
+      // Ignore
+    }
+  };
+
+  const getNotifSourceTag = (n: AppNotification): { label: string; isSupplier: boolean; isTech: boolean } | null => {
+    const t = `${n.event_type} ${n.title} ${n.message}`.toLowerCase();
+    if (t.includes('supplier') || t.includes('vendor')) return { label: 'Supplier', isSupplier: true, isTech: false };
+    if (t.includes('technician')) return { label: 'Technician', isSupplier: false, isTech: true };
+    return null;
+  };
+
   const initials = (user?.name ?? 'PS')
     .split(' ')
     .slice(0, 2)
@@ -90,8 +198,7 @@ export function AppLayout({
 
   const resolvedBadges: SidebarBadges = {
     ...badges,
-    unread_notifications:
-      badges?.unread_notifications ?? user?.unread_notifications_count ?? 0,
+    unread_notifications: unreadCount,
   };
 
   const handleLogout = async () => {
@@ -136,7 +243,15 @@ export function AppLayout({
         )}
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-4">
+      <nav
+        ref={isMobile ? undefined : navScrollRef}
+        onScroll={(e) => {
+          if (!isMobile) {
+            sessionStorage.setItem(SIDEBAR_SCROLL_KEY, String(e.currentTarget.scrollTop));
+          }
+        }}
+        className="flex-1 overflow-y-auto px-2.5 py-3 space-y-4 overscroll-contain"
+      >
         {navGroups.map((group) => (
           <div key={group.label}>
             {(!collapsed || isMobile) && (
@@ -168,15 +283,11 @@ export function AppLayout({
                       {(!collapsed || isMobile) && (
                         <>
                           <span className="truncate flex-1">{item.label}</span>
-                          {badgeCount > 0 ? (
+                          {badgeCount > 0 && (
                             <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded-full bg-[#D9B77E] text-[#102A35] leading-none">
                               {badgeCount > 99 ? '99+' : badgeCount}
                             </span>
-                          ) : item.phase > 1 ? (
-                            <span className="text-[9px] font-medium px-1.5 py-0.5 rounded bg-white/10 text-white/55 leading-none">
-                              P{item.phase}
-                            </span>
-                          ) : null}
+                          )}
                         </>
                       )}
                     </NavLink>
@@ -192,12 +303,7 @@ export function AppLayout({
         {(!collapsed || isMobile) && user && (
           <div className="flex items-center gap-2.5 px-2 py-2 mb-2 rounded-lg bg-white/6">
             <div className="h-8 w-8 rounded-full bg-[#147D72] text-white text-xs font-semibold flex items-center justify-center shrink-0">
-              {user.name
-                .split(' ')
-                .slice(0, 2)
-                .map((part) => part[0])
-                .join('')
-                .toUpperCase()}
+              {initials}
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-xs font-semibold text-white truncate">{user.name}</p>
@@ -273,21 +379,90 @@ export function AppLayout({
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => navigate('/notifications')}
-              aria-label="Notifications"
-              className="relative p-2 rounded-lg border border-[#E2EAE6] bg-white text-[#243447] hover:bg-[#F4F7F5] hover:border-[#CBD8D2] transition-colors cursor-pointer"
-            >
-              <Bell className="h-4 w-4" />
-              {(resolvedBadges.unread_notifications ?? 0) > 0 && (
-                <span className="absolute -top-1 -right-1 h-4 min-w-[16px] px-1 rounded-full bg-[#147D72] text-white text-[10px] font-semibold flex items-center justify-center">
-                  {resolvedBadges.unread_notifications! > 9
-                    ? '9+'
-                    : resolvedBadges.unread_notifications}
-                </span>
+            {/* Notification Bell Dropdown Panel */}
+            <div className="relative" ref={bellRef}>
+              <button
+                type="button"
+                onClick={handleToggleBell}
+                aria-label="Notifications"
+                aria-expanded={bellOpen}
+                className="relative p-2 rounded-lg border border-[#E2EAE6] bg-white text-[#243447] hover:bg-[#F4F7F5] hover:border-[#CBD8D2] transition-colors cursor-pointer"
+              >
+                <Bell className="h-4 w-4" />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1 -right-1 h-4 min-w-[16px] px-1 rounded-full bg-[#147D72] text-white text-[10px] font-semibold flex items-center justify-center">
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
+                )}
+              </button>
+
+              {bellOpen && (
+                <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-xl border border-[#E2EAE6] bg-white shadow-[0_14px_34px_-8px_rgba(16,42,53,0.22)] z-40 overflow-hidden animate-fade-in">
+                  <div className="px-4 py-3 border-b border-[#E2EAE6] flex items-center justify-between bg-[#F4F7F5]/60">
+                    <div>
+                      <p className="text-xs font-semibold text-[#102A35]">Notifications</p>
+                      <p className="text-[10px] text-[#5A6B7C]">{unreadCount} unread</p>
+                    </div>
+                    {unreadCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => void handleMarkAllRead()}
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-[#147D72] hover:underline cursor-pointer"
+                      >
+                        <CheckCheck className="h-3.5 w-3.5" />
+                        Mark all read
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="max-h-96 overflow-y-auto divide-y divide-[#E2EAE6]/80">
+                    {loadingNotifs ? (
+                      <p className="px-4 py-8 text-center text-xs text-[#8292A1]">Loading notifications...</p>
+                    ) : notifications.length === 0 ? (
+                      <p className="px-4 py-8 text-center text-xs text-[#8292A1]">No notifications yet.</p>
+                    ) : (
+                      notifications.map((n) => {
+                        const tag = getNotifSourceTag(n);
+                        return (
+                          <button
+                            key={n.id}
+                            type="button"
+                            onClick={() => void handleNotificationClick(n)}
+                            className={cn(
+                              'w-full text-left px-4 py-3 hover:bg-[#F4F7F5] transition-colors cursor-pointer',
+                              !n.read_at && 'bg-[#E8F4F2]/40',
+                            )}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                {!n.read_at && <span className="h-1.5 w-1.5 rounded-full bg-[#147D72] shrink-0" />}
+                                <span className="text-xs font-semibold text-[#102A35]">{n.title}</span>
+                                {tag && (
+                                  <span
+                                    className={cn(
+                                      'inline-flex items-center gap-1 text-[9px] font-semibold px-1.5 py-0.5 rounded-full',
+                                      tag.isSupplier
+                                        ? 'bg-[#FBF6EC] text-[#8A611C] border border-[#D9B77E]/60'
+                                        : 'bg-[#E8F4F2] text-[#147D72] border border-[#147D72]/25',
+                                    )}
+                                  >
+                                    {tag.isSupplier ? <Store className="h-2.5 w-2.5" /> : <Users className="h-2.5 w-2.5" />}
+                                    {tag.label}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                            <p className="text-[11px] text-[#5A6B7C] mt-1 line-clamp-2">{n.message}</p>
+                            <p className="text-[10px] font-mono text-[#8292A1] mt-1">{formatDateTime(n.created_at)}</p>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
               )}
-            </button>
+            </div>
+
             <div className="relative pl-2.5 border-l border-[#E2EAE6]" ref={menuRef}>
               <button
                 type="button"

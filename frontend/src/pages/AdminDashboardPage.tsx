@@ -5,9 +5,7 @@ import {
   Boxes,
   Building2,
   ClipboardList,
-  CreditCard,
   Database,
-  FileText,
   RefreshCw,
   ShoppingCart,
   Store,
@@ -65,23 +63,22 @@ export function AdminDashboardPage() {
   const kpis = data?.kpis;
 
   const kpiCards = [
-    { label: 'Total Technicians', value: kpis?.total_technicians ?? 0, icon: Users, accent: 'text-[#102A35]', bg: 'bg-[#102A35]/8' },
-    { label: 'Pending Verifications', value: kpis?.pending_verifications ?? 0, icon: UserCheck, accent: 'text-[#8A611C]', bg: 'bg-[#FBF6EC]' },
-    { label: 'Verified Technicians', value: kpis?.verified_technicians ?? 0, icon: Users, accent: 'text-[#147D72]', bg: 'bg-[#E8F4F2]' },
-    { label: 'Verified Vendors', value: kpis?.verified_vendors ?? 0, icon: Store, accent: 'text-[#147D72]', bg: 'bg-[#E8F4F2]' },
-    { label: 'Total Parts (SKUs)', value: kpis?.total_parts ?? 0, icon: Boxes, accent: 'text-[#102A35]', bg: 'bg-[#102A35]/8' },
-    { label: 'Low-Stock Items', value: kpis?.low_stock_items ?? 0, icon: Warehouse, accent: 'text-[#8A611C]', bg: 'bg-[#FBF6EC]' },
-    { label: 'Pending Parts Requests', value: kpis?.pending_parts_requests ?? 0, icon: ClipboardList, accent: 'text-[#8A611C]', bg: 'bg-[#FBF6EC]' },
-    { label: 'Active Quotations', value: kpis?.active_quotations ?? 0, icon: FileText, accent: 'text-[#147D72]', bg: 'bg-[#E8F4F2]' },
-    { label: 'Confirmed Orders', value: kpis?.confirmed_orders ?? 0, icon: ShoppingCart, accent: 'text-[#102A35]', bg: 'bg-[#102A35]/8' },
-    { label: 'Pending Payments', value: kpis?.pending_payments ?? 0, icon: CreditCard, accent: 'text-[#8A611C]', bg: 'bg-[#FBF6EC]' },
-    { label: 'Verified Payments', value: kpis?.verified_payments ?? 0, icon: CreditCard, accent: 'text-[#147D72]', bg: 'bg-[#E8F4F2]' },
-    { label: 'Warehouse Stock (Qty)', value: kpis?.total_warehouse_stock ?? 0, icon: Warehouse, accent: 'text-[#147D72]', bg: 'bg-[#E8F4F2]' },
-    { label: 'Vendor Stock (Qty)', value: kpis?.vendor_stock ?? 0, icon: Boxes, accent: 'text-[#0F665D]', bg: 'bg-[#35B7A1]/15' },
-    { label: 'Pending Procurement', value: kpis?.pending_procurement ?? 0, icon: Building2, accent: 'text-[#8A611C]', bg: 'bg-[#FBF6EC]' },
-    { label: 'Dispatched Orders', value: kpis?.dispatched_orders ?? 0, icon: Truck, accent: 'text-[#147D72]', bg: 'bg-[#E8F4F2]' },
-    { label: 'Delivered / Completed', value: kpis?.delivered_orders ?? 0, icon: Truck, accent: 'text-[#147D72]', bg: 'bg-[#E8F4F2]' },
-    { label: 'Open Disputes', value: kpis?.open_disputes ?? 0, icon: Activity, accent: 'text-[#B42318]', bg: 'bg-[#FEF3F2]' },
+    { label: 'Total Technicians', value: kpis?.total_technicians ?? 0, icon: Users, accent: 'text-[#102A35]', bg: 'bg-[#102A35]/8', to: '/admin/technicians' },
+    { label: 'Pending Technicians', value: kpis?.pending_verifications ?? 0, icon: UserCheck, accent: 'text-[#8A611C]', bg: 'bg-[#FBF6EC]', to: '/admin/technician-verifications' },
+    { label: 'Active Technicians', value: kpis?.verified_technicians ?? 0, icon: Users, accent: 'text-[#147D72]', bg: 'bg-[#E8F4F2]', to: '/admin/technicians' },
+    { label: 'Verified Suppliers', value: kpis?.verified_vendors ?? 0, icon: Store, accent: 'text-[#147D72]', bg: 'bg-[#E8F4F2]', to: '/admin/suppliers' },
+    { label: 'Total Parts', value: kpis?.total_parts ?? 0, icon: Boxes, accent: 'text-[#102A35]', bg: 'bg-[#102A35]/8', to: '/admin/sphere-parts?tab=ALL' },
+    { label: 'Active Parts', value: kpis?.active_parts ?? 0, icon: Boxes, accent: 'text-[#147D72]', bg: 'bg-[#E8F4F2]', to: '/admin/sphere-parts?tab=ALL' },
+    { label: 'Low Stock', value: kpis?.low_stock_items ?? 0, icon: Warehouse, accent: 'text-[#8A611C]', bg: 'bg-[#FBF6EC]', to: '/admin/sphere-parts?tab=LOW_STOCK' },
+    { label: 'Out of Stock', value: kpis?.out_of_stock_parts ?? 0, icon: Warehouse, accent: 'text-[#B42318]', bg: 'bg-[#FEF3F2]', to: '/admin/sphere-parts?tab=OUT_OF_STOCK' },
+    { label: 'Our Stock (Qty)', value: kpis?.total_warehouse_stock ?? 0, icon: Warehouse, accent: 'text-[#147D72]', bg: 'bg-[#E8F4F2]', to: '/admin/sphere-parts?tab=OUR_STOCK' },
+    { label: 'Supplier Stock (Qty)', value: kpis?.vendor_stock ?? 0, icon: Boxes, accent: 'text-[#0F665D]', bg: 'bg-[#35B7A1]/15', to: '/admin/sphere-parts?tab=SUPPLIER_STOCK' },
+    { label: 'Pending Requests', value: kpis?.pending_parts_requests ?? 0, icon: ClipboardList, accent: 'text-[#8A611C]', bg: 'bg-[#FBF6EC]', to: '/admin/parts-requests' },
+    { label: 'Orders', value: kpis?.confirmed_orders ?? 0, icon: ShoppingCart, accent: 'text-[#102A35]', bg: 'bg-[#102A35]/8', to: '/admin/orders' },
+    { label: 'Pending Procurement', value: kpis?.pending_procurement ?? 0, icon: Building2, accent: 'text-[#8A611C]', bg: 'bg-[#FBF6EC]', to: '/admin/procurement' },
+    { label: 'Dispatched Orders', value: kpis?.dispatched_orders ?? 0, icon: Truck, accent: 'text-[#147D72]', bg: 'bg-[#E8F4F2]', to: '/admin/shipments' },
+    { label: 'Delivered / Completed', value: kpis?.delivered_orders ?? 0, icon: Truck, accent: 'text-[#147D72]', bg: 'bg-[#E8F4F2]', to: '/admin/delivery-evidence' },
+    { label: 'Open Disputes', value: kpis?.open_disputes ?? 0, icon: Activity, accent: 'text-[#B42318]', bg: 'bg-[#FEF3F2]', to: '/admin/disputes' },
   ];
 
   const hasInventoryData = (data?.inventory_split ?? []).some((d) => d.quantity > 0);
@@ -125,32 +122,34 @@ export function AdminDashboardPage() {
 
         {error && <Alert variant="danger">{error}</Alert>}
 
-        {/* 12 KPI Cards */}
+        {/* Clickable KPI Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
           {kpiCards.map((item) => {
             const Icon = item.icon;
             return (
-              <Card key={item.label} className="hover:border-[#CBD8D2] transition-colors">
-                <CardContent className="p-4 flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-medium text-[#5A6B7C] truncate">
-                      {item.label}
-                    </p>
-                    {loading && !data ? (
-                      <div className="h-6 w-14 mt-1.5 rounded bg-[#E2EAE6]/70 animate-pulse" />
-                    ) : (
-                      <p className="text-xl font-bold text-[#102A35] mt-0.5 tabular-nums font-display">
-                        {formatNumber(item.value)}
+              <Link key={item.label} to={item.to} className="block group cursor-pointer focus:outline-none">
+                <Card className="h-full transition-all duration-150 group-hover:border-[#147D72]/60 group-hover:shadow-md group-hover:-translate-y-0.5">
+                  <CardContent className="p-4 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-medium text-[#5A6B7C] group-hover:text-[#147D72] transition-colors truncate">
+                        {item.label}
                       </p>
-                    )}
-                  </div>
-                  <div
-                    className={`h-9.5 w-9.5 rounded-lg flex items-center justify-center shrink-0 ${item.bg} ${item.accent}`}
-                  >
-                    <Icon className="h-4.5 w-4.5" />
-                  </div>
-                </CardContent>
-              </Card>
+                      {loading && !data ? (
+                        <div className="h-6 w-14 mt-1.5 rounded bg-[#E2EAE6]/70 animate-pulse" />
+                      ) : (
+                        <p className="text-xl font-bold text-[#102A35] mt-0.5 tabular-nums font-display">
+                          {formatNumber(item.value)}
+                        </p>
+                      )}
+                    </div>
+                    <div
+                      className={`h-9.5 w-9.5 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 ${item.bg} ${item.accent}`}
+                    >
+                      <Icon className="h-4.5 w-4.5" />
+                    </div>
+                  </CardContent>
+                </Card>
+              </Link>
             );
           })}
         </div>
@@ -159,8 +158,8 @@ export function AdminDashboardPage() {
         <div className="grid lg:grid-cols-2 gap-5">
           <Card>
             <CardHeader
-              title="Dual Inventory Separation"
-              description="Warehouse-owned stock vs. external vendor-available stock (never merged)."
+              title="Stock Ownership Split"
+              description="Our Stock (Warehouse) vs. Supplier Stock (kept strictly separate)."
             />
             <CardContent>
               {hasInventoryData ? (
@@ -185,7 +184,7 @@ export function AdminDashboardPage() {
                 <EmptyState
                   icon={<Warehouse className="h-5 w-5" />}
                   title="No inventory recorded yet"
-                  description="Warehouse Stock and Vendor Stock ledgers remain separated and show zero until stock entries are added in Phase 3."
+                  description="Our Stock and Supplier Stock ledgers remain strictly separated until stock entries are added."
                 />
               )}
             </CardContent>
@@ -290,7 +289,7 @@ export function AdminDashboardPage() {
                 { label: 'Schema Tables', value: data ? String(data.system.total_tables) : '—' },
                 { label: 'Seeded Part Categories', value: data ? String(data.system.part_categories) : '—' },
                 { label: 'Seeded Vehicle Brands', value: data ? String(data.system.vehicle_brands) : '—' },
-                { label: 'Vendor Login Accounts', value: '0 (Disabled by Design)' },
+                { label: 'Supplier Login Accounts', value: '0 (Disabled by Design)' },
                 { label: 'Payment Gateway', value: 'Offline Only' },
               ].map((row) => (
                 <div

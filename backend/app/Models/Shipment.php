@@ -26,4 +26,9 @@ class Shipment extends Model
     {
         return $this->belongsTo(Order::class);
     }
+
+    public function dispatcher(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'dispatched_by');
+    }
 }

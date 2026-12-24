@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Enums\DocumentReviewStatus;
 use App\Enums\DocumentType;
+use App\Enums\UserRole;
 use App\Enums\VerificationStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ReviewTechnicianDocumentRequest;
@@ -11,12 +12,15 @@ use App\Http\Requests\Admin\UpdateTechnicianStatusRequest;
 use App\Models\TechnicianDocument;
 use App\Models\TechnicianProfile;
 use App\Models\TechnicianVerification;
+use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\DocumentStorageService;
 use App\Services\NotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminTechnicianController extends Controller
@@ -121,6 +125,99 @@ class AdminTechnicianController extends Controller
         $request->merge(['status' => 'PENDING_QUEUE']);
 
         return $this->index($request);
+    }
+
+    /**
+     * Super Admin creates a verified Technician directly and sends a secure account activation link email.
+     */
+    public function store(Request $request): JsonResponse
+    {
+        $v = $request->validate([
+            'name' => ['required', 'string', 'min:2', 'max:120'],
+            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'mobile' => ['required', 'string', 'min:8', 'max:20', 'unique:users,mobile'],
+            'workshop_name' => ['required', 'string', 'min:2', 'max:180'],
+            'workshop_address' => ['required', 'string', 'min:5', 'max:1000'],
+            'city' => ['required', 'string', 'min:2', 'max:100'],
+            'district' => ['nullable', 'string', 'max:100'],
+            'state' => ['required', 'string', 'min:2', 'max:100'],
+            'pincode' => ['required', 'string', 'regex:/^[1-9]\d{5}$/'],
+            'years_of_experience' => ['nullable', 'integer', 'min:0', 'max:70'],
+            'business_details' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $plainToken = Str::random(64);
+        $expiresAt = now()->addHours(72);
+
+        $created = DB::transaction(function () use ($v, $plainToken, $expiresAt, $request) {
+            // Random unusable password until technician activates via secure link
+            $user = User::query()->create([
+                'name' => trim($v['name']),
+                'email' => strtolower(trim($v['email'])),
+                'mobile' => trim($v['mobile']),
+                'password' => Hash::make(Str::random(40)),
+                'role' => UserRole::TECHNICIAN,
+                'is_active' => true,
+                'must_change_password' => false,
+                'mobile_verification_status' => 'VERIFIED',
+                'activation_token_hash' => hash('sha256', $plainToken),
+                'activation_token_expires_at' => $expiresAt,
+            ]);
+
+            $profile = TechnicianProfile::query()->create([
+                'user_id' => $user->id,
+                'workshop_name' => trim($v['workshop_name']),
+                'workshop_address' => trim($v['workshop_address']),
+                'city' => trim($v['city']),
+                'district' => trim($v['district'] ?? $v['city']),
+                'state' => trim($v['state']),
+                'pincode' => $v['pincode'],
+                'years_of_experience' => (int) ($v['years_of_experience'] ?? 0),
+                'business_details' => $v['business_details'] ?? null,
+                'verification_status' => VerificationStatus::VERIFIED,
+                'verified_at' => now(),
+                'verified_by' => $request->user()->id,
+            ]);
+
+            TechnicianVerification::query()->create([
+                'technician_profile_id' => $profile->id,
+                'from_status' => null,
+                'to_status' => VerificationStatus::VERIFIED->value,
+                'notes' => 'Created and verified directly by Super Admin. Activation link emailed.',
+                'acted_by' => $request->user()->id,
+            ]);
+
+            AuditLogger::log('TECHNICIAN_CREATED_BY_ADMIN', 'technicians', "Created verified technician {$user->name} ({$user->email}). Activation link emailed.", $request->user(), TechnicianProfile::class, $profile->id, null, $request);
+
+            return ['user' => $user, 'profile' => $profile];
+        });
+
+        $frontendBase = rtrim((string) config('services.partsphere.frontend_url', 'http://localhost:5173'), '/');
+        $activationUrl = "{$frontendBase}/activate-account?token={$plainToken}";
+        $emailResult = NotificationService::sendBrandedEmailSafely(
+            toEmail: $created['user']->email,
+            recipientName: $created['user']->name,
+            eventTitle: 'Activate Your PARTSPHERE Account',
+            eventMessage: "Your workshop account ({$created['profile']->workshop_name}) has been created and approved by PARTSPHERE Super Admin. Click the secure button below to set your password and activate your account.",
+            eventType: 'TECHNICIAN_APPROVED',
+            severity: 'success',
+            ctaUrl: $activationUrl,
+            ctaLabel: 'Activate Account',
+            details: [
+                'Registered Email' => $created['user']->email,
+                'Link Expires' => $expiresAt->format('d M Y, h:i A'),
+            ],
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Technician created and activation link email processed.',
+            'data' => [
+                'id' => $created['profile']->id,
+                'email' => $created['user']->email,
+                'email_status' => $emailResult['status'],
+            ],
+        ], 201);
     }
 
     public function show(TechnicianProfile $profile): JsonResponse
@@ -344,8 +441,39 @@ class AdminTechnicianController extends Controller
                 message: $eventMeta['message'],
                 severity: $eventMeta['severity'],
                 actionUrl: '/technician/verification',
+                sendEmail: $targetStatus !== VerificationStatus::VERIFIED,
             );
         });
+
+        // Issue secure, time-limited account activation link on approval (never send passwords via email!)
+        if ($targetStatus === VerificationStatus::VERIFIED) {
+            $user = $profile->user()->first();
+            if ($user) {
+                $plainToken = Str::random(64);
+                $expiresAt = now()->addHours(72);
+                $user->forceFill([
+                    'activation_token_hash' => hash('sha256', $plainToken),
+                    'activation_token_expires_at' => $expiresAt,
+                ])->save();
+
+                $frontendBase = rtrim((string) config('services.partsphere.frontend_url', 'http://localhost:5173'), '/');
+                $activationUrl = "{$frontendBase}/activate-account?token={$plainToken}";
+                NotificationService::sendBrandedEmailSafely(
+                    toEmail: $user->email,
+                    recipientName: $user->name,
+                    eventTitle: 'Account Approved — Activate Your PARTSPHERE Account',
+                    eventMessage: "Congratulations! Your technician registration ({$profile->workshop_name}) has been approved by PARTSPHERE Super Admin. Use the secure link below to set your password and activate your account.",
+                    eventType: 'TECHNICIAN_APPROVED',
+                    severity: 'success',
+                    ctaUrl: $activationUrl,
+                    ctaLabel: 'Activate Account',
+                    details: [
+                        'Registered Email' => $user->email,
+                        'Link Expires' => $expiresAt->format('d M Y, h:i A'),
+                    ],
+                );
+            }
+        }
 
         return response()->json([
             'success' => true,

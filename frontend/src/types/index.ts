@@ -68,7 +68,11 @@ export interface AdminDashboardData {
     total_vendors: number;
     verified_vendors?: number;
     total_parts?: number;
+    active_parts?: number;
+    out_of_stock_parts?: number;
     low_stock_items?: number;
+    our_stock_parts?: number;
+    supplier_stock_parts?: number;
     pending_parts_requests: number;
     active_quotations: number;
     confirmed_orders: number;

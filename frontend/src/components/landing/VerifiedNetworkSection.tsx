@@ -5,10 +5,10 @@ import { Reveal, SectionEyebrow } from './MotionPrimitives';
 
 const PILLARS = [
   { title: 'Technician Document Verification', desc: 'Mandatory workshop front, visiting card, identity proof, address proof, and live selfie reviewed before approval.' },
-  { title: 'Physical Vendor Verification', desc: 'Suppliers undergo scheduled physical shop visits, identity checks, and parts inspection before becoming active.' },
+  { title: 'Physical Supplier Verification', desc: 'Suppliers undergo scheduled physical shop visits, identity checks, and parts inspection before becoming active.' },
   { title: 'Part Inspection Before Quote', desc: 'Actual part photos, part numbers, and condition are verified prior to issuing a technician quotation.' },
   { title: 'Vehicle Compatibility Checks', desc: 'Fitment mapped against brand, model, manufacturing year, variant, engine, and chassis specifications.' },
-  { title: 'Separate Warehouse & Vendor Inventory', desc: 'External vendor stock is never counted as owned warehouse inventory until purchased, received, and inspected.' },
+  { title: 'Separate Our Stock & Supplier Inventory', desc: 'External supplier stock is never counted as our own stock until purchased, received, and inspected.' },
 ];
 
 export function VerifiedNetworkSection() {
@@ -42,7 +42,7 @@ export function VerifiedNetworkSection() {
                   Warehouse Ledger
                 </span>
                 <span className="rounded-full bg-[#102A35]/90 border border-[#D9B77E]/45 px-3 py-1 text-[11px] font-medium text-[#D9B77E]">
-                  Vendor Ledger
+                  Supplier Ledger
                 </span>
               </div>
             </div>

@@ -257,7 +257,7 @@ export function TechnicianVerificationPage() {
                   </Alert>
                 )}
 
-                {profile?.can_upload_documents && (
+                {profile?.can_upload_documents && item.document_type !== 'LIVE_SELFIE' && (
                   <FileUpload
                     label={item.document ? 'Replace document' : 'Upload document'}
                     accept={
@@ -270,6 +270,11 @@ export function TechnicianVerificationPage() {
                       if (file) void uploadDoc(item.document_type, file, 'UPLOAD');
                     }}
                   />
+                )}
+                {profile?.can_upload_documents && item.document_type === 'LIVE_SELFIE' && (
+                  <p className="text-xs text-[#5A6B7C]">
+                    Live selfie must be captured using the <strong>Camera</strong> button above (file upload disabled).
+                  </p>
                 )}
               </div>
             ))}

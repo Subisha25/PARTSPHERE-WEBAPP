@@ -1,16 +1,37 @@
+import { useEffect } from 'react';
 import { MotionConfig } from 'framer-motion';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ScrollProgressBar } from '../components/landing/MotionPrimitives';
 import { LandingNavbar } from '../components/landing/LandingNavbar';
 import { HeroSection } from '../components/landing/HeroSection';
 import { BrandIntroSection } from '../components/landing/BrandIntroSection';
+import { CategoriesShowcaseSection } from '../components/landing/CategoriesShowcaseSection';
 import { HowItWorksSection } from '../components/landing/HowItWorksSection';
-import { CapabilitiesSection } from '../components/landing/CapabilitiesSection';
-import { VerifiedNetworkSection } from '../components/landing/VerifiedNetworkSection';
+import { CapabilityMediaPanels } from '../components/landing/CapabilityMediaPanels';
+import { SupplierEcosystemSection } from '../components/landing/SupplierEcosystemSection';
+import { SourcingExperienceSection } from '../components/landing/SourcingExperienceSection';
 import { OrderJourneySection } from '../components/landing/OrderJourneySection';
-import { WhyPartsphereSection } from '../components/landing/WhyPartsphereSection';
+import { PlatformReliabilitySection } from '../components/landing/PlatformReliabilitySection';
 import { FinalCtaFooter } from '../components/landing/FinalCtaFooter';
 
+gsap.registerPlugin(ScrollTrigger);
+
 export function LandingPage() {
+  useEffect(() => {
+    // Recompute pinned ScrollTrigger spacer offsets once fonts and images finish laying out.
+    const raf = window.requestAnimationFrame(() => ScrollTrigger.refresh());
+    const timer = window.setTimeout(() => ScrollTrigger.refresh(), 500);
+    const onLoad = () => ScrollTrigger.refresh();
+    window.addEventListener('load', onLoad, { once: true });
+
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+      window.removeEventListener('load', onLoad);
+    };
+  }, []);
+
   return (
     <MotionConfig reducedMotion="user">
       <div className="min-h-screen bg-[#0B1E26] text-[#243447] overflow-x-clip">
@@ -19,11 +40,13 @@ export function LandingPage() {
         <main>
           <HeroSection />
           <BrandIntroSection />
+          <CategoriesShowcaseSection />
           <HowItWorksSection />
-          <CapabilitiesSection />
-          <VerifiedNetworkSection />
+          <CapabilityMediaPanels />
+          <SupplierEcosystemSection />
+          <SourcingExperienceSection />
           <OrderJourneySection />
-          <WhyPartsphereSection />
+          <PlatformReliabilitySection />
           <FinalCtaFooter />
         </main>
       </div>

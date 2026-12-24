@@ -122,10 +122,13 @@ class FulfilmentAndDisputeController extends Controller
             $shipment = DB::transaction(function () use ($order, $v, $request) {
                 $lockedOrder = Order::query()->with('items')->whereKey($order->id)->lockForUpdate()->firstOrFail();
 
-                // Deduct reserved warehouse stock upon physical dispatch
+                // Deduct reserved warehouse stock upon physical dispatch (supplier stock already deducted on confirmation)
                 foreach ($lockedOrder->items as $item) {
                     if ($item->part_id && $item->reserved_quantity > 0) {
-                        $this->stockService->dispatchReservedForOrder($item->part_id, $item->reserved_quantity, $lockedOrder->id, $request->user());
+                        $partModel = \App\Models\Part::query()->find($item->part_id);
+                        if (! $partModel || $partModel->part_source !== 'SUPPLIER_STOCK') {
+                            $this->stockService->dispatchReservedForOrder($item->part_id, $item->reserved_quantity, $lockedOrder->id, $request->user());
+                        }
                     }
                 }
 

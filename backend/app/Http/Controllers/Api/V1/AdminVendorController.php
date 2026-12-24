@@ -3,6 +3,10 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\Part;
+use App\Models\StockMovement;
 use App\Models\Vendor;
 use App\Models\VendorDocument;
 use App\Models\VendorVisit;
@@ -26,7 +30,10 @@ class AdminVendorController extends Controller
         $search = trim((string) $request->query('search', ''));
         $status = trim((string) $request->query('status', ''));
 
-        $query = Vendor::query()->withCount(['documents', 'visits', 'stock'])->latest('id');
+        $query = Vendor::query()
+            ->with(['documents:id,vendor_id,document_type,original_name,mime_type,file_size,capture_source,created_at', 'creator:id,name'])
+            ->withCount(['documents', 'visits', 'stock'])
+            ->latest('id');
 
         if ($status !== '') {
             $query->where('status', $status);
@@ -39,16 +46,34 @@ class AdminVendorController extends Controller
                     ->orWhere('full_name', 'like', "%{$search}%")
                     ->orWhere('mobile', 'like', "%{$search}%")
                     ->orWhere('city', 'like', "%{$search}%")
-                    ->orWhere('gstin', 'like', "%{$search}%");
+                    ->orWhere('gstin', 'like', "%{$search}%")
+                    ->orWhere('products_supplied', 'like', "%{$search}%")
+                    ->orWhere('categories_supplied', 'like', "%{$search}%");
             });
         }
 
         $p = $query->paginate($perPage);
 
+        $counts = DB::table('vendors')
+            ->whereNull('deleted_at')
+            ->select('status', DB::raw('COUNT(*) as aggregate'))
+            ->groupBy('status')
+            ->pluck('aggregate', 'status');
+
         return response()->json([
             'success' => true,
-            'message' => 'Vendors retrieved.',
+            'message' => 'Suppliers retrieved.',
             'data' => $p->items(),
+            'summary' => [
+                'ALL' => array_sum(array_map('intval', $counts->all())),
+                'PENDING' => (int) ($counts['PENDING'] ?? 0),
+                'IDENTIFIED' => (int) ($counts['IDENTIFIED'] ?? 0),
+                'VISIT_SCHEDULED' => (int) ($counts['VISIT_SCHEDULED'] ?? 0),
+                'UNDER_REVIEW' => (int) ($counts['UNDER_REVIEW'] ?? 0),
+                'VERIFIED' => (int) ($counts['VERIFIED'] ?? 0),
+                'REJECTED' => (int) ($counts['REJECTED'] ?? 0),
+                'INACTIVE' => (int) ($counts['INACTIVE'] ?? 0),
+            ],
             'meta' => [
                 'current_page' => $p->currentPage(),
                 'last_page' => $p->lastPage(),
@@ -60,6 +85,9 @@ class AdminVendorController extends Controller
         ]);
     }
 
+    /**
+     * Super Admin-created suppliers become VERIFIED & Active directly without going through public approval.
+     */
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -73,38 +101,143 @@ class AdminVendorController extends Controller
             'district' => ['nullable', 'string', 'max:100'],
             'state' => ['required', 'string', 'max:100'],
             'pincode' => ['nullable', 'string', 'max:12'],
+            'business_type' => ['nullable', 'string', 'max:120'],
+            'products_supplied' => ['nullable', 'string', 'max:2000'],
+            'categories_supplied' => ['nullable', 'string', 'max:1500'],
             'business_details' => ['nullable', 'string', 'max:2000'],
             'gstin' => ['nullable', 'string', 'max:20'],
             'physical_visit_date' => ['nullable', 'date'],
             'admin_verification_notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
-        $code = 'VND-'.now()->format('Y').'-'.strtoupper(Str::random(5));
+        $code = 'SUP-'.now()->format('Y').'-'.strtoupper(Str::random(5));
 
         $vendor = Vendor::query()->create([
             ...$validated,
             'vendor_code' => $code,
-            'status' => 'IDENTIFIED',
+            'status' => 'VERIFIED',
+            'application_source' => 'ADMIN',
             'created_by' => $request->user()->id,
+            'verified_by' => $request->user()->id,
+            'verified_at' => now(),
         ]);
 
-        AuditLogger::log('VENDOR_CREATED', 'vendors', "Created vendor {$vendor->shop_name} ({$code}).", $request->user(), Vendor::class, $vendor->id, null, $request);
+        AuditLogger::log('SUPPLIER_CREATED', 'suppliers', "Created active supplier {$vendor->shop_name} ({$code}) directly by Super Admin.", $request->user(), Vendor::class, $vendor->id, null, $request);
+
+        if (! empty($vendor->email)) {
+            NotificationService::sendBrandedEmailSafely(
+                toEmail: $vendor->email,
+                recipientName: $vendor->full_name,
+                eventTitle: 'Supplier Profile Created & Active',
+                eventMessage: "Your business ({$vendor->shop_name}) has been registered as a verified supplier on PARTSPHERE by our administrator. Note: Suppliers do not require login access.",
+                eventType: 'SUPPLIER_VERIFIED',
+                severity: 'success',
+                details: [
+                    'Supplier ID' => $vendor->vendor_code,
+                    'Status' => 'Verified & Active',
+                ],
+            );
+        }
 
         return response()->json([
             'success' => true,
-            'message' => 'Vendor profile created. Vendors do not receive login access.',
+            'message' => 'Supplier created and activated. Suppliers do not receive login access.',
             'data' => $vendor,
         ], 201);
     }
 
+    /**
+     * Complete Supplier Details & Stock Dashboard.
+     */
     public function show(Vendor $vendor): JsonResponse
     {
-        $vendor->load(['documents', 'visits.conductor:id,name', 'stock.part:id,name,brand,part_number', 'verifier:id,name']);
+        $vendor->load([
+            'documents',
+            'visits.conductor:id,name',
+            'verifier:id,name',
+            'creator:id,name',
+            'purchaseOrders.items',
+        ]);
+
+        // All parts associated with this supplier (either directly via parts.vendor_id or via vendor_stock)
+        $partIds = Part::query()->where('vendor_id', $vendor->id)->pluck('id')
+            ->merge(DB::table('vendor_stock')->where('vendor_id', $vendor->id)->whereNull('deleted_at')->pluck('part_id'))
+            ->unique()
+            ->values();
+
+        $soldByPart = OrderItem::query()
+            ->whereIn('part_id', $partIds)
+            ->whereHas('order', fn ($oq) => $oq->whereNotIn('status', ['CANCELLED']))
+            ->select('part_id', DB::raw('SUM(quantity) as sold_qty'))
+            ->groupBy('part_id')
+            ->pluck('sold_qty', 'part_id');
+
+        $parts = Part::query()
+            ->with(['vendorStocks' => fn ($sq) => $sq->where('vendor_id', $vendor->id)])
+            ->whereIn('id', $partIds)
+            ->orderBy('name')
+            ->get()
+            ->map(function (Part $part) use ($soldByPart) {
+                $vs = $part->vendorStocks->first();
+
+                return [
+                    'id' => $part->id,
+                    'name' => $part->name,
+                    'category_name' => $part->category_name,
+                    'subcategory_name' => $part->subcategory_name,
+                    'part_number' => $part->part_number,
+                    'brand' => $part->brand,
+                    'unit' => $part->unit,
+                    'available_stock' => $vs ? (int) $vs->available_quantity : 0,
+                    'sold_quantity' => (int) ($soldByPart[$part->id] ?? 0),
+                    'purchase_price' => $vs ? (float) $vs->purchase_price : ($part->purchase_price !== null ? (float) $part->purchase_price : null),
+                    'selling_price' => (float) $part->selling_price,
+                    'stock_status' => $vs ? $vs->stock_status : $part->stock_status,
+                    'is_active' => (bool) $part->is_active,
+                    'images' => collect($part->images ?? [])->map(fn ($img) => [
+                        'id' => $img['id'] ?? null,
+                        'external_url' => $img['external_url'] ?? null,
+                        'original_name' => $img['original_name'] ?? 'image.jpg',
+                    ])->values(),
+                ];
+            })->values();
+
+        $movements = StockMovement::query()
+            ->with(['part:id,name,part_number', 'actor:id,name'])
+            ->where('vendor_id', $vendor->id)
+            ->latest('id')
+            ->limit(100)
+            ->get();
+
+        $relatedOrderIds = OrderItem::query()
+            ->whereIn('part_id', $partIds)
+            ->pluck('order_id')
+            ->unique()
+            ->values();
+
+        $orders = Order::query()
+            ->with(['technicianProfile:id,workshop_name,city', 'items'])
+            ->whereIn('id', $relatedOrderIds)
+            ->latest('id')
+            ->limit(50)
+            ->get();
+
+        $payload = $vendor->toArray();
+        $payload['supplied_parts'] = $parts;
+        $payload['stock_history'] = $movements;
+        $payload['related_orders'] = $orders;
+        $payload['summary'] = [
+            'total_parts' => $parts->count(),
+            'total_available_stock' => $parts->sum('available_stock'),
+            'total_sold_quantity' => $parts->sum('sold_quantity'),
+            'total_purchase_orders' => $vendor->purchaseOrders->count(),
+            'total_related_orders' => $orders->count(),
+        ];
 
         return response()->json([
             'success' => true,
-            'message' => 'Vendor details retrieved.',
-            'data' => $vendor,
+            'message' => 'Supplier details retrieved.',
+            'data' => $payload,
         ]);
     }
 
@@ -121,6 +254,9 @@ class AdminVendorController extends Controller
             'district' => ['nullable', 'string', 'max:100'],
             'state' => ['sometimes', 'string', 'max:100'],
             'pincode' => ['nullable', 'string', 'max:12'],
+            'business_type' => ['nullable', 'string', 'max:120'],
+            'products_supplied' => ['nullable', 'string', 'max:2000'],
+            'categories_supplied' => ['nullable', 'string', 'max:1500'],
             'business_details' => ['nullable', 'string', 'max:2000'],
             'gstin' => ['nullable', 'string', 'max:20'],
             'physical_visit_date' => ['nullable', 'date'],
@@ -128,11 +264,11 @@ class AdminVendorController extends Controller
         ]);
 
         $vendor->fill($validated)->save();
-        AuditLogger::log('VENDOR_UPDATED', 'vendors', "Updated vendor {$vendor->shop_name}.", $request->user(), Vendor::class, $vendor->id, null, $request);
+        AuditLogger::log('SUPPLIER_UPDATED', 'suppliers', "Updated supplier {$vendor->shop_name}.", $request->user(), Vendor::class, $vendor->id, null, $request);
 
         return response()->json([
             'success' => true,
-            'message' => 'Vendor updated.',
+            'message' => 'Supplier updated.',
             'data' => $vendor->fresh(),
         ]);
     }
@@ -140,7 +276,7 @@ class AdminVendorController extends Controller
     public function updateStatus(Request $request, Vendor $vendor): JsonResponse
     {
         $validated = $request->validate([
-            'status' => ['required', 'string', 'in:IDENTIFIED,VISIT_SCHEDULED,UNDER_REVIEW,VERIFIED,REJECTED,INACTIVE'],
+            'status' => ['required', 'string', 'in:PENDING,IDENTIFIED,VISIT_SCHEDULED,UNDER_REVIEW,VERIFIED,REJECTED,INACTIVE'],
             'notes' => ['nullable', 'string', 'max:1500', 'required_if:status,REJECTED,INACTIVE'],
             'physical_visit_date' => ['nullable', 'date'],
         ]);
@@ -149,6 +285,7 @@ class AdminVendorController extends Controller
         $to = $validated['status'];
 
         $allowed = [
+            'PENDING' => ['VISIT_SCHEDULED', 'UNDER_REVIEW', 'VERIFIED', 'REJECTED', 'INACTIVE'],
             'IDENTIFIED' => ['VISIT_SCHEDULED', 'UNDER_REVIEW', 'VERIFIED', 'REJECTED', 'INACTIVE'],
             'VISIT_SCHEDULED' => ['UNDER_REVIEW', 'VERIFIED', 'REJECTED', 'INACTIVE'],
             'UNDER_REVIEW' => ['VERIFIED', 'REJECTED', 'VISIT_SCHEDULED', 'INACTIVE'],
@@ -160,7 +297,7 @@ class AdminVendorController extends Controller
         if ($from !== $to && ! in_array($to, $allowed[$from] ?? [], true)) {
             return response()->json([
                 'success' => false,
-                'message' => "Invalid vendor status transition from {$from} to {$to}.",
+                'message' => "Invalid supplier status transition from {$from} to {$to}.",
             ], 422);
         }
 
@@ -175,16 +312,39 @@ class AdminVendorController extends Controller
             if ($to === 'VERIFIED') {
                 $updates['verified_at'] = now();
                 $updates['verified_by'] = $request->user()->id;
+                $updates['rejection_reason'] = null;
+            } elseif ($to === 'REJECTED') {
+                $updates['rejection_reason'] = $validated['notes'] ?? null;
             }
             $vendor->forceFill($updates)->save();
 
-            AuditLogger::log('VENDOR_STATUS_UPDATED', 'vendors', "Vendor {$vendor->shop_name}: {$from} -> {$to}.", $request->user(), Vendor::class, $vendor->id, ['from' => $from, 'to' => $to, 'notes' => $validated['notes'] ?? null], $request);
-            NotificationService::notifySuperAdmins('VENDOR_VERIFICATION_UPDATED', "Vendor {$to}", "{$vendor->shop_name} moved to {$to}.", $to === 'VERIFIED' ? 'success' : 'info', "/admin/vendors/{$vendor->id}");
+            AuditLogger::log('SUPPLIER_STATUS_UPDATED', 'suppliers', "Supplier {$vendor->shop_name}: {$from} -> {$to}.", $request->user(), Vendor::class, $vendor->id, ['from' => $from, 'to' => $to, 'notes' => $validated['notes'] ?? null], $request);
+            NotificationService::notifySuperAdmins('SUPPLIER_VERIFICATION_UPDATED', "Supplier {$to}", "Supplier: {$vendor->shop_name} moved to {$to}.", $to === 'VERIFIED' ? 'success' : 'info', "/admin/suppliers/{$vendor->id}");
         });
+
+        // Notify supplier via branded email (NO login credentials sent)
+        $vendor->refresh();
+        if (! empty($vendor->email) && in_array($to, ['VERIFIED', 'REJECTED'], true)) {
+            NotificationService::sendBrandedEmailSafely(
+                toEmail: $vendor->email,
+                recipientName: $vendor->full_name,
+                eventTitle: $to === 'VERIFIED' ? 'Supplier Application Approved' : 'Supplier Application Rejected',
+                eventMessage: $to === 'VERIFIED'
+                    ? "Congratulations! {$vendor->shop_name} ({$vendor->vendor_code}) has been verified and activated as an approved PARTSPHERE supplier. Note: Suppliers do not require login credentials."
+                    : "Your supplier application for {$vendor->shop_name} ({$vendor->vendor_code}) was not approved. Reason: ".($vendor->rejection_reason ?? 'Not specified'),
+                eventType: $to === 'VERIFIED' ? 'SUPPLIER_VERIFIED' : 'SUPPLIER_REJECTED',
+                severity: $to === 'VERIFIED' ? 'success' : 'danger',
+                details: array_filter([
+                    'Supplier ID' => $vendor->vendor_code,
+                    'Status' => $to === 'VERIFIED' ? 'Verified & Active' : 'Rejected',
+                    'Reason' => $to === 'REJECTED' ? $vendor->rejection_reason : null,
+                ]),
+            );
+        }
 
         return response()->json([
             'success' => true,
-            'message' => "Vendor status updated to {$to}.",
+            'message' => "Supplier status updated to {$to}.",
             'data' => $vendor->fresh(),
         ]);
     }
@@ -219,19 +379,21 @@ class AdminVendorController extends Controller
                 $vendor->status = 'VERIFIED';
                 $vendor->verified_at = now();
                 $vendor->verified_by = $request->user()->id;
+                $vendor->rejection_reason = null;
             } elseif ($validated['outcome'] === 'REJECTED') {
                 $vendor->status = 'REJECTED';
+                $vendor->rejection_reason = $validated['notes'] ?? null;
             }
             $vendor->save();
 
-            AuditLogger::log('VENDOR_VISIT_LOGGED', 'vendors', "Logged physical visit ({$validated['outcome']}) for {$vendor->shop_name}.", $request->user(), VendorVisit::class, $visit->id, null, $request);
+            AuditLogger::log('SUPPLIER_VISIT_LOGGED', 'suppliers', "Logged physical visit ({$validated['outcome']}) for {$vendor->shop_name}.", $request->user(), VendorVisit::class, $visit->id, null, $request);
 
             return $visit;
         });
 
         return response()->json([
             'success' => true,
-            'message' => 'Vendor physical visit recorded.',
+            'message' => 'Supplier physical visit recorded.',
             'data' => $visit->load('conductor:id,name'),
         ], 201);
     }
@@ -260,9 +422,114 @@ class AdminVendorController extends Controller
             'uploaded_by' => $request->user()->id,
         ]);
 
-        AuditLogger::log('VENDOR_DOCUMENT_UPLOADED', 'vendors', "Uploaded {$doc->document_type} for {$vendor->shop_name}.", $request->user(), VendorDocument::class, $doc->id, null, $request);
+        AuditLogger::log('SUPPLIER_DOCUMENT_UPLOADED', 'suppliers', "Uploaded {$doc->document_type} for {$vendor->shop_name}.", $request->user(), VendorDocument::class, $doc->id, null, $request);
 
-        return response()->json(['success' => true, 'message' => 'Vendor document uploaded privately.', 'data' => $doc], 201);
+        return response()->json([
+            'success' => true,
+            'message' => 'Supplier document uploaded privately.',
+            'data' => $doc,
+        ], 201);
+    }
+
+    /**
+     * Super Admin completes optional verification details (business address, shop Y/N, photos, proof)
+     * and accepts or rejects a pending supplier application.
+     */
+    public function verifyWithDetails(Request $request, Vendor $vendor): JsonResponse
+    {
+        $v = $request->validate([
+            'decision' => ['required', 'string', 'in:VERIFIED,REJECTED'],
+            'address' => ['nullable', 'string', 'max:1000'],
+            'has_shop' => ['nullable', 'boolean'],
+            'shop_name' => ['nullable', 'string', 'max:180', 'required_if:has_shop,1,true'],
+            'shop_details' => ['nullable', 'string', 'max:2000'],
+            'notes' => ['nullable', 'string', 'max:1500', 'required_if:decision,REJECTED'],
+            'supplier_photo' => ['nullable', 'file', 'max:5120', 'mimes:jpg,jpeg,png,webp'],
+            'shop_photo' => ['nullable', 'file', 'max:5120', 'mimes:jpg,jpeg,png,webp'],
+            'business_proof' => ['nullable', 'file', 'max:5120', 'mimes:jpg,jpeg,png,webp,pdf'],
+        ], [
+            'shop_name.required_if' => 'Shop Name is required when the supplier has a shop.',
+            'notes.required_if' => 'A rejection reason is required.',
+        ]);
+
+        DB::transaction(function () use ($vendor, $v, $request) {
+            $updates = [
+                'status' => $v['decision'],
+                'admin_verification_notes' => $v['notes'] ?? null,
+            ];
+            if (! empty($v['address'])) {
+                $updates['address'] = trim($v['address']);
+            }
+            if (! empty($v['shop_name'])) {
+                $updates['shop_name'] = trim($v['shop_name']);
+            }
+            if (! empty($v['shop_details'])) {
+                $updates['business_details'] = trim($v['shop_details']);
+            }
+            if ($v['decision'] === 'VERIFIED') {
+                $updates['verified_at'] = now();
+                $updates['verified_by'] = $request->user()->id;
+                $updates['rejection_reason'] = null;
+            } else {
+                $updates['rejection_reason'] = $v['notes'] ?? null;
+            }
+
+            $vendor->forceFill($updates)->save();
+
+            $fileMap = [
+                'supplier_photo' => ['type' => 'IDENTITY_PROOF', 'mode' => 'image'],
+                'shop_photo' => ['type' => 'SHOP_PHOTO', 'mode' => 'image'],
+                'business_proof' => ['type' => 'GST_CERTIFICATE', 'mode' => 'doc'],
+            ];
+            foreach ($fileMap as $field => $cfg) {
+                if ($request->hasFile($field)) {
+                    $saved = $this->mediaService->store($request->file($field), "vendors/{$vendor->id}", $cfg['mode']);
+                    VendorDocument::query()->create([
+                        'vendor_id' => $vendor->id,
+                        'document_type' => $cfg['type'],
+                        ...$saved,
+                        'capture_source' => 'UPLOAD',
+                        'uploaded_by' => $request->user()->id,
+                    ]);
+                }
+            }
+
+            AuditLogger::log(
+                $v['decision'] === 'VERIFIED' ? 'SUPPLIER_VERIFIED' : 'SUPPLIER_REJECTED',
+                'suppliers',
+                "Supplier {$vendor->full_name} ({$vendor->vendor_code}) marked {$v['decision']} by Super Admin.",
+                $request->user(),
+                Vendor::class,
+                $vendor->id,
+                ['has_shop' => $request->boolean('has_shop'), 'notes' => $v['notes'] ?? null],
+                $request,
+            );
+        });
+
+        $vendor->refresh();
+        if (! empty($vendor->email)) {
+            NotificationService::sendBrandedEmailSafely(
+                toEmail: $vendor->email,
+                recipientName: $vendor->full_name,
+                eventTitle: $v['decision'] === 'VERIFIED' ? 'Supplier Application Approved' : 'Supplier Application Rejected',
+                eventMessage: $v['decision'] === 'VERIFIED'
+                    ? "Congratulations! {$vendor->shop_name} ({$vendor->vendor_code}) has been verified and activated as an approved PARTSPHERE supplier."
+                    : "Your supplier application ({$vendor->vendor_code}) was not approved. Reason: ".($vendor->rejection_reason ?? 'Not specified'),
+                eventType: $v['decision'] === 'VERIFIED' ? 'SUPPLIER_VERIFIED' : 'SUPPLIER_REJECTED',
+                severity: $v['decision'] === 'VERIFIED' ? 'success' : 'danger',
+                details: array_filter([
+                    'Supplier ID' => $vendor->vendor_code,
+                    'Status' => $v['decision'] === 'VERIFIED' ? 'Verified & Active' : 'Rejected',
+                    'Reason' => $v['decision'] === 'REJECTED' ? $vendor->rejection_reason : null,
+                ]),
+            );
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => $v['decision'] === 'VERIFIED' ? 'Supplier verified and activated.' : 'Supplier application rejected.',
+            'data' => $vendor->fresh('documents'),
+        ]);
     }
 
     public function streamDocument(Request $request, Vendor $vendor, VendorDocument $document): StreamedResponse

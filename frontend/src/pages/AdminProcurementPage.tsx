@@ -9,7 +9,7 @@ import { Alert, Badge, Button, DataTable, Input, Modal, Select, StatusBadge, Tex
 interface PoItem { id: number; part_id: number; ordered_quantity: number; received_quantity: number; accepted_quantity: number; negotiated_unit_price: string; part?: { name: string; part_number: string } }
 interface PoRow { id: number; po_number: string; total_amount: string; status: string; ordered_date: string | null; received_date: string | null; vendor?: { shop_name: string; status: string }; items: PoItem[]; vendor_payments: Array<{ id: number; amount: string; payment_method: string }> }
 
-export function AdminProcurementPage({ title = 'Vendor Procurement' }: { title?: string }) {
+export function AdminProcurementPage({ title = 'Supplier Procurement' }: { title?: string }) {
   const { showToast } = useToast();
   const [rows, setRows] = useState<PoRow[]>([]);
   const [vendors, setVendors] = useState<Array<{ id: number; shop_name: string; status: string }>>([]);
@@ -62,7 +62,7 @@ export function AdminProcurementPage({ title = 'Vendor Procurement' }: { title?:
     setSaving(true);
     try {
       await api.post(`/admin/procurement/${payPo.id}/payments`, payForm);
-      showToast('success', 'Vendor Payment Recorded', 'PO marked PURCHASED.');
+      showToast('success', 'Supplier Payment Recorded', 'PO marked PURCHASED.');
       setPayPo(null);
       await load();
     } catch (err) { setError(extractApiError(err)); } finally { setSaving(false); }
@@ -119,9 +119,9 @@ export function AdminProcurementPage({ title = 'Vendor Procurement' }: { title?:
         ]} />
       </div>
 
-      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Create Vendor Purchase Order" description="Only VERIFIED vendors appear in this selector." size="md" footer={<><Button variant="outline" onClick={() => setCreateOpen(false)}>Cancel</Button><Button variant="secondary" isLoading={saving} onClick={handleCreate}>Create PO</Button></>}>
+      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Create Supplier Purchase Order" description="Only VERIFIED suppliers appear in this selector." size="md" footer={<><Button variant="outline" onClick={() => setCreateOpen(false)}>Cancel</Button><Button variant="secondary" isLoading={saving} onClick={handleCreate}>Create PO</Button></>}>
         <div className="space-y-3">
-          <Select label="Verified Vendor" required placeholder="Select verified vendor" value={form.vendor_id} onChange={(e) => setForm({ ...form, vendor_id: e.target.value })} options={vendors.map((v) => ({ value: String(v.id), label: v.shop_name }))} />
+          <Select label="Verified Supplier" required placeholder="Select verified supplier" value={form.vendor_id} onChange={(e) => setForm({ ...form, vendor_id: e.target.value })} options={vendors.map((v) => ({ value: String(v.id), label: v.shop_name }))} />
           <Select label="Part" required placeholder="Select part" value={form.part_id} onChange={(e) => setForm({ ...form, part_id: e.target.value })} options={parts.map((p) => ({ value: String(p.id), label: `${p.part_number} — ${p.name}` }))} />
           <div className="grid grid-cols-3 gap-2.5">
             <Input label="Qty" type="number" required value={form.ordered_quantity} onChange={(e) => setForm({ ...form, ordered_quantity: e.target.value })} />
@@ -132,7 +132,7 @@ export function AdminProcurementPage({ title = 'Vendor Procurement' }: { title?:
         </div>
       </Modal>
 
-      <Modal open={Boolean(payPo)} onClose={() => setPayPo(null)} title={`Record Vendor Payment: ${payPo?.po_number ?? ''}`} size="sm" footer={<><Button variant="outline" onClick={() => setPayPo(null)}>Cancel</Button><Button variant="secondary" isLoading={saving} onClick={handleRecordPay}>Save Payment</Button></>}>
+      <Modal open={Boolean(payPo)} onClose={() => setPayPo(null)} title={`Record Supplier Payment: ${payPo?.po_number ?? ''}`} size="sm" footer={<><Button variant="outline" onClick={() => setPayPo(null)}>Cancel</Button><Button variant="secondary" isLoading={saving} onClick={handleRecordPay}>Save Payment</Button></>}>
         <div className="space-y-3">
           <Select label="Method" value={payForm.payment_method} onChange={(e) => setPayForm({ ...payForm, payment_method: e.target.value })} options={[{ value: 'UPI', label: 'UPI' }, { value: 'BANK_TRANSFER', label: 'Bank Transfer' }, { value: 'CASH', label: 'Cash' }]} />
           <Input label="Transaction Reference" value={payForm.transaction_reference} onChange={(e) => setPayForm({ ...payForm, transaction_reference: e.target.value })} />

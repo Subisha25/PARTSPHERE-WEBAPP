@@ -15,9 +15,13 @@ import {
 import { api } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { extractApiError } from '../lib/utils';
+import { focusFirstInvalid } from '../lib/validation';
 import type { ApiResponse, AuthUser, DocumentType } from '../types';
 import { BrandLogo } from '../components/layout/BrandLogo';
 import { LiveCameraCapture, type CameraCaptureResult } from '../components/camera/LiveCameraCapture';
+import { LocationPicker, type SelectedLocation } from '../components/map/LocationPicker';
+import { SearchableSelect } from '../components/ui/SearchableSelect';
+import { INDIAN_STATES_AND_UTS } from '../data/indianStates';
 import {
   Alert,
   Badge,
@@ -72,14 +76,16 @@ const REQUIRED_DOCS: Array<{
   allowsPdf: boolean;
   cameraMode: 'user' | 'environment';
   preferCamera?: boolean;
+  cameraOnly?: boolean;
 }> = [
   {
     type: 'LIVE_SELFIE',
     label: 'Live Selfie',
-    hint: 'Use front camera where supported. JPG/PNG/WEBP only (Max 5 MB).',
+    hint: 'Live camera capture only — file upload is disabled for selfies. Front camera preferred where supported.',
     allowsPdf: false,
     cameraMode: 'user',
     preferCamera: true,
+    cameraOnly: true,
   },
   {
     type: 'WORKSHOP_FRONT',
@@ -121,6 +127,7 @@ export function TechnicianRegisterPage() {
   const [mobile, setMobile] = useState('');
   const [otpCode, setOtpCode] = useState('');
   const [otpSentInfo, setOtpSentInfo] = useState<string | null>(null);
+  const [devOtp, setDevOtp] = useState<string | null>(null);
   const [otpCooldown, setOtpCooldown] = useState(0);
   const [otpToken, setOtpToken] = useState<string | null>(null);
   const [otpRequired, setOtpRequired] = useState<boolean>(false);
@@ -156,20 +163,28 @@ export function TechnicianRegisterPage() {
     };
   }, []);
 
-  const [uploadedDocs, setUploadedDocs] = useState<Partial<Record<DocumentType, { name: string; source: 'UPLOAD' | 'CAMERA' }>>>({});
+  const [uploadedDocs, setUploadedDocs] = useState<Partial<Record<DocumentType, { name: string; source: 'UPLOAD' | 'CAMERA'; previewUrl?: string; mimeType?: string }>>>({});
   const [uploadingType, setUploadingType] = useState<DocumentType | null>(null);
   const [cameraTarget, setCameraTarget] = useState<(typeof REQUIRED_DOCS)[number] | null>(null);
+  const [shopLocation, setShopLocation] = useState<SelectedLocation | null>(null);
+  const [locationError, setLocationError] = useState<string | null>(null);
 
   const {
     register,
     handleSubmit,
+    setValue,
+    watch,
     formState: { errors },
   } = useForm<DetailsFormInput, unknown, DetailsFormValues>({
     resolver: zodResolver(detailsSchema),
     defaultValues: {
       years_of_experience: 0,
+      state: '',
     },
   });
+  const selectedState = watch('state') || '';
+  const watchedAddress = watch('workshop_address') || '';
+  const watchedCity = watch('city') || '';
 
   useEffect(() => {
     if (otpCooldown <= 0) return;
@@ -190,16 +205,19 @@ export function TechnicianRegisterPage() {
     setBusy(true);
     try {
       const res = await api.post<
-        ApiResponse<{ masked_mobile: string; resend_cooldown_seconds: number; delivery_channel: string }>
+        ApiResponse<{ masked_mobile: string; resend_cooldown_seconds: number; delivery_channel: string; dev_otp?: string }>
       >('/otp/send', {
         mobile: digits,
         purpose: 'TECHNICIAN_REGISTRATION',
       });
       setOtpSentInfo(res.data.message);
-      setOtpCooldown(res.data.data.resend_cooldown_seconds || 60);
-      showToast('success', 'OTP Requested', res.data.message);
+      setDevOtp(res.data.data.dev_otp ?? null);
+      setOtpCooldown(res.data.data.resend_cooldown_seconds || 15);
+      showToast('success', 'OTP Generated', res.data.data.dev_otp ? `Dev OTP: ${res.data.data.dev_otp}` : res.data.message);
     } catch (err) {
-      setStepError(extractApiError(err, 'Unable to send OTP.'));
+      const msg = extractApiError(err, 'Unable to send OTP.');
+      setStepError(msg);
+      showToast('error', 'OTP Error', msg);
     } finally {
       setBusy(false);
     }
@@ -246,17 +264,22 @@ export function TechnicianRegisterPage() {
   };
 
   const handleCreateAccount = async (values: DetailsFormValues) => {
+    if (busy) return;
     if (otpRequired && !otpToken) {
       setStepError('Please verify your mobile number via OTP first.');
       setStep(1);
       return;
     }
+    setLocationError(null);
     setStepError(null);
     setBusy(true);
     try {
       const payload = {
         ...values,
         mobile,
+        latitude: shopLocation ? shopLocation.latitude : null,
+        longitude: shopLocation ? shopLocation.longitude : null,
+        selected_address: shopLocation ? shopLocation.selectedAddress : null,
         ...(otpRequired && otpToken ? { otp_verification_token: otpToken } : {}),
       };
       const res = await api.post<ApiResponse<{ token: string; user: AuthUser }>>(
@@ -267,10 +290,21 @@ export function TechnicianRegisterPage() {
       setStep(3);
       showToast('success', 'Account Created', 'Now upload all 5 mandatory verification documents.');
     } catch (err) {
-      setStepError(extractApiError(err, 'Registration failed. Review your details and retry.'));
+      const msg = extractApiError(err, 'Registration failed. Review your details and retry.');
+      setStepError(msg);
+      showToast('error', 'Registration Failed', msg);
     } finally {
       setBusy(false);
     }
+  };
+
+  const handleInvalidStep2 = (errs: Record<string, { message?: string }>) => {
+    const flat: Record<string, string> = {};
+    for (const [k, v] of Object.entries(errs)) {
+      if (v?.message) flat[k] = v.message;
+    }
+    const firstMsg = focusFirstInvalid(flat);
+    showToast('error', 'Please Fix Highlighted Fields', firstMsg ?? 'Review the form errors and try again.');
   };
 
   const uploadSingleDocument = async (
@@ -295,10 +329,15 @@ export function TechnicianRegisterPage() {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
 
-      setUploadedDocs((prev) => ({
-        ...prev,
-        [docType]: { name: file.name, source },
-      }));
+      const previewUrl = URL.createObjectURL(file);
+      setUploadedDocs((prev) => {
+        const old = prev[docType]?.previewUrl;
+        if (old) URL.revokeObjectURL(old);
+        return {
+          ...prev,
+          [docType]: { name: file.name, source, previewUrl, mimeType: file.type },
+        };
+      });
       showToast('success', 'Document Uploaded', `${docType.replace(/_/g, ' ')} saved securely.`);
     } catch (err) {
       setStepError(extractApiError(err, 'Document upload failed.'));
@@ -439,8 +478,14 @@ export function TechnicianRegisterPage() {
 
                       {otpSentInfo && (
                         <>
-                          <Alert variant="info" title="OTP Dispatched">
-                            {otpSentInfo}
+                          <Alert variant="info" title={`OTP Sent to ${mobile}`}>
+                            <p>{otpSentInfo}</p>
+                            {devOtp && (
+                              <div className="mt-2 inline-flex items-center gap-2 rounded-lg bg-[#102A35] text-white px-3 py-1.5 font-mono text-sm font-bold tracking-[0.2em]">
+                                <span className="text-[10px] font-sans uppercase tracking-wider text-[#D9B77E]">Dev OTP:</span>
+                                {devOtp}
+                              </div>
+                            )}
                           </Alert>
                           <Input
                             label="Enter 6-Digit OTP"
@@ -486,7 +531,7 @@ export function TechnicianRegisterPage() {
               description={`Verified mobile: ${mobile}. Provide accurate details matching your uploaded documents.`}
             />
             <CardContent>
-              <form onSubmit={handleSubmit(handleCreateAccount)} className="space-y-4" noValidate>
+              <form onSubmit={handleSubmit(handleCreateAccount, handleInvalidStep2)} className="space-y-4" noValidate>
                 <div className="grid sm:grid-cols-2 gap-4">
                   <Input label="Full Name" required error={errors.name?.message} {...register('name')} />
                   <Input label="Email Address" type="email" required error={errors.email?.message} {...register('email')} />
@@ -506,8 +551,30 @@ export function TechnicianRegisterPage() {
                 <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   <Input label="City" required error={errors.city?.message} {...register('city')} />
                   <Input label="District" required error={errors.district?.message} {...register('district')} />
-                  <Input label="State" required error={errors.state?.message} {...register('state')} />
+                  <SearchableSelect
+                    name="state"
+                    label="State / Union Territory"
+                    required
+                    placeholder="Search state..."
+                    value={selectedState}
+                    error={errors.state?.message}
+                    options={INDIAN_STATES_AND_UTS.map((st) => ({ value: st, label: st }))}
+                    onChange={(val) => setValue('state', val, { shouldValidate: true })}
+                  />
                   <Input label="Pincode" maxLength={6} required error={errors.pincode?.message} {...register('pincode')} />
+                </div>
+
+                <div className="pt-2 border-t border-[#E2EAE6]">
+                  <LocationPicker
+                    value={shopLocation}
+                    addressContext={[watchedAddress, watchedCity].filter(Boolean).join(', ')}
+                    stateContext={selectedState}
+                    onChange={(loc) => {
+                      setShopLocation(loc);
+                      setLocationError(null);
+                    }}
+                    error={locationError ?? undefined}
+                  />
                 </div>
 
                 <div className="grid sm:grid-cols-2 gap-4">
@@ -574,23 +641,53 @@ export function TechnicianRegisterPage() {
                     </div>
 
                     {uploaded ? (
-                      <p className="text-xs text-[#147D72] font-mono truncate">
-                        Saved privately: {uploaded.name}
+                      <div className="flex flex-wrap items-center gap-3 rounded-lg border border-[#147D72]/25 bg-white p-2.5">
+                        {uploaded.previewUrl && uploaded.mimeType === 'application/pdf' ? (
+                          <iframe src={uploaded.previewUrl} title={uploaded.name} className="h-24 w-32 rounded border border-[#E2EAE6]" />
+                        ) : uploaded.previewUrl ? (
+                          <img src={uploaded.previewUrl} alt={doc.label} className="h-20 w-20 rounded-lg object-cover border border-[#CBD8D2]" />
+                        ) : null}
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <p className="text-xs font-semibold text-[#102A35] truncate">{uploaded.name}</p>
+                          <p className="text-[11px] text-[#147D72]">
+                            Saved privately via {uploaded.source === 'CAMERA' ? 'Live Camera' : 'File Upload'}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setUploadedDocs((prev) => {
+                                const next = { ...prev };
+                                if (next[doc.type]?.previewUrl) URL.revokeObjectURL(next[doc.type]!.previewUrl!);
+                                delete next[doc.type];
+                                return next;
+                              });
+                            }}
+                            className="text-[11px] font-medium text-[#B42318] hover:underline cursor-pointer"
+                          >
+                            Remove &amp; Replace
+                          </button>
+                        </div>
+                      </div>
+                    ) : doc.cameraOnly ? (
+                      <p className="text-xs text-[#5A6B7C]">
+                        Click <strong>Use Camera</strong> above to take your live selfie. File upload is not permitted for this step.
                       </p>
                     ) : null}
 
-                    <FileUpload
-                      label={uploaded ? 'Replace via file upload' : 'Or upload file from device'}
-                      accept={
-                        doc.allowsPdf
-                          ? 'image/jpeg,image/png,image/webp,application/pdf'
-                          : 'image/jpeg,image/png,image/webp'
-                      }
-                      value={null}
-                      onChange={(file) => {
-                        if (file) void uploadSingleDocument(doc.type, file, 'UPLOAD');
-                      }}
-                    />
+                    {!doc.cameraOnly && (
+                      <FileUpload
+                        label={uploaded ? 'Replace via file upload' : 'Or upload file from device'}
+                        accept={
+                          doc.allowsPdf
+                            ? 'image/jpeg,image/png,image/webp,application/pdf'
+                            : 'image/jpeg,image/png,image/webp'
+                        }
+                        value={null}
+                        onChange={(file) => {
+                          if (file) void uploadSingleDocument(doc.type, file, 'UPLOAD');
+                        }}
+                      />
+                    )}
                   </div>
                 );
               })}
