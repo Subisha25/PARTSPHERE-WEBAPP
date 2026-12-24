@@ -15,10 +15,12 @@ use App\Services\InvoiceService;
 use App\Services\NotificationService;
 use App\Services\PrivateMediaService;
 use App\Services\StockService;
+use App\Services\VideoDurationService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -31,6 +33,7 @@ class FulfilmentAndDisputeController extends Controller
         private readonly StockService $stockService,
         private readonly InvoiceService $invoiceService,
         private readonly ChatService $chatService,
+        private readonly VideoDurationService $videoDurationService,
     ) {}
 
     // --- Admin Packing Evidence ---
@@ -58,8 +61,24 @@ class FulfilmentAndDisputeController extends Controller
             'capture_source' => ['nullable', 'string', 'in:UPLOAD,CAMERA'],
             'replace' => ['nullable', 'boolean'],
             'notes' => ['nullable', 'string', 'max:1000'],
+            'duration_seconds' => ['nullable', 'numeric', 'min:0'],
             'file' => ['required', 'file', 'max:'.((int) config('partsphere.max_video_upload_mb', 1024) * 1024)], // Configurable (default 1024 MB)
         ]);
+
+        if ($v['evidence_type'] === 'PACKING_VIDEO') {
+            $realPath = $request->file('file')->getRealPath();
+            $detectedDuration = $realPath ? $this->videoDurationService->getDurationSeconds($realPath) : null;
+            $checkDuration = $detectedDuration ?? (isset($v['duration_seconds']) ? (float) $v['duration_seconds'] : null);
+            if ($this->videoDurationService->exceedsLimit($checkDuration)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => sprintf(
+                        'Packing video duration (%.1fs) exceeds the maximum allowed 15 seconds. Please trim it to 15 seconds or shorter.',
+                        $checkDuration,
+                    ),
+                ], 422);
+            }
+        }
 
         $mode = $v['evidence_type'] === 'PACKING_VIDEO' ? 'video' : 'image';
         try {
@@ -161,6 +180,14 @@ class FulfilmentAndDisputeController extends Controller
             $shipment = DB::transaction(function () use ($order, $v, $request) {
                 $lockedOrder = Order::query()->with('items', 'technicianProfile')->whereKey($order->id)->lockForUpdate()->firstOrFail();
 
+                if (! in_array($lockedOrder->status, ['CONFIRMED', 'PAYMENT_VERIFIED', 'PACKING', 'READY_FOR_DISPATCH'], true)) {
+                    throw new InvalidArgumentException("Order cannot be marked SHIPPED while status is {$lockedOrder->status}.");
+                }
+
+                if (Shipment::query()->where('order_id', $lockedOrder->id)->exists()) {
+                    throw new InvalidArgumentException('A shipment has already been created for this order.');
+                }
+
                 // Deduct reserved warehouse stock upon physical dispatch (supplier stock already deducted on confirmation)
                 foreach ($lockedOrder->items as $item) {
                     if ($item->part_id && $item->reserved_quantity > 0) {
@@ -172,8 +199,10 @@ class FulfilmentAndDisputeController extends Controller
                 }
 
                 $tz = (string) config('app.timezone', 'UTC');
-                $courier = $v['courier_company'] ?: 'Standard Courier';
-                $tracking = $v['tracking_number'] ?: 'PENDING';
+                $rawCourier = trim((string) ($v['courier_company'] ?? ''));
+                $rawTracking = trim((string) ($v['tracking_number'] ?? ''));
+                $courier = $rawCourier !== '' ? $rawCourier : null;
+                $tracking = $rawTracking !== '' ? $rawTracking : null;
                 $shipDate = ! empty($v['dispatch_date'])
                     ? Carbon::createFromFormat('Y-m-d', $v['dispatch_date'], $tz)->toDateString()
                     : now($tz)->toDateString();
@@ -205,18 +234,24 @@ class FulfilmentAndDisputeController extends Controller
 
                 $this->invoiceService->syncOrderInvoiceIfExists($lockedOrder->fresh(['shipment']));
 
+                $shipSummaryParts = array_filter([
+                    $courier,
+                    $tracking ? "Tracking: {$tracking}" : null,
+                ]);
+                $shipSummary = count($shipSummaryParts) > 0 ? ' ('.implode(' • ', $shipSummaryParts).')' : '';
+
                 $techUserId = $lockedOrder->technicianProfile->user_id;
                 $orderDetailUrl = "/technician/orders/{$lockedOrder->id}";
-                AuditLogger::log('ORDER_SHIPPED', 'fulfilment', "Order {$lockedOrder->order_number} marked SHIPPED via {$courier} ({$tracking}).", $request->user(), Shipment::class, $shipment->id, null, $request);
-                NotificationService::notifyUser($techUserId, 'ORDER_DISPATCHED', 'Order Shipped', "Order {$lockedOrder->order_number} has been SHIPPED ({$courier} • {$tracking}). View packing video in Order Details.", 'info', $orderDetailUrl);
+                AuditLogger::log('ORDER_SHIPPED', 'fulfilment', "Order {$lockedOrder->order_number} marked SHIPPED{$shipSummary}.", $request->user(), Shipment::class, $shipment->id, null, $request);
+                NotificationService::notifyUser($techUserId, 'ORDER_DISPATCHED', 'Order Shipped', "Order {$lockedOrder->order_number} has been SHIPPED{$shipSummary}. View packing video in Order Details.", 'info', $orderDetailUrl);
 
                 $actor = $request->user();
                 $orderNum = $lockedOrder->order_number;
-                DB::afterCommit(function () use ($actor, $techUserId, $orderNum, $courier, $tracking, $orderDetailUrl) {
+                DB::afterCommit(function () use ($actor, $techUserId, $orderNum, $shipSummary, $orderDetailUrl) {
                     $this->chatService->postPrivateOrderMessage(
                         $actor,
                         $techUserId,
-                        "📦 Order {$orderNum} has been SHIPPED ({$courier} • Tracking: {$tracking}). Open your Order Details to watch the packing video and confirm delivery: {$orderDetailUrl}",
+                        "📦 Order {$orderNum} has been SHIPPED{$shipSummary}. Open your Order Details to watch the packing video and confirm delivery: {$orderDetailUrl}",
                     );
                 });
 
@@ -224,6 +259,16 @@ class FulfilmentAndDisputeController extends Controller
             });
         } catch (InvalidArgumentException $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        } catch (\Throwable $e) {
+            Log::error('Order dispatch failed unexpectedly', [
+                'order_id' => $order->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Unable to mark order as SHIPPED right now. Please try again.',
+            ], 500);
         }
 
         return response()->json(['success' => true, 'message' => 'Order marked as SHIPPED and Technician notified.', 'data' => $shipment], 201);
@@ -249,8 +294,24 @@ class FulfilmentAndDisputeController extends Controller
             'quantity_ok' => ['nullable', 'boolean'],
             'condition_ok' => ['nullable', 'boolean'],
             'notes' => ['nullable', 'string', 'max:1000'],
+            'duration_seconds' => ['nullable', 'numeric', 'min:0'],
             'file' => ['required', 'file', 'max:'.((int) config('partsphere.max_video_upload_mb', 1024) * 1024)],
         ]);
+
+        if ($v['evidence_type'] === 'UNBOXING_VIDEO') {
+            $realPath = $request->file('file')->getRealPath();
+            $detectedDuration = $realPath ? $this->videoDurationService->getDurationSeconds($realPath) : null;
+            $checkDuration = $detectedDuration ?? (isset($v['duration_seconds']) ? (float) $v['duration_seconds'] : null);
+            if ($this->videoDurationService->exceedsLimit($checkDuration)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => sprintf(
+                        'Unboxing video duration (%.1fs) exceeds the maximum allowed 15 seconds. Please trim it to 15 seconds or shorter.',
+                        $checkDuration,
+                    ),
+                ], 422);
+            }
+        }
 
         $mode = $v['evidence_type'] === 'UNBOXING_VIDEO' ? 'video' : 'image';
         try {

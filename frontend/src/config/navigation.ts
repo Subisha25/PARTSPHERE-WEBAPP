@@ -49,7 +49,6 @@ export const ADMIN_NAVIGATION: NavItem[] = [
       { label: 'Technician Management', path: '/admin/technicians', icon: Users },
     ],
   },
-  { id: 'admin-our-spare-parts', label: 'Our Spare Parts', path: '/admin/our-spare-parts', icon: Wrench },
   { id: 'admin-stock', label: 'Stock Management', path: '/admin/stock', icon: Warehouse },
   {
     id: 'admin-requests',
@@ -83,7 +82,6 @@ export const ADMIN_NAVIGATION: NavItem[] = [
 
 export const TECHNICIAN_NAVIGATION: NavItem[] = [
   { id: 'tech-dashboard', label: 'Dashboard', path: '/technician/dashboard', icon: LayoutDashboard },
-  { id: 'tech-our-spare-parts', label: 'Our Spare Parts', path: '/technician/our-spare-parts', icon: Wrench },
   { id: 'tech-requests', label: 'My Parts Requests', path: '/technician/parts-requests', icon: ClipboardList },
   { id: 'tech-quotations', label: 'My Quotations', path: '/technician/quotations', icon: FileText },
   { id: 'tech-orders', label: 'My Orders', path: '/technician/orders', icon: ShoppingCart },

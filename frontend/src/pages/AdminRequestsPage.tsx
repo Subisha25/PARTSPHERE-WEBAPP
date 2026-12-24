@@ -6,7 +6,25 @@ import type { ApiResponse } from '../types';
 import { AppLayout } from '../components/layout/AppLayout';
 import { Alert, Badge, Button, DataTable, Input, Modal, SearchableSelect, StatusBadge, Textarea, useToast } from '../components/ui';
 
-interface ReqItem { id: number; part_name: string; brand: string | null; part_number: string | null; required_quantity: number; matched_part_id: number | null; description?: string | null }
+interface MatchedPartMini {
+  id: number;
+  name: string;
+  brand: string | null;
+  part_number: string | null;
+  selling_price: string | number | null;
+  gst_rate: string | number | null;
+}
+
+interface ReqItem {
+  id: number;
+  part_name: string;
+  brand: string | null;
+  part_number: string | null;
+  required_quantity: number;
+  matched_part_id: number | null;
+  matched_part?: MatchedPartMini | null;
+  description?: string | null;
+}
 interface QuoteMini { id: number; quotation_number: string; revision_number: number; grand_total: string; status: string }
 interface ReqRow {
   id: number;
@@ -36,13 +54,14 @@ export function AdminRequestsPage() {
   const [rows, setRows] = useState<ReqRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [parts, setParts] = useState<Array<{ id: number; name: string; brand: string; part_number: string; gst_rate: string }>>([]);
+  const [parts, setParts] = useState<Array<{ id: number; name: string; brand: string | null; part_number: string | null; selling_price: string | number | null; gst_rate: string | number | null }>>([]);
 
   const [quoteReq, setQuoteReq] = useState<ReqRow | null>(null);
   const [courier, setCourier] = useState('0');
   const [discount, setDiscount] = useState('0');
   const [qNotes, setQNotes] = useState('');
   const [qItems, setQItems] = useState<Array<{ parts_request_item_id: number; part_id: string; part_name: string; brand: string; part_number: string; quantity: string; unit_price: string; gst_rate: string; source_type: string }>>([]);
+  const [qError, setQError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const load = async (targetQueue: ReqQueue = queue) => {
@@ -51,7 +70,7 @@ export function AdminRequestsPage() {
     try {
       const [rRes, pRes] = await Promise.all([
         api.get<ApiResponse<{ data: ReqRow[] }>>('/admin/parts-requests', { params: { queue: targetQueue } }),
-        api.get<ApiResponse<Array<{ id: number; name: string; brand: string; part_number: string; gst_rate: string }>>>('/admin/parts', { params: { per_page: 100 } }),
+        api.get<ApiResponse<Array<{ id: number; name: string; brand: string | null; part_number: string | null; selling_price: string | number | null; gst_rate: string | number | null }>>>('/admin/sphere-parts', { params: { per_page: 200 } }),
       ]);
       setRows(rRes.data.data.data ?? []);
       setParts(pRes.data.data ?? []);
@@ -67,28 +86,71 @@ export function AdminRequestsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [queue]);
 
+  const toPriceString = (val: string | number | null | undefined): string => {
+    if (val === null || val === undefined || val === '') return '';
+    const num = Number(val);
+    return Number.isFinite(num) && num >= 0 ? String(num) : '';
+  };
+
   const openQuoteModal = (req: ReqRow) => {
     setQuoteReq(req);
     setCourier('0');
     setDiscount('0');
     setQNotes('');
+    setQError(null);
     setQItems(
-      req.items.map((it) => ({
-        parts_request_item_id: it.id,
-        part_id: it.matched_part_id ? String(it.matched_part_id) : '',
-        part_name: it.part_name,
-        brand: it.brand || '',
-        part_number: it.part_number || '',
-        quantity: String(it.required_quantity),
-        unit_price: '0',
-        gst_rate: '0',
-        source_type: 'WAREHOUSE',
-      })),
+      req.items.map((it) => {
+        const cataloguePart = it.matched_part ?? (it.matched_part_id ? parts.find((p) => p.id === it.matched_part_id) : null);
+        const priceStr = toPriceString(cataloguePart?.selling_price);
+        const gstStr = toPriceString(cataloguePart?.gst_rate);
+        return {
+          parts_request_item_id: it.id,
+          part_id: it.matched_part_id ? String(it.matched_part_id) : '',
+          part_name: it.part_name,
+          brand: it.brand || cataloguePart?.brand || '',
+          part_number: it.part_number || cataloguePart?.part_number || '',
+          quantity: String(it.required_quantity),
+          unit_price: priceStr,
+          gst_rate: gstStr !== '' ? gstStr : '0',
+          source_type: 'WAREHOUSE',
+        };
+      }),
     );
   };
 
+  // Exact integer-paise calculation to prevent floating-point rounding errors
+  const computeLinePaise = (qtyStr: string, priceStr: string, gstStr: string) => {
+    const qty = Math.max(0, Math.floor(Number(qtyStr) || 0));
+    const unitValid = priceStr.trim() !== '' && Number.isFinite(Number(priceStr)) && Number(priceStr) >= 0;
+    const unitPaise = unitValid ? Math.round(Number(priceStr) * 100) : 0;
+    const gstRate = Math.max(0, Number(gstStr) || 0);
+    const amountPaise = unitPaise * qty;
+    const gstPaise = Math.round(amountPaise * (gstRate / 100));
+    return { qty, unitValid, unitPaise, amountPaise, gstPaise, lineTotalPaise: amountPaise + gstPaise };
+  };
+
+  const summaryPaise = qItems.reduce(
+    (acc, it) => {
+      const c = computeLinePaise(it.quantity, it.unit_price, it.gst_rate);
+      return { subtotal: acc.subtotal + c.amountPaise, gst: acc.gst + c.gstPaise };
+    },
+    { subtotal: 0, gst: 0 },
+  );
+  const courierPaise = Math.max(0, Math.round((Number(courier) || 0) * 100));
+  const discountPaise = Math.max(0, Math.round((Number(discount) || 0) * 100));
+  const grandTotalPaise = Math.max(0, summaryPaise.subtotal + summaryPaise.gst + courierPaise - discountPaise);
+
   const createQuotation = async () => {
     if (!quoteReq) return;
+    setQError(null);
+    for (let i = 0; i < qItems.length; i += 1) {
+      const it = qItems[i];
+      if (it.unit_price.trim() === '' || Number.isNaN(Number(it.unit_price)) || Number(it.unit_price) < 0) {
+        setQError(`Enter a valid part price for "${it.part_name}".`);
+        return;
+      }
+    }
+
     setSaving(true);
     setError(null);
     try {
@@ -103,14 +165,14 @@ export function AdminRequestsPage() {
           part_id: it.part_id ? Number(it.part_id) : null,
           quantity: Number(it.quantity),
           unit_price: Number(it.unit_price),
-          gst_rate: Number(it.gst_rate),
+          gst_rate: Number(it.gst_rate || 0),
         })),
       });
       showToast('success', 'Quotation Sent', `Request ${quoteReq.request_number} moved to Quotation Sent.`);
       setQuoteReq(null);
       await load(queue);
     } catch (err) {
-      setError(extractApiError(err));
+      setQError(extractApiError(err));
     } finally {
       setSaving(false);
     }
@@ -243,30 +305,105 @@ export function AdminRequestsPage() {
         }
       >
         <div className="space-y-4">
-          {qItems.map((it, idx) => (
-            <div key={idx} className="grid sm:grid-cols-3 lg:grid-cols-6 gap-2.5 p-3 rounded-lg border border-[#E2EAE6] bg-[#F4F7F5]/45">
-              <div className="sm:col-span-2">
-                <SearchableSelect
-                  label="Matched Part"
-                  value={it.part_id}
-                  onChange={(val) => setQItems((prev) => prev.map((x, i) => (i === idx ? { ...x, part_id: val } : x)))}
-                  placeholder="Type to search part..."
-                  options={parts.map((p) => ({
-                    value: String(p.id),
-                    label: `${p.part_number ? `${p.part_number} — ` : ''}${p.name}`,
-                    sublabel: p.brand || undefined,
-                  }))}
-                />
+          {qError && <Alert variant="danger">{qError}</Alert>}
+          {qItems.map((it, idx) => {
+            const calc = computeLinePaise(it.quantity, it.unit_price, it.gst_rate);
+            const priceDisplay = calc.unitValid ? formatCurrency(calc.unitPaise / 100) : '—';
+            const amountDisplay = calc.unitValid ? formatCurrency(calc.amountPaise / 100) : '—';
+
+            return (
+              <div key={idx} className="space-y-2.5 p-3 rounded-lg border border-[#E2EAE6] bg-[#F4F7F5]/45">
+                <div className="grid sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                  <div className="sm:col-span-2">
+                    <SearchableSelect
+                      label="Matched Part"
+                      value={it.part_id}
+                      onChange={(val) => {
+                        const selected = parts.find((p) => String(p.id) === val);
+                        setQItems((prev) =>
+                          prev.map((x, i) => {
+                            if (i !== idx) return x;
+                            if (!selected) return { ...x, part_id: '' };
+                            const nextPrice = toPriceString(selected.selling_price);
+                            const nextGst = toPriceString(selected.gst_rate);
+                            return {
+                              ...x,
+                              part_id: val,
+                              part_name: selected.name || x.part_name,
+                              brand: selected.brand ?? x.brand,
+                              part_number: selected.part_number ?? x.part_number,
+                              unit_price: nextPrice,
+                              gst_rate: nextGst !== '' ? nextGst : x.gst_rate,
+                            };
+                          }),
+                        );
+                      }}
+                      placeholder="Type to search part..."
+                      options={parts.map((p) => ({
+                        value: String(p.id),
+                        label: `${p.part_number ? `${p.part_number} — ` : ''}${p.name}`,
+                        sublabel: p.brand || undefined,
+                      }))}
+                    />
+                  </div>
+                  <Input
+                    label="Part Name"
+                    value={it.part_name}
+                    onChange={(e) => setQItems((prev) => prev.map((x, i) => (i === idx ? { ...x, part_name: e.target.value } : x)))}
+                  />
+                  <Input
+                    label="Requested Qty"
+                    value={it.quantity}
+                    readOnly
+                    disabled
+                  />
+                  <Input
+                    label="Part Price (₹)"
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    placeholder="Enter price"
+                    value={it.unit_price}
+                    onChange={(e) => setQItems((prev) => prev.map((x, i) => (i === idx ? { ...x, unit_price: e.target.value } : x)))}
+                  />
+                  <Input
+                    label="GST (%)"
+                    type="number"
+                    min={0}
+                    max={28}
+                    step="0.01"
+                    value={it.gst_rate}
+                    onChange={(e) => setQItems((prev) => prev.map((x, i) => (i === idx ? { ...x, gst_rate: e.target.value } : x)))}
+                  />
+                </div>
+                <p className="text-[11px] font-medium text-[#147D72] pl-0.5">
+                  Requested quantity: <span className="font-mono">{calc.qty}</span> × Part price:{' '}
+                  <span className="font-mono">{priceDisplay}</span> = Part amount:{' '}
+                  <span className="font-mono font-semibold">{amountDisplay}</span>
+                  {calc.gstPaise > 0 && (
+                    <span className="text-[#5A6B7C] ml-2">
+                      (GST: {formatCurrency(calc.gstPaise / 100)} • Line total: {formatCurrency(calc.lineTotalPaise / 100)})
+                    </span>
+                  )}
+                </p>
               </div>
-              <Input label="Part Name" value={it.part_name} onChange={(e) => setQItems((prev) => prev.map((x, i) => (i === idx ? { ...x, part_name: e.target.value } : x)))} />
-              <Input label="Qty" type="number" value={it.quantity} onChange={(e) => setQItems((prev) => prev.map((x, i) => (i === idx ? { ...x, quantity: e.target.value } : x)))} />
-              <Input label="Unit Price (₹)" type="number" value={it.unit_price} onChange={(e) => setQItems((prev) => prev.map((x, i) => (i === idx ? { ...x, unit_price: e.target.value } : x)))} />
-              <Input label="GST (%)" type="number" value={it.gst_rate} onChange={(e) => setQItems((prev) => prev.map((x, i) => (i === idx ? { ...x, gst_rate: e.target.value } : x)))} />
-            </div>
-          ))}
+            );
+          })}
           <div className="grid sm:grid-cols-2 gap-3">
-            <Input label="Courier Charges (₹)" type="number" value={courier} onChange={(e) => setCourier(e.target.value)} />
-            <Input label="Discount (₹)" type="number" value={discount} onChange={(e) => setDiscount(e.target.value)} />
+            <Input label="Courier Charges (₹)" type="number" min={0} step="0.01" value={courier} onChange={(e) => setCourier(e.target.value)} />
+            <Input label="Discount (₹)" type="number" min={0} step="0.01" value={discount} onChange={(e) => setDiscount(e.target.value)} />
+          </div>
+          <div className="rounded-lg border border-[#E2EAE6] bg-white p-3 text-xs space-y-1">
+            <div className="flex justify-between"><span className="text-[#5A6B7C]">Items Subtotal</span><span className="font-mono">{formatCurrency(summaryPaise.subtotal / 100)}</span></div>
+            <div className="flex justify-between"><span className="text-[#5A6B7C]">GST Total</span><span className="font-mono">{formatCurrency(summaryPaise.gst / 100)}</span></div>
+            <div className="flex justify-between"><span className="text-[#5A6B7C]">Courier Charges</span><span className="font-mono">{formatCurrency(courierPaise / 100)}</span></div>
+            {discountPaise > 0 && (
+              <div className="flex justify-between"><span className="text-[#5A6B7C]">Discount</span><span className="font-mono">- {formatCurrency(discountPaise / 100)}</span></div>
+            )}
+            <div className="flex justify-between pt-1.5 border-t border-[#E2EAE6] font-bold text-[#102A35]">
+              <span>Grand Total</span>
+              <span className="font-mono">{formatCurrency(grandTotalPaise / 100)}</span>
+            </div>
           </div>
           <Textarea label="Notes / Estimated Delivery Info" value={qNotes} onChange={(e) => setQNotes(e.target.value)} />
         </div>

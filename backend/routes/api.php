@@ -69,9 +69,15 @@ Route::prefix('v1')->group(function () {
     Route::post('/vendors/register', [VendorRegistrationController::class, 'register'])->middleware($registerLimit);
     Route::post('/suppliers/register', [VendorRegistrationController::class, 'register'])->middleware($registerLimit);
 
-    // Public Categories Tree (read-only), Theme & Account Activation
+    // Public Categories Tree (read-only), Public Our Spare Parts Catalogue (price-free), Theme & Account Activation
     Route::get('/theme', [AdminSettingController::class, 'theme']);
     Route::get('/categories/tree', [CategoryController::class, 'tree']);
+    Route::prefix('public/our-spare-parts')->group(function () {
+        Route::get('/categories', [SparePartsCatalogueController::class, 'categories']);
+        Route::get('/categories/{category}/subcategories', [SparePartsCatalogueController::class, 'subcategories'])->whereNumber('category');
+        Route::get('/parts', [SparePartsCatalogueController::class, 'parts']);
+        Route::get('/parts/{part}/images/{imageId}', [SparePartsCatalogueController::class, 'streamPartImage'])->whereNumber('part');
+    });
     Route::get('/auth/activation/{token}', [AccountActivationController::class, 'show'])->middleware('throttle:30,1');
     Route::post('/auth/activate', [AccountActivationController::class, 'activate'])->middleware($registerLimit);
 

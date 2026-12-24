@@ -178,7 +178,10 @@ class SparePartsCatalogueController extends Controller
     public function streamPartImage(Request $request, Part $part, string $imageId): StreamedResponse
     {
         $user = $request->user();
-        abort_unless($user->isSuperAdmin() || ($part->is_active && $part->stock_status !== 'OUT_OF_STOCK'), 403);
+        abort_unless(
+            ($part->is_active && $part->stock_status !== 'OUT_OF_STOCK') || ($user && $user->isSuperAdmin()),
+            403,
+        );
 
         $images = is_array($part->images) ? $part->images : [];
         $match = collect($images)->first(fn ($img) => is_array($img) && (string) ($img['id'] ?? '') === $imageId);

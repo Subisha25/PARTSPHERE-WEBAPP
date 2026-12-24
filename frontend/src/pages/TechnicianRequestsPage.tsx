@@ -179,7 +179,6 @@ export function TechnicianRequestsPage() {
       if (!Number.isInteger(Number(it.required_quantity)) || Number(it.required_quantity) < 1) {
         errs[`items.${idx}.required_quantity`] = 'Quantity must be at least 1.';
       }
-      if (it.description.trim().length < 5) errs[`items.${idx}.description`] = 'Problem description is required.';
       if (!it.referenceImage) errs[`items.${idx}.reference_image`] = 'Reference image is mandatory.';
     });
 
@@ -216,7 +215,7 @@ export function TechnicianRequestsPage() {
           required_quantity: Number(it.required_quantity),
           expected_budget: it.expected_budget ? Number(it.expected_budget) : null,
           condition_preference: it.condition_preference || 'ANY',
-          description: it.description.trim(),
+          description: it.description.trim() || null,
         })),
       });
 
@@ -366,7 +365,7 @@ export function TechnicianRequestsPage() {
                   <Input label="Expected Budget (₹, Optional)" type="number" min={0} value={it.expected_budget} onChange={(e) => updateItem(idx, { expected_budget: e.target.value })} />
                 </div>
 
-                <Textarea label="Problem Description" required rows={2} value={it.description} error={formErrors[`items.${idx}.description`]} onChange={(e) => updateItem(idx, { description: e.target.value })} />
+                <Textarea label="Problem Description (Optional)" rows={2} value={it.description} error={formErrors[`items.${idx}.description`]} onChange={(e) => updateItem(idx, { description: e.target.value })} />
 
                 <div className="grid sm:grid-cols-2 gap-3">
                   <div className="space-y-1">

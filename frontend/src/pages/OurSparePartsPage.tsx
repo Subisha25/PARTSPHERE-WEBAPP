@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, ChevronRight, FolderTree, Layers, PackageCheck, Search, Wrench } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
+import { Link } from 'react-router-dom';
+import { ArrowLeft, ArrowUpRight, ChevronRight, FolderTree, Layers, PackageCheck, Search, Wrench } from 'lucide-react';
 import { api } from '../lib/api';
 import { extractApiError, formatStatusLabel } from '../lib/utils';
 import type { ApiResponse } from '../types';
-import { AppLayout } from '../components/layout/AppLayout';
+import { BrandLogo } from '../components/layout/BrandLogo';
 import { Alert, Badge, Button, Card, CardContent, EmptyState } from '../components/ui';
 
 interface CategoryCard {
@@ -45,26 +45,15 @@ interface PartCard {
   images: Array<{ id: string; original_name: string; external_url: string | null }>;
 }
 
+const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+
 function PartImageBanner({ part }: { part: PartCard }) {
   const first = part.images[0];
-  const [src, setSrc] = useState<string | null>(first?.external_url ?? null);
-
-  useEffect(() => {
-    if (!first || first.external_url || !first.id) return undefined;
-    let active = true;
-    let obj: string | null = null;
-    api.get<Blob>(`/our-spare-parts/parts/${part.id}/images/${first.id}`, { responseType: 'blob' })
-      .then((res) => {
-        if (!active) return;
-        obj = URL.createObjectURL(res.data);
-        setSrc(obj);
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-      if (obj) URL.revokeObjectURL(obj);
-    };
-  }, [part.id, first]);
+  const src = first?.external_url
+    ? first.external_url
+    : first?.id
+      ? `${API_BASE}/public/our-spare-parts/parts/${part.id}/images/${first.id}`
+      : null;
 
   if (!src) {
     return (
@@ -74,13 +63,10 @@ function PartImageBanner({ part }: { part: PartCard }) {
       </div>
     );
   }
-  return <img src={src} alt={part.name} className="h-44 w-full object-cover border-b border-[#E2EAE6]" />;
+  return <img src={src} alt={part.name} loading="lazy" className="h-44 w-full object-cover border-b border-[#E2EAE6]" />;
 }
 
 export function OurSparePartsPage() {
-  const { user } = useAuth();
-  const isAdmin = user?.role === 'SUPER_ADMIN';
-
   const [selectedCategory, setSelectedCategory] = useState<CategoryCard | null>(null);
   const [selectedSubcategory, setSelectedSubcategory] = useState<SubcategoryCard | null>(null);
   const [search, setSearch] = useState('');
@@ -95,7 +81,7 @@ export function OurSparePartsPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await api.get<ApiResponse<CategoryCard[]>>('/our-spare-parts/categories', {
+      const res = await api.get<ApiResponse<CategoryCard[]>>('/public/our-spare-parts/categories', {
         params: q.trim() ? { search: q.trim() } : undefined,
       });
       setCategories(res.data.data ?? []);
@@ -110,7 +96,7 @@ export function OurSparePartsPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await api.get<ApiResponse<SubcategoryCard[]>>(`/our-spare-parts/categories/${cat.id}/subcategories`, {
+      const res = await api.get<ApiResponse<SubcategoryCard[]>>(`/public/our-spare-parts/categories/${cat.id}/subcategories`, {
         params: q.trim() ? { search: q.trim() } : undefined,
       });
       setSubcategories(res.data.data ?? []);
@@ -125,7 +111,7 @@ export function OurSparePartsPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await api.get<ApiResponse<PartCard[]>>('/our-spare-parts/parts', {
+      const res = await api.get<ApiResponse<PartCard[]>>('/public/our-spare-parts/parts', {
         params: {
           category_id: cat?.id || undefined,
           subcategory_id: sub?.id || undefined,
@@ -164,17 +150,53 @@ export function OurSparePartsPage() {
   const showingParts = Boolean(selectedSubcategory) || (!selectedCategory && search.trim().length > 0);
 
   return (
-    <AppLayout>
-      <div className="space-y-5 animate-fade-in">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div className="min-h-screen bg-[#F4F7F5] flex flex-col">
+      {/* Standalone Public Website Header */}
+      <header className="sticky top-0 z-30 bg-[#0B1E26]/95 backdrop-blur-md border-b border-white/10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <Link to="/" aria-label="PARTSPHERE Home">
+              <BrandLogo inverted />
+            </Link>
+            <Link
+              to="/"
+              className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-[#DCE6EA]/85 hover:text-[#35B7A1] transition-colors"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to Website
+            </Link>
+          </div>
+          <div className="flex items-center gap-2.5">
+            <Link
+              to="/login"
+              className="hidden sm:inline-flex text-xs font-medium text-[#DCE6EA]/90 hover:text-white px-3 py-1.5 rounded-full transition-colors"
+            >
+              Sign In
+            </Link>
+            <Link
+              to="/register"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#D9B77E] hover:bg-[#35B7A1] text-[#08161C] text-xs font-semibold px-4 py-2 transition-colors"
+            >
+              Get Started
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 animate-fade-in">
+        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
           <div>
-            <h1 className="text-xl font-bold text-[#102A35] flex items-center gap-2">
-              <Wrench className="h-5 w-5 text-[#147D72]" />
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#147D72] mb-1">
+              Public Catalogue
+            </p>
+            <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#102A35] flex items-center gap-2.5">
+              <Wrench className="h-6 w-6 text-[#147D72]" />
               Our Spare Parts
             </h1>
-            <p className="text-xs text-[#5A6B7C] mt-0.5">
-              Browse available categories, subcategories, and active spare parts. Pricing is provided via official quotation.
+            <p className="text-xs sm:text-sm text-[#5A6B7C] mt-1">
+              Explore available categories, subcategories, and active spare parts. Pricing is provided via official quotation.
             </p>
           </div>
           {(selectedCategory || selectedSubcategory) && (
@@ -185,7 +207,7 @@ export function OurSparePartsPage() {
         </div>
 
         {/* Breadcrumb + Search */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white border border-[#E2EAE6] rounded-xl px-4 py-3">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white border border-[#E2EAE6] rounded-xl px-4 py-3 shadow-xs">
           <nav aria-label="Catalogue breadcrumb" className="flex flex-wrap items-center gap-1.5 text-xs">
             <button
               type="button"
@@ -233,7 +255,6 @@ export function OurSparePartsPage() {
 
         {error && <Alert variant="danger">{error}</Alert>}
 
-        {/* Loading Skeleton */}
         {loading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {Array.from({ length: 4 }).map((_, i) => (
@@ -245,7 +266,7 @@ export function OurSparePartsPage() {
             <EmptyState
               icon={<PackageCheck className="h-6 w-6" />}
               title="No available spare parts found"
-              description="Only active, in-stock spare parts are listed here."
+              description="Only active, in-stock spare parts are listed in our public catalogue."
             />
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
@@ -292,7 +313,7 @@ export function OurSparePartsPage() {
             <EmptyState
               icon={<FolderTree className="h-6 w-6" />}
               title={`No active subcategories in ${selectedCategory.name}`}
-              description={isAdmin ? 'Add subcategories under Master Management → Subcategories.' : 'Subcategories will appear here once added.'}
+              description="Subcategories will appear here once published."
             />
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
@@ -327,7 +348,7 @@ export function OurSparePartsPage() {
           <EmptyState
             icon={<Layers className="h-6 w-6" />}
             title="No active categories yet"
-            description={isAdmin ? 'Create categories under Master Management → Categories to populate Our Spare Parts.' : 'Spare parts categories will appear here once published.'}
+            description="Spare parts categories will appear here once published."
           />
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
@@ -361,7 +382,15 @@ export function OurSparePartsPage() {
             ))}
           </div>
         )}
-      </div>
-    </AppLayout>
+      </main>
+
+      <footer className="border-t border-[#E2EAE6] bg-white py-5 text-center text-xs text-[#5A6B7C]">
+        PARTSPHERE — Verified Parts. Trusted Supply. Need pricing?{' '}
+        <Link to="/register" className="font-semibold text-[#147D72] hover:underline">
+          Register as a Technician
+        </Link>{' '}
+        to request a quotation.
+      </footer>
+    </div>
   );
 }
