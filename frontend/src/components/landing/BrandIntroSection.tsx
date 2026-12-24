@@ -8,18 +8,18 @@ import { SectionEyebrow } from './MotionPrimitives';
 gsap.registerPlugin(ScrollTrigger);
 
 const STORY_LINES = [
-  'Modern maintenance stops when one critical spare part is missing.',
-  'Sphere Parts replaces scattered phone calls and unverified spreadsheets.',
-  'Every category, subcategory, and part lives inside one searchable system.',
-  'Approved technicians submit structured requests with photos and quantities.',
-  'Super Admin verifies suppliers, isolates stock ledgers, and tracks fulfilment.',
+  'AC, fridge, or washing machine repairs stop when one critical part is missing.',
+  'Sphere Parts replaces scattered phone calls and unverified appliance spare shops.',
+  'Every compressor, PCB, motor, coil, and sensor lives inside one searchable system.',
+  'Verified technicians submit structured requests with model specs and clear photos.',
+  'Super Admin verifies suppliers, isolates stock ledgers, and tracks every delivery.',
 ];
 
 const PILLARS = [
-  { icon: Layers, title: 'Category Hierarchy', desc: 'Vehicles, appliances, electronics & machinery in one tree.' },
+  { icon: Layers, title: '3 Appliance Trees', desc: 'AC, Refrigerator & Washing Machine organized cleanly.' },
   { icon: Boxes, title: 'Dual Stock Ledgers', desc: 'Our Stock & Supplier Stock strictly separated.' },
-  { icon: ClipboardList, title: 'Multi-Item Requests', desc: 'Catalogue pickers or custom manual entries with photos.' },
-  { icon: ShieldCheck, title: 'Verified Control', desc: 'Technician approvals & physical supplier checks.' },
+  { icon: ClipboardList, title: 'Multi-Item Requests', desc: 'Pick catalogue SKUs or enter model-specific parts with photos.' },
+  { icon: ShieldCheck, title: 'Verified Control', desc: 'Technician KYC approvals & physical supplier checks.' },
 ];
 
 /**
@@ -153,7 +153,7 @@ export function BrandIntroSection() {
               <img
                 ref={primaryImgRef}
                 src="/assets/warehouse-parts.jpg"
-                alt="Organized multi-industry spare-parts warehouse shelves"
+                alt="Organized AC, refrigerator, and washing machine spare-parts warehouse shelves"
                 className="w-full h-full object-cover will-change-transform"
               />
               <div
@@ -162,11 +162,11 @@ export function BrandIntroSection() {
               />
               <div className="absolute top-4 left-4 inline-flex items-center gap-2 rounded-full bg-[#08161C]/80 backdrop-blur-md border border-white/15 px-3 py-1 text-[10px] font-mono uppercase tracking-[0.14em] text-[#D9B77E]">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#35B7A1]" />
-                Multi-Industry Warehouse Operations
+                AC • Fridge • Washing Machine Operations
               </div>
               <div className="absolute bottom-5 left-5 right-5 text-white">
                 <p className="text-sm sm:text-base font-semibold">
-                  Centralized Catalogue • Excel Bulk Import • Tracked Stock
+                  Compressors • PCBs • Fan Motors • Drums • Sensors
                 </p>
               </div>
             </div>

@@ -413,7 +413,7 @@ export function FinalCtaFooter() {
           </h2>
 
           <p className="text-sm sm:text-base lg:text-[17px] text-[#D6E2DD] mt-6 leading-relaxed max-w-2xl mx-auto select-text">
-            Join Sphere Parts to source verified spare parts across six core industries, manage separate stock ledgers, and track every order from request to delivery evidence.
+            Join Sphere Parts to source verified <strong className="text-white">Air Conditioner, Refrigerator &amp; Washing Machine</strong> spare parts, manage separate stock ledgers, and track every order from request to delivery evidence.
           </p>
 
           <div className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-[#A9BCB5]">
@@ -461,7 +461,7 @@ export function FinalCtaFooter() {
           <div className="max-w-sm space-y-2.5">
             <BrandLogo inverted />
             <p className="text-xs leading-relaxed text-[#9FB3AA]">
-              A universal B2B spare-parts sourcing and management platform connecting verified technicians with admin-managed suppliers across vehicles, appliances, electrical items, and industrial machinery.
+              A dedicated B2B spare-parts sourcing platform connecting verified technicians with admin-managed suppliers for Air Conditioners (AC), Refrigerators (Fridge), and Washing Machines.
             </p>
           </div>
 

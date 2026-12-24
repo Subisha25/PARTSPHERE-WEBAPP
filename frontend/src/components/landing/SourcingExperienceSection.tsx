@@ -11,10 +11,10 @@ import { EngineeringTraceOverlay } from './IndustrialBackdrop';
 import { EASE_PREMIUM, Reveal, SectionEyebrow } from './MotionPrimitives';
 
 const FLOW = [
-  { icon: Layers, step: '01', title: 'Category Selection', desc: 'Choose from Vehicles, Appliances, Electronics, Electrical, Plumbing, or Industrial.' },
-  { icon: FolderTree, step: '02', title: 'Subcategory Selection', desc: 'Filter directly into the dependent subcategory matching your equipment.' },
-  { icon: PackageSearch, step: '03', title: 'Part Identification', desc: 'Pick an active in-stock catalogue part or manually enter a custom requested item.' },
-  { icon: Send, step: '04', title: 'Requirement Submission', desc: 'Add multiple items per request with quantities, condition, budget, and reference photos.' },
+  { icon: Layers, step: '01', title: 'Appliance Selection', desc: 'Choose Air Conditioner (AC), Refrigerator (Fridge), or Washing Machine.' },
+  { icon: FolderTree, step: '02', title: 'Subcategory Selection', desc: 'Pick Split/Window AC, Single/Double Door Fridge, or Front/Top-Load Washer.' },
+  { icon: PackageSearch, step: '03', title: 'Part Identification', desc: 'Select an in-stock compressor, PCB, motor, coil, or manually enter a custom part.' },
+  { icon: Send, step: '04', title: 'Requirement Submission', desc: 'Add multiple items per request with model details, quantity, budget, and photos.' },
   { icon: SearchCheck, step: '05', title: 'Supplier Sourcing', desc: 'Super Admin checks Our Stock and verified Supplier Stock, prepares inspection & quotation.' },
   { icon: ClipboardCheck, step: '06', title: 'Order Confirmation', desc: 'Accepted quotation converts into a confirmed order with stock updated accurately.' },
 ];

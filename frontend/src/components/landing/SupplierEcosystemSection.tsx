@@ -101,7 +101,7 @@ export function SupplierEcosystemSection() {
 
           <Reveal delay={0.14}>
             <p className="text-[15px] sm:text-base text-[#CBD8D2] leading-relaxed">
-              Connect your spare-parts business with Sphere Parts and become part of a growing network serving multiple industries.
+              Connect your AC, Refrigerator, and Washing Machine spare-parts business with Sphere Parts and supply verified appliance technicians across India.
             </p>
           </Reveal>
 
