@@ -94,7 +94,7 @@ export function BrandIntroSection() {
     <section
       id="intro"
       ref={sectionRef}
-      className="relative bg-[#F4F7F5] text-[#243447] py-16 sm:py-20 lg:py-0 lg:min-h-screen flex items-center overflow-hidden border-t border-[#E2EAE6]"
+      className="relative bg-[#F4F7F5] text-[#243447] pt-16 pb-20 sm:pt-20 sm:pb-24 lg:pt-12 lg:pb-16 lg:min-h-screen flex items-center overflow-hidden border-t border-[#E2EAE6]"
     >
       <BlueprintGrid dark={false} />
 
