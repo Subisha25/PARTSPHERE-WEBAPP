@@ -16,9 +16,10 @@ class Order extends Model
         'order_number', 'quotation_id', 'parts_request_id',
         'technician_profile_id', 'subtotal', 'gst_total', 'courier_charges',
         'discount_amount', 'grand_total', 'delivery_address', 'contact_name',
-        'contact_mobile', 'status', 'confirmed_at', 'payment_verified_at',
-        'dispatched_at', 'delivered_at', 'completed_at', 'cancelled_at',
-        'cancellation_reason',
+        'contact_mobile', 'status', 'payment_status', 'confirmed_at', 'packed_at',
+        'payment_verified_at', 'payment_confirmed_at', 'payment_confirmed_by',
+        'dispatched_at', 'shipped_at', 'delivered_at', 'technician_review',
+        'completed_at', 'completed_by', 'cancelled_at', 'cancellation_reason',
     ];
 
     protected function casts(): array
@@ -30,8 +31,11 @@ class Order extends Model
             'discount_amount' => 'decimal:2',
             'grand_total' => 'decimal:2',
             'confirmed_at' => 'datetime',
+            'packed_at' => 'datetime',
             'payment_verified_at' => 'datetime',
+            'payment_confirmed_at' => 'datetime',
             'dispatched_at' => 'datetime',
+            'shipped_at' => 'datetime',
             'delivered_at' => 'datetime',
             'completed_at' => 'datetime',
             'cancelled_at' => 'datetime',

@@ -3,17 +3,20 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminReportController extends Controller
 {
-    public function show(Request $request, string $type): JsonResponse|StreamedResponse
+    public function show(Request $request, string $type): JsonResponse|StreamedResponse|Response
     {
         $from = $request->query('from');
         $to = $request->query('to');
+        $status = trim((string) $request->query('status', ''));
         $search = trim((string) $request->query('search', ''));
         $export = $request->query('export');
 
@@ -80,9 +83,11 @@ class AdminReportController extends Controller
                 DB::table('orders')
                     ->join('technician_profiles', 'technician_profiles.id', '=', 'orders.technician_profile_id')
                     ->whereNull('orders.deleted_at')
-                    ->select('orders.order_number', 'technician_profiles.workshop_name', 'orders.subtotal', 'orders.gst_total', 'orders.courier_charges', 'orders.discount_amount', 'orders.grand_total', 'orders.status', 'orders.created_at'),
+                    ->select('orders.order_number', 'technician_profiles.workshop_name', 'orders.subtotal', 'orders.gst_total', 'orders.courier_charges', 'orders.discount_amount', 'orders.grand_total', 'orders.payment_status', 'orders.status', 'orders.created_at'),
                 'orders.created_at',
-            )->limit(500)->get(),
+            )->when($status !== '', fn ($q) => $q->where('orders.status', $status))
+                ->when($search !== '', fn ($q) => $q->where('orders.order_number', 'like', "%{$search}%")->orWhere('technician_profiles.workshop_name', 'like', "%{$search}%"))
+                ->limit(500)->get(),
 
             'payments' => $applyDate(
                 DB::table('payments')
@@ -134,6 +139,15 @@ class AdminReportController extends Controller
                 }
                 fclose($out);
             }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }
+
+        if ($export === 'pdf') {
+            $pdf = Pdf::loadView('pdf.report', [
+                'type' => $type,
+                'rows' => $rows->toArray(),
+            ])->setPaper('a4', 'landscape');
+
+            return $pdf->download("partsphere-{$type}-report-".now()->format('Ymd-His').'.pdf');
         }
 
         return response()->json([

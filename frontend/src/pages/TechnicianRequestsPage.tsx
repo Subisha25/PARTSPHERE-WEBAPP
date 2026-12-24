@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ClipboardList, ImagePlus, Plus, RefreshCw, Trash2, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ClipboardList, ImagePlus, Plus, RefreshCw, Store, Trash2, X } from 'lucide-react';
 import { api } from '../lib/api';
 import { extractApiError, formatCurrency, formatDateTime, formatStatusLabel } from '../lib/utils';
 import { focusFirstInvalid } from '../lib/validation';
@@ -71,6 +72,23 @@ interface DraftItem {
   additionalImages: DraftImage[];
 }
 
+interface ProfileSnapshot {
+  name: string | null;
+  contact_name: string | null;
+  mobile: string | null;
+  email: string | null;
+  workshop_name: string | null;
+  workshop_address: string | null;
+  city: string | null;
+  district: string | null;
+  state: string | null;
+  pincode: string | null;
+  gstin: string | null;
+  formatted_address: string;
+  missing_fields: string[];
+  is_complete: boolean;
+}
+
 const makeItem = (): DraftItem => ({
   category_name: '',
   subcategory_name: '',
@@ -99,13 +117,11 @@ export function TechnicianRequestsPage() {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+  const [profileSnap, setProfileSnap] = useState<ProfileSnapshot | null>(null);
 
   const [form, setForm] = useState({
     urgency: 'NORMAL',
     remarks: '',
-    delivery_address: '',
-    contact_name: '',
-    contact_mobile: '',
   });
   const [items, setItems] = useState<DraftItem[]>([makeItem()]);
 
@@ -113,14 +129,16 @@ export function TechnicianRequestsPage() {
     setLoading(true);
     setError(null);
     try {
-      const [treeR, catR, listR] = await Promise.all([
+      const [treeR, catR, listR, profR] = await Promise.all([
         api.get<ApiResponse<CategoryNode[]>>('/categories/tree'),
         api.get<ApiResponse<ActivePartOption[]>>('/technician/catalogue/active'),
         api.get<ApiResponse<ReqRow[]>>('/technician/parts-requests'),
+        api.get<ApiResponse<ProfileSnapshot>>('/technician/profile-snapshot'),
       ]);
       setCategoryTree(treeR.data.data);
       setCatalogueParts(catR.data.data);
       setRows(listR.data.data);
+      setProfileSnap(profR.data.data);
     } catch (err) {
       setError(extractApiError(err, 'Only verified technicians can submit parts requests.'));
     } finally {
@@ -137,7 +155,7 @@ export function TechnicianRequestsPage() {
       if (it.referenceImage) URL.revokeObjectURL(it.referenceImage.preview);
       it.additionalImages.forEach((img) => URL.revokeObjectURL(img.preview));
     });
-    setForm({ urgency: 'NORMAL', remarks: '', delivery_address: '', contact_name: '', contact_mobile: '' });
+    setForm({ urgency: 'NORMAL', remarks: '' });
     setItems([makeItem()]);
     setFormErrors({});
   };
@@ -147,10 +165,12 @@ export function TechnicianRequestsPage() {
   };
 
   const handleSubmit = async () => {
+    if (!profileSnap || !profileSnap.is_complete) {
+      setError('Your saved profile is incomplete. Please update My Profile before submitting a parts request.');
+      return;
+    }
+
     const errs: Record<string, string> = {};
-    if (form.contact_name.trim().length < 2) errs.contact_name = 'Contact name is required.';
-    if (form.contact_mobile.trim().length < 8) errs.contact_mobile = 'Contact mobile is required.';
-    if (form.delivery_address.trim().length < 5) errs.delivery_address = 'Delivery address is required.';
 
     items.forEach((it, idx) => {
       if (!it.category_name.trim()) errs[`items.${idx}.category_name`] = 'Category is required.';
@@ -183,9 +203,6 @@ export function TechnicianRequestsPage() {
         urgency: form.urgency,
         expected_budget: first.expected_budget ? Number(first.expected_budget) : null,
         remarks: form.remarks.trim() || null,
-        delivery_address: form.delivery_address.trim(),
-        contact_name: form.contact_name.trim(),
-        contact_mobile: form.contact_mobile.trim(),
         items: items.map((it) => ({
           equipment_name: it.model_type.trim() || it.part_name.trim(),
           category_name: it.category_name.trim(),
@@ -299,7 +316,7 @@ export function TechnicianRequestsPage() {
                     options={categoryTree.map((c) => ({ value: c.name, label: c.name }))}
                     allowCustom
                     customActionLabel="Use custom category"
-                    onChange={(val) => updateItem(idx, { category_name: val, subcategory_name: '', matched_part_id: null, is_manual_part: true })}
+                    onChange={(val) => updateItem(idx, { category_name: val, subcategory_name: '', part_name: '', matched_part_id: null, is_manual_part: true })}
                   />
                   <SearchableSelect
                     label="Subcategory"
@@ -310,7 +327,7 @@ export function TechnicianRequestsPage() {
                     options={subOptions}
                     allowCustom
                     customActionLabel="Use custom subcategory"
-                    onChange={(val) => updateItem(idx, { subcategory_name: val, matched_part_id: null })}
+                    onChange={(val) => updateItem(idx, { subcategory_name: val, part_name: '', matched_part_id: null })}
                   />
                   <SearchableSelect
                     label="Part Name"
@@ -396,13 +413,40 @@ export function TechnicianRequestsPage() {
 
           <Button variant="outline" size="sm" onClick={() => setItems((p) => [...p, makeItem()])} leftIcon={<Plus className="h-3.5 w-3.5" />}>Add Another Part</Button>
 
-          <div className="grid sm:grid-cols-3 gap-3 pt-2 border-t border-[#E2EAE6]">
-            <Input label="Contact Name" required value={form.contact_name} error={formErrors.contact_name} onChange={(e) => setForm({ ...form, contact_name: e.target.value })} />
-            <Input label="Contact Mobile" required value={form.contact_mobile} error={formErrors.contact_mobile} onChange={(e) => setForm({ ...form, contact_mobile: e.target.value })} />
-            <Select label="Urgency" value={form.urgency} onChange={(e) => setForm({ ...form, urgency: e.target.value })} options={[{ value: 'LOW', label: 'Low' }, { value: 'NORMAL', label: 'Normal' }, { value: 'HIGH', label: 'High' }, { value: 'URGENT', label: 'Urgent' }]} />
+          <div className="pt-2 border-t border-[#E2EAE6] space-y-3">
+            {profileSnap && !profileSnap.is_complete ? (
+              <Alert variant="warning" title="Profile Details Incomplete">
+                Missing: <strong>{profileSnap.missing_fields.join(', ')}</strong>.{' '}
+                <Link to="/technician/profile" className="underline font-semibold text-[#102A35]">
+                  Update My Profile
+                </Link>{' '}
+                before submitting this request.
+              </Alert>
+            ) : profileSnap ? (
+              <div className="rounded-xl border border-[#E2EAE6] bg-[#F4F7F5]/65 p-3 text-xs space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-semibold text-[#102A35] flex items-center gap-1.5">
+                    <Store className="h-3.5 w-3.5 text-[#147D72]" />
+                    Auto-filled Contact &amp; Delivery Snapshot
+                  </p>
+                  <Link to="/technician/profile" className="text-[11px] font-medium text-[#147D72] hover:underline">
+                    Edit in My Profile
+                  </Link>
+                </div>
+                <p className="text-[#243447]">
+                  <strong>{profileSnap.workshop_name || '—'}</strong> • {profileSnap.name} •{' '}
+                  <span className="font-mono">{profileSnap.mobile}</span>
+                </p>
+                <p className="text-[#5A6B7C]">{profileSnap.formatted_address}</p>
+                {profileSnap.gstin && <p className="font-mono text-[11px] text-[#5A6B7C]">GSTIN: {profileSnap.gstin}</p>}
+              </div>
+            ) : null}
+
+            <div className="grid sm:grid-cols-2 gap-3">
+              <Select label="Urgency" value={form.urgency} onChange={(e) => setForm({ ...form, urgency: e.target.value })} options={[{ value: 'LOW', label: 'Low' }, { value: 'NORMAL', label: 'Normal' }, { value: 'HIGH', label: 'High' }, { value: 'URGENT', label: 'Urgent' }]} />
+              <Textarea label="Remarks (Optional)" rows={2} value={form.remarks} onChange={(e) => setForm({ ...form, remarks: e.target.value })} />
+            </div>
           </div>
-          <Textarea label="Delivery Address" required rows={2} value={form.delivery_address} error={formErrors.delivery_address} onChange={(e) => setForm({ ...form, delivery_address: e.target.value })} />
-          <Textarea label="Remarks (Optional)" rows={2} value={form.remarks} onChange={(e) => setForm({ ...form, remarks: e.target.value })} />
         </div>
       </Modal>
     </AppLayout>

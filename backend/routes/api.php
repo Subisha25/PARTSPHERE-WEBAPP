@@ -15,12 +15,15 @@ use App\Http\Controllers\Api\V1\AdminTechnicianController;
 use App\Http\Controllers\Api\V1\AdminVendorController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CategoryController;
+use App\Http\Controllers\Api\V1\ChatController;
 use App\Http\Controllers\Api\V1\FulfilmentAndDisputeController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\OrderPaymentInvoiceController;
 use App\Http\Controllers\Api\V1\OtpController;
 use App\Http\Controllers\Api\V1\PartsBulkImportController;
+use App\Http\Controllers\Api\V1\PasswordResetController;
 use App\Http\Controllers\Api\V1\ProfileAndSecurityController;
+use App\Http\Controllers\Api\V1\SparePartsCatalogueController;
 use App\Http\Controllers\Api\V1\SpherePartsController;
 use App\Http\Controllers\Api\V1\TechnicianDashboardController;
 use App\Http\Controllers\Api\V1\TechnicianRegistrationController;
@@ -82,6 +85,8 @@ Route::prefix('v1')->group(function () {
         Route::get('/registration-config', [TechnicianRegistrationController::class, 'registrationConfig']);
         Route::post('/login', [AuthController::class, 'login'])->middleware($registerLimit);
         Route::post('/register-technician', [TechnicianRegistrationController::class, 'register'])->middleware($registerLimit);
+        Route::post('/forgot-password', [PasswordResetController::class, 'forgot'])->middleware('throttle:6,1');
+        Route::post('/reset-password', [PasswordResetController::class, 'reset'])->middleware('throttle:10,1');
 
         Route::middleware(['auth:sanctum', 'active'])->group(function () {
             Route::get('/me', [AuthController::class, 'me']);
@@ -108,13 +113,39 @@ Route::prefix('v1')->group(function () {
             Route::post('/logout-others', [ProfileAndSecurityController::class, 'logoutOtherSessions']);
         });
 
+        // Authenticated price-free "Our Spare Parts" catalogue browser
+        Route::prefix('our-spare-parts')->group(function () {
+            Route::get('/categories', [SparePartsCatalogueController::class, 'categories']);
+            Route::get('/categories/{category}/subcategories', [SparePartsCatalogueController::class, 'subcategories'])->whereNumber('category');
+            Route::get('/parts', [SparePartsCatalogueController::class, 'parts']);
+            Route::get('/parts/{part}/images/{imageId}', [SparePartsCatalogueController::class, 'streamPartImage'])->whereNumber('part');
+        });
+
         // Shared authorized private media/PDF streaming
         Route::get('/invoices/{invoice}/pdf', [OrderPaymentInvoiceController::class, 'downloadInvoicePdf'])->whereNumber('invoice');
+        Route::get('/orders/{order}/parts/{part}/images/{imageId}', [OrderPaymentInvoiceController::class, 'streamOrderPartImage'])->whereNumber(['order', 'part']);
         Route::get('/payments/{payment}/screenshot', [OrderPaymentInvoiceController::class, 'streamPaymentScreenshot'])->whereNumber('payment');
         Route::get('/packing-evidence/{evidence}/file', [FulfilmentAndDisputeController::class, 'streamPackingEvidence'])->whereNumber('evidence');
         Route::get('/delivery-evidence/{evidence}/file', [FulfilmentAndDisputeController::class, 'streamDeliveryEvidence'])->whereNumber('evidence');
         Route::get('/parts-requests/{partsRequest}/items/{item}/photos/{photoId}', [TechnicianRequestController::class, 'streamItemPhoto'])->whereNumber(['partsRequest', 'item']);
         Route::get('/quotations/{quotation}/items/{item}/photos/{photoId}', [AdminRequestAndQuotationController::class, 'streamActualPartPhoto'])->whereNumber(['quotation', 'item']);
+
+        // Communication: Direct Chat (Admin <-> Technician) & Group Chat (All Technicians)
+        Route::prefix('chat')->group(function () {
+            Route::get('/status', [ChatController::class, 'status']);
+            Route::get('/unread-summary', [ChatController::class, 'unreadSummary']);
+            Route::get('/conversations', [ChatController::class, 'conversations']);
+            Route::get('/technicians', [ChatController::class, 'technicians']);
+            Route::post('/direct', [ChatController::class, 'openDirect']);
+            Route::get('/group', [ChatController::class, 'group']);
+            Route::post('/group/members', [ChatController::class, 'updateGroupMember']);
+            Route::get('/conversations/{conversation}/messages', [ChatController::class, 'messages'])->whereNumber('conversation');
+            Route::post('/conversations/{conversation}/messages', [ChatController::class, 'sendMessage'])->whereNumber('conversation');
+            Route::post('/conversations/{conversation}/read', [ChatController::class, 'markRead'])->whereNumber('conversation');
+            Route::post('/conversations/{conversation}/typing', [ChatController::class, 'typing'])->whereNumber('conversation');
+            Route::post('/messages/{message}/pin', [ChatController::class, 'togglePin'])->whereNumber('message');
+            Route::get('/attachments/{attachment}', [ChatController::class, 'streamAttachment'])->whereNumber('attachment');
+        });
     });
 
     // Super Admin routes
@@ -218,6 +249,8 @@ Route::prefix('v1')->group(function () {
 
             Route::get('/orders', [OrderPaymentInvoiceController::class, 'adminOrders']);
             Route::get('/orders/{order}', [OrderPaymentInvoiceController::class, 'showAdminOrder'])->whereNumber('order');
+            Route::post('/orders/{order}/confirm-payment', [OrderPaymentInvoiceController::class, 'confirmPayment'])->whereNumber('order');
+            Route::post('/orders/{order}/complete', [OrderPaymentInvoiceController::class, 'completeOrder'])->whereNumber('order');
             Route::get('/payments', [OrderPaymentInvoiceController::class, 'adminPayments']);
             Route::post('/payments/{payment}/verify', [OrderPaymentInvoiceController::class, 'verifyPayment'])->whereNumber('payment');
             Route::get('/invoices', [OrderPaymentInvoiceController::class, 'adminInvoices']);
@@ -249,6 +282,7 @@ Route::prefix('v1')->group(function () {
 
             // Strictly VERIFIED technicians only!
             Route::middleware('verified.technician')->group(function () {
+                Route::get('/profile-snapshot', [TechnicianRequestController::class, 'profileSnapshot']);
                 Route::get('/parts-requests/access-check', [TechnicianVerificationController::class, 'partsRequestAccessCheck']);
                 Route::get('/parts-requests', [TechnicianRequestController::class, 'index']);
                 Route::post('/parts-requests', [TechnicianRequestController::class, 'store']);
@@ -259,6 +293,7 @@ Route::prefix('v1')->group(function () {
                 Route::post('/quotations/{quotation}/respond', [TechnicianRequestController::class, 'respondToQuotation'])->whereNumber('quotation');
 
                 Route::get('/orders', [OrderPaymentInvoiceController::class, 'technicianOrders']);
+                Route::get('/orders/{order}', [OrderPaymentInvoiceController::class, 'showTechnicianOrder'])->whereNumber('order');
                 Route::post('/orders/{order}/payments', [OrderPaymentInvoiceController::class, 'submitPayment'])->whereNumber('order');
                 Route::get('/invoices', [OrderPaymentInvoiceController::class, 'technicianInvoices']);
 

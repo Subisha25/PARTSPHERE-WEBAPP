@@ -27,19 +27,32 @@ class AdminRequestAndQuotationController extends Controller
     public function requestsIndex(Request $request): JsonResponse
     {
         $status = trim((string) $request->query('status', ''));
+        $queue = trim((string) $request->query('queue', ''));
         $search = trim((string) $request->query('search', ''));
 
         $q = PartsRequest::query()
-            ->with(['technicianProfile:id,workshop_name,city,state', 'items'])
+            ->with(['technicianProfile:id,workshop_name,city,state', 'items', 'quotations:id,parts_request_id,quotation_number,revision_number,grand_total,status,sent_at,responded_at'])
             ->withCount(['quotations', 'purchaseOrders'])
             ->latest('id');
 
-        if ($status !== '') {
+        if ($queue === 'pending') {
+            $q->whereIn('status', ['SUBMITTED', 'PENDING_QUOTATION', 'UNDER_REVIEW', 'NEED_MORE_INFO', 'SOURCING'])
+                ->whereDoesntHave('quotations', fn ($qq) => $qq->whereIn('status', ['SENT', 'REVISED', 'ACCEPTED']));
+        } elseif ($queue === 'sent') {
+            $q->where(function ($sub) {
+                $sub->whereIn('status', ['QUOTED', 'QUOTATION_SENT'])
+                    ->orWhereHas('quotations', fn ($qq) => $qq->whereIn('status', ['SENT', 'REVISED']));
+            });
+        } elseif ($queue === 'closed') {
+            $q->whereIn('status', ['ACCEPTED', 'QUOTATION_ACCEPTED', 'DECLINED', 'QUOTATION_REJECTED', 'CLOSED']);
+        } elseif ($status !== '') {
             $q->where('status', $status);
         }
         if ($search !== '') {
             $q->where(function ($sub) use ($search) {
                 $sub->where('request_number', 'like', "%{$search}%")
+                    ->orWhere('equipment_name', 'like', "%{$search}%")
+                    ->orWhere('category_name', 'like', "%{$search}%")
                     ->orWhere('vehicle_brand_name', 'like', "%{$search}%")
                     ->orWhere('vehicle_model_name', 'like', "%{$search}%");
             });
@@ -159,6 +172,21 @@ class AdminRequestAndQuotationController extends Controller
         ]);
 
         $pr = PartsRequest::query()->findOrFail($v['parts_request_id']);
+
+        // Prevent duplicate active quotations for the same request unless explicitly creating a revision.
+        if (empty($v['parent_quotation_id'])) {
+            $activeExists = Quotation::query()
+                ->where('parts_request_id', $pr->id)
+                ->whereIn('status', ['SENT', 'REVISED', 'ACCEPTED'])
+                ->exists();
+            if ($activeExists) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'A quotation has already been sent or accepted for this request.',
+                ], 409);
+            }
+        }
+
         $validityDays = (int) (Setting::query()->where('key', 'quotation_validity_days')->value('value') ?: 7);
 
         $quotation = DB::transaction(function () use ($v, $pr, $validityDays, $request) {

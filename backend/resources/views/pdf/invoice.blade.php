@@ -5,7 +5,7 @@
   <title>{{ $invoice->invoice_number }}</title>
   <style>
     body { font-family: DejaVu Sans, sans-serif; font-size: 11px; color: #243447; margin: 0; padding: 24px; }
-    .header { border-bottom: 2px solid #102A35; padding-bottom: 12px; margin-bottom: 18px; }
+    .header { border-bottom: 2px solid #102A35; padding-bottom: 12px; margin-bottom: 16px; }
     .brand { font-size: 20px; font-weight: bold; color: #102A35; letter-spacing: 1px; }
     .tagline { font-size: 9px; color: #147D72; margin-top: 2px; }
     .doc-badge { display: inline-block; padding: 4px 10px; font-size: 10px; font-weight: bold; border-radius: 4px; background: {{ $isFinal ? '#E8F4F2' : '#FBF6EC' }}; color: {{ $isFinal ? '#147D72' : '#8A611C' }}; border: 1px solid {{ $isFinal ? '#147D72' : '#D9B77E' }}; }
@@ -16,15 +16,17 @@
     .totals { width: 280px; margin-left: auto; margin-top: 16px; }
     .totals td { border: none; padding: 4px 8px; }
     .grand { border-top: 2px solid #102A35 !important; font-weight: bold; font-size: 12px; color: #102A35; }
-    .note { margin-top: 20px; padding: 10px; background: #F4F7F5; border: 1px solid #E2EAE6; font-size: 9.5px; color: #5A6B7C; }
+    .note { margin-top: 18px; padding: 10px; background: #F4F7F5; border: 1px solid #E2EAE6; font-size: 9.5px; color: #5A6B7C; }
     .meta-table td { border: none; padding: 2px 0; }
+    .dates-box { margin-top: 12px; border: 1px solid #E2EAE6; background: #F4F7F5; padding: 8px 12px; }
+    .dates-box td { border: none; padding: 3px 6px; font-size: 9.5px; }
   </style>
 </head>
 <body>
   <div class="header">
     <table class="meta-table">
       <tr>
-        <td style="width: 60%;">
+        <td style="width: 58%;">
           <div class="brand">{{ $invoice->company_snapshot['name'] ?? 'PARTSPHERE' }}</div>
           <div class="tagline">{{ $invoice->company_snapshot['tagline'] ?? 'Verified Parts. Trusted Supply.' }}</div>
           @if(!empty($invoice->company_snapshot['address']))
@@ -34,21 +36,21 @@
             <div>GSTIN: {{ $invoice->company_snapshot['gstin'] }}</div>
           @endif
         </td>
-        <td class="text-right" style="width: 40%;">
-          <div class="doc-badge">{{ $isFinal ? 'TAX INVOICE (PAID)' : 'PROFORMA INVOICE (NOT A TAX INVOICE)' }}</div>
+        <td class="text-right" style="width: 42%;">
+          <div class="doc-badge">INVOICE • PAYMENT {{ $isFinal ? 'SUCCESS' : 'PENDING' }}</div>
           <div style="margin-top:8px;"><strong>Invoice #:</strong> {{ $invoice->invoice_number }}</div>
           <div><strong>Order #:</strong> {{ $invoice->order?->order_number ?? '—' }}</div>
-          <div><strong>Date:</strong> {{ $invoice->invoice_date?->format('d M Y') }}</div>
-          <div><strong>Payment Status:</strong> {{ $invoice->payment_status }}</div>
+          <div><strong>Order Status:</strong> {{ $invoice->order?->status ?? '—' }}</div>
+          <div><strong>Invoice Date:</strong> {{ $invoice->invoice_date?->format('d M Y') }}</div>
         </td>
       </tr>
     </table>
   </div>
 
-  <table class="meta-table" style="margin-bottom: 12px;">
+  <table class="meta-table" style="margin-bottom: 10px;">
     <tr>
       <td style="width: 55%;">
-        <strong>Billed To / Buyer:</strong><br/>
+        <strong>Billed To / Technician:</strong><br/>
         {{ $invoice->buyer_snapshot['workshop_name'] ?? '' }}<br/>
         {{ $invoice->buyer_snapshot['name'] ?? '' }}<br/>
         {{ $invoice->buyer_snapshot['address'] ?? '' }}<br/>
@@ -58,30 +60,49 @@
           <br/>GSTIN: {{ $invoice->buyer_snapshot['gstin'] }}
         @endif
       </td>
-      <td></td>
+      <td style="width: 45%; vertical-align: top;">
+        <div class="dates-box">
+          <strong>Fulfilment &amp; Payment Tracking</strong>
+          <table class="meta-table" style="margin-top:4px;">
+            <tr><td><strong>Payment:</strong> {{ $invoice->payment_status }}</td></tr>
+            <tr><td><strong>Packing Date:</strong> {{ $invoice->packed_date ? \Carbon\Carbon::parse($invoice->packed_date)->format('d M Y') : 'Pending' }}</td></tr>
+            <tr><td><strong>Shipped Date:</strong> {{ $invoice->shipped_date ? \Carbon\Carbon::parse($invoice->shipped_date)->format('d M Y') : 'Pending' }}</td></tr>
+            <tr><td><strong>Delivery Date:</strong> {{ $invoice->delivered_date ? \Carbon\Carbon::parse($invoice->delivered_date)->format('d M Y') : 'Pending' }}</td></tr>
+            @if(!empty($invoice->courier_company) || !empty($invoice->tracking_number))
+              <tr><td><strong>Courier / Tracking:</strong> {{ $invoice->courier_company ?: '—' }} {{ $invoice->tracking_number ? "• {$invoice->tracking_number}" : '' }}</td></tr>
+            @endif
+          </table>
+        </div>
+      </td>
     </tr>
   </table>
 
   <table>
     <thead>
       <tr>
-        <th style="width: 6%;">#</th>
-        <th style="width: 34%;">Description</th>
+        <th style="width: 5%;">#</th>
+        <th style="width: 31%;">Part Description</th>
         <th style="width: 14%;">Part No.</th>
-        <th style="width: 10%;">HSN</th>
+        <th style="width: 14%;">Category</th>
         <th class="text-right" style="width: 7%;">Qty</th>
         <th class="text-right" style="width: 10%;">Rate</th>
         <th class="text-right" style="width: 9%;">GST</th>
-        <th class="text-right" style="width: 10%;">Total</th>
+        <th class="text-right" style="width: 10%;">Amount</th>
       </tr>
     </thead>
     <tbody>
       @foreach($invoice->items as $idx => $item)
+      @php
+        $orderItem = $invoice->order?->items?->get($idx);
+        $catText = $orderItem?->part?->category_name
+          ? $orderItem->part->category_name . ($orderItem->part->subcategory_name ? ' / ' . $orderItem->part->subcategory_name : '')
+          : '—';
+      @endphp
       <tr>
         <td>{{ $idx + 1 }}</td>
         <td>{{ $item->description }}</td>
         <td>{{ $item->part_number ?: '—' }}</td>
-        <td>{{ $item->hsn_code ?: '—' }}</td>
+        <td>{{ $catText }}</td>
         <td class="text-right">{{ $item->quantity }}</td>
         <td class="text-right">{{ number_format((float)$item->unit_price, 2) }}</td>
         <td class="text-right">{{ number_format((float)$item->gst_rate, 1) }}%<br/><small>{{ number_format((float)$item->gst_amount, 2) }}</small></td>
@@ -102,10 +123,11 @@
   </table>
 
   <div class="note">
+    <strong>Single Consolidated Order Invoice:</strong> Generated upon order confirmation and updated automatically with packing, shipped, delivery, courier, and payment confirmation status.
     @if($isFinal)
-      <strong>Final Tax Invoice:</strong> Issued after independent Super Admin payment verification. This document is locked and archived for compliance.
+      Payment has been confirmed as <strong>SUCCESS</strong> by PARTSPHERE Super Admin.
     @else
-      <strong>Notice:</strong> This is a Proforma Invoice / Order Confirmation issued before payment receipt. It is <strong>NOT</strong> a paid tax invoice. A final tax invoice will be issued only after offline payment verification by Super Admin.
+      Payment status is currently <strong>PENDING</strong> until confirmed by PARTSPHERE Super Admin.
     @endif
   </div>
 </body>

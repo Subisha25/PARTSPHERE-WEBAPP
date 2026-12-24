@@ -53,6 +53,18 @@
   }
 }
 
+/* Hide number input spinner arrows globally across Chrome, Edge, Safari, and Firefox */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
 /* Thin, refined scrollbars */
 ::-webkit-scrollbar {
   width: 7px;

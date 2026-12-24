@@ -12,3 +12,5 @@ export { FileUpload } from './FileUpload';
 export { Alert } from './Alert';
 export { EmptyState } from './EmptyState';
 export { ToastProvider, useToast } from './Toast';
+export { SearchableSelect } from './SearchableSelect';
+export type { SearchableOption, SearchableSelectProps } from './SearchableSelect';

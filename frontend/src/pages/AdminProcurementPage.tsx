@@ -92,7 +92,7 @@ export function AdminProcurementPage({ title = 'Supplier Procurement' }: { title
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-xl font-bold text-[#102A35] flex items-center gap-2"><Building2 className="h-5 w-5 text-[#147D72]" />{title}</h1>
-            <p className="text-xs text-[#5A6B7C] mt-0.5">Procure strictly from verified vendors. Warehouse stock updates only after physical receipt &amp; inspection.</p>
+            <p className="text-xs text-[#5A6B7C] mt-0.5">Procure strictly from verified suppliers. Warehouse stock updates only after physical receipt &amp; inspection.</p>
           </div>
           <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={load} leftIcon={<RefreshCw className="h-3.5 w-3.5" />}>Refresh</Button>

@@ -126,9 +126,10 @@ class TechnicianRegistrationController extends Controller
                 userId: $user->id,
                 eventType: 'TECHNICIAN_REGISTERED',
                 title: 'Registration Created',
-                message: 'Please upload all 5 mandatory documents including your live selfie to submit your profile for Super Admin review.',
+                message: 'Your registration application has been received and is pending Super Admin verification.',
                 severity: 'info',
-                actionUrl: '/technician/verification',
+                actionUrl: null,
+                sendEmail: false,
             );
 
             NotificationService::notifySuperAdmins(
@@ -162,6 +163,24 @@ class TechnicianRegistrationController extends Controller
 
         /** @var User $user */
         $user = $result['user'];
+
+        // Send clean registration confirmation email with NO dashboard button & NO activation link.
+        NotificationService::sendBrandedEmailSafely(
+            toEmail: $user->email,
+            recipientName: $user->name,
+            eventTitle: 'Technician Registration Submitted',
+            eventMessage: 'Your Technician registration has been submitted successfully. Your application is currently pending Super Admin verification. You will receive another email with your account activation link once your application is reviewed and approved.',
+            eventType: 'TECHNICIAN_REGISTERED',
+            severity: 'info',
+            ctaUrl: null,
+            ctaLabel: null,
+            details: [
+                'Application Reference' => 'TECH-'.str_pad((string) $result['profile']->id, 5, '0', STR_PAD_LEFT),
+                'Workshop' => $result['profile']->workshop_name,
+                'Status' => 'Pending Super Admin Verification',
+            ],
+            exactSubject: 'PARTSPHERE – Technician Registration Received',
+        );
 
         return response()->json([
             'success' => true,

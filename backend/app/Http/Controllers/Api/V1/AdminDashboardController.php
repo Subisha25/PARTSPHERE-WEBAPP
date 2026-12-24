@@ -89,7 +89,14 @@ class AdminDashboardController extends Controller
                     'supplier_stock_parts' => DB::table('parts')->whereNull('deleted_at')->where('part_source', 'SUPPLIER_STOCK')->count(),
                     'pending_parts_requests' => DB::table('parts_requests')
                         ->whereNull('deleted_at')
-                        ->whereIn('status', ['SUBMITTED', 'UNDER_REVIEW', 'NEED_MORE_INFO', 'SOURCING'])
+                        ->whereIn('status', ['SUBMITTED', 'PENDING_QUOTATION', 'UNDER_REVIEW', 'NEED_MORE_INFO', 'SOURCING'])
+                        ->whereNotExists(function ($q) {
+                            $q->select(DB::raw(1))
+                                ->from('quotations')
+                                ->whereColumn('quotations.parts_request_id', 'parts_requests.id')
+                                ->whereNull('quotations.deleted_at')
+                                ->whereIn('quotations.status', ['SENT', 'REVISED', 'ACCEPTED']);
+                        })
                         ->count(),
                     'active_quotations' => DB::table('quotations')
                         ->whereNull('deleted_at')
@@ -97,7 +104,20 @@ class AdminDashboardController extends Controller
                         ->count(),
                     'confirmed_orders' => DB::table('orders')
                         ->whereNull('deleted_at')
-                        ->whereNotIn('status', ['CANCELLED', 'COMPLETED'])
+                        ->whereIn('status', ['CONFIRMED', 'PAYMENT_PENDING', 'PACKING', 'READY_FOR_DISPATCH', 'PAYMENT_VERIFIED'])
+                        ->count(),
+                    'shipped_orders' => DB::table('orders')
+                        ->whereNull('deleted_at')
+                        ->whereIn('status', ['SHIPPED', 'DISPATCHED'])
+                        ->count(),
+                    'awaiting_payment_orders' => DB::table('orders')
+                        ->whereNull('deleted_at')
+                        ->where('payment_status', 'PENDING')
+                        ->whereNotIn('status', ['CANCELLED'])
+                        ->count(),
+                    'completed_orders' => DB::table('orders')
+                        ->whereNull('deleted_at')
+                        ->where('status', 'COMPLETED')
                         ->count(),
                     'pending_payments' => DB::table('payments')
                         ->whereIn('status', ['SUBMITTED', 'UNDER_VERIFICATION'])
@@ -113,11 +133,11 @@ class AdminDashboardController extends Controller
                         ->count(),
                     'dispatched_orders' => DB::table('orders')
                         ->whereNull('deleted_at')
-                        ->where('status', 'DISPATCHED')
+                        ->whereIn('status', ['SHIPPED', 'DISPATCHED'])
                         ->count(),
                     'delivered_orders' => DB::table('orders')
                         ->whereNull('deleted_at')
-                        ->whereIn('status', ['DELIVERED', 'COMPLETED'])
+                        ->where('status', 'DELIVERED')
                         ->count(),
                     'open_disputes' => DB::table('disputes')
                         ->whereNull('deleted_at')
@@ -126,7 +146,7 @@ class AdminDashboardController extends Controller
                 ],
                 'inventory_split' => [
                     ['name' => 'Warehouse Stock', 'quantity' => $warehouseQty, 'value' => round($warehouseValue, 2)],
-                    ['name' => 'Vendor Stock', 'quantity' => $vendorQty, 'value' => round($vendorValue, 2)],
+                    ['name' => 'Supplier Stock', 'quantity' => $vendorQty, 'value' => round($vendorValue, 2)],
                 ],
                 'request_pipeline' => $pipeline,
                 'recent_audit_logs' => $recentLogs,

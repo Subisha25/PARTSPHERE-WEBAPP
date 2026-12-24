@@ -27,6 +27,7 @@ class TechnicianDashboardController extends Controller
                 'parts_requests' => DB::table('parts_requests')
                     ->where('technician_profile_id', $profile->id)
                     ->whereNull('deleted_at')
+                    ->whereIn('status', ['SUBMITTED', 'PENDING_QUOTATION', 'UNDER_REVIEW', 'NEED_MORE_INFO', 'SOURCING'])
                     ->count(),
                 'active_quotations' => DB::table('quotations')
                     ->where('technician_profile_id', $profile->id)
@@ -36,17 +37,28 @@ class TechnicianDashboardController extends Controller
                 'active_orders' => DB::table('orders')
                     ->where('technician_profile_id', $profile->id)
                     ->whereNull('deleted_at')
-                    ->whereNotIn('status', ['CANCELLED', 'COMPLETED'])
+                    ->whereIn('status', ['CONFIRMED', 'PAYMENT_PENDING', 'PACKING', 'READY_FOR_DISPATCH', 'PAYMENT_VERIFIED'])
                     ->count(),
                 'pending_payments' => DB::table('orders')
                     ->where('technician_profile_id', $profile->id)
                     ->whereNull('deleted_at')
-                    ->whereIn('status', ['CONFIRMED', 'PAYMENT_PENDING', 'PAYMENT_SUBMITTED', 'PAYMENT_VERIFICATION'])
+                    ->where('payment_status', 'PENDING')
+                    ->whereNotIn('status', ['CANCELLED'])
                     ->count(),
                 'dispatched_orders' => DB::table('orders')
                     ->where('technician_profile_id', $profile->id)
                     ->whereNull('deleted_at')
-                    ->where('status', 'DISPATCHED')
+                    ->whereIn('status', ['SHIPPED', 'DISPATCHED'])
+                    ->count(),
+                'delivered_orders' => DB::table('orders')
+                    ->where('technician_profile_id', $profile->id)
+                    ->whereNull('deleted_at')
+                    ->where('status', 'DELIVERED')
+                    ->count(),
+                'completed_orders' => DB::table('orders')
+                    ->where('technician_profile_id', $profile->id)
+                    ->whereNull('deleted_at')
+                    ->where('status', 'COMPLETED')
                     ->count(),
             ];
         }

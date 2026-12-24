@@ -66,9 +66,66 @@ class TechnicianRequestController extends Controller
         return response()->json(['success' => true, 'message' => 'Parts request details retrieved.', 'data' => $partsRequest]);
     }
 
+    public function profileSnapshot(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $profile = $user->technicianProfile;
+
+        $addressParts = array_filter([
+            $profile?->workshop_address,
+            $profile?->city,
+            $profile?->district,
+            $profile?->state,
+            $profile?->pincode,
+        ], fn ($p) => filled($p));
+
+        $formattedAddress = implode(', ', $addressParts);
+        $missing = [];
+        if (blank($user->name)) {
+            $missing[] = 'Full Name';
+        }
+        if (blank($user->mobile)) {
+            $missing[] = 'Mobile Number';
+        }
+        if (blank($profile?->workshop_address)) {
+            $missing[] = 'Workshop Address';
+        }
+        if (blank($profile?->city)) {
+            $missing[] = 'City';
+        }
+        if (blank($profile?->state)) {
+            $missing[] = 'State';
+        }
+        if (blank($profile?->pincode)) {
+            $missing[] = 'Pincode';
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Technician profile snapshot loaded.',
+            'data' => [
+                'name' => $user->name,
+                'contact_name' => $user->name,
+                'mobile' => $user->mobile,
+                'email' => $user->email,
+                'workshop_name' => $profile?->workshop_name,
+                'workshop_address' => $profile?->workshop_address,
+                'city' => $profile?->city,
+                'district' => $profile?->district,
+                'state' => $profile?->state,
+                'pincode' => $profile?->pincode,
+                'gstin' => $profile?->gstin,
+                'formatted_address' => $formattedAddress,
+                'missing_fields' => $missing,
+                'is_complete' => count($missing) === 0,
+            ],
+        ]);
+    }
+
     public function store(Request $request): JsonResponse
     {
-        $profile = $request->user()->technicianProfile;
+        $user = $request->user();
+        $profile = $user->technicianProfile;
 
         $v = $request->validate([
             'equipment_name' => ['required_without:vehicle_brand_name', 'nullable', 'string', 'max:200'],
@@ -88,9 +145,9 @@ class TechnicianRequestController extends Controller
             'urgency' => ['required', 'string', 'in:LOW,NORMAL,HIGH,URGENT'],
             'expected_budget' => ['nullable', 'numeric', 'min:0'],
             'remarks' => ['nullable', 'string', 'max:2000'],
-            'delivery_address' => ['required', 'string', 'min:5', 'max:1000'],
-            'contact_name' => ['required', 'string', 'max:120'],
-            'contact_mobile' => ['required', 'string', 'max:20'],
+            'delivery_address' => ['nullable', 'string', 'max:1000'],
+            'contact_name' => ['nullable', 'string', 'max:120'],
+            'contact_mobile' => ['nullable', 'string', 'max:20'],
             'items' => ['required', 'array', 'min:1', 'max:25'],
             'items.*.part_category_id' => ['nullable', 'exists:part_categories,id'],
             'items.*.equipment_name' => ['nullable', 'string', 'max:200'],
@@ -108,7 +165,27 @@ class TechnicianRequestController extends Controller
             'items.*.description' => ['nullable', 'string', 'max:1500'],
         ]);
 
-        $created = DB::transaction(function () use ($v, $profile, $request) {
+        // Auto-snapshot from the authenticated Technician's saved profile (never overwrite profile!)
+        $profileAddress = implode(', ', array_filter([
+            $profile?->workshop_address,
+            $profile?->city,
+            $profile?->district,
+            $profile?->state,
+            $profile?->pincode,
+        ], fn ($p) => filled($p)));
+
+        $contactName = trim((string) (($v['contact_name'] ?? '') ?: $user->name));
+        $contactMobile = trim((string) (($v['contact_mobile'] ?? '') ?: $user->mobile));
+        $deliveryAddress = trim((string) (($v['delivery_address'] ?? '') ?: $profileAddress));
+
+        if ($contactName === '' || $contactMobile === '' || strlen($deliveryAddress) < 5) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Your profile is missing required contact or address details. Please update My Profile before submitting a parts request.',
+            ], 422);
+        }
+
+        $created = DB::transaction(function () use ($v, $profile, $request, $contactName, $contactMobile, $deliveryAddress) {
             $reqNo = 'PR-'.now()->format('Ymd').'-'.strtoupper(Str::random(5));
 
             $equip = $v['equipment_name'] ?? trim(($v['vehicle_brand_name'] ?? '').' '.($v['vehicle_model_name'] ?? ''));
@@ -133,9 +210,9 @@ class TechnicianRequestController extends Controller
                 'urgency' => $v['urgency'],
                 'expected_budget' => $v['expected_budget'] ?? null,
                 'remarks' => $v['remarks'] ?? null,
-                'delivery_address' => $v['delivery_address'],
-                'contact_name' => $v['contact_name'],
-                'contact_mobile' => $v['contact_mobile'],
+                'delivery_address' => $deliveryAddress,
+                'contact_name' => $contactName,
+                'contact_mobile' => $contactMobile,
                 'status' => 'SUBMITTED',
             ]);
 
@@ -255,14 +332,15 @@ class TechnicianRequestController extends Controller
 
                 if ($v['action'] === 'DECLINE') {
                     $quotation->forceFill([
-                        'status' => 'DECLINED',
+                        'status' => 'REJECTED',
                         'technician_response_notes' => $v['notes'] ?? null,
                         'responded_at' => now(),
                     ])->save();
-                    $quotation->partsRequest->forceFill(['status' => 'DECLINED'])->save();
-                    AuditLogger::log('QUOTATION_DECLINED', 'quotations', "Quotation {$quotation->quotation_number} declined.", $request->user(), Quotation::class, $quotation->id, null, $request);
+                    $quotation->partsRequest->forceFill(['status' => 'QUOTATION_REJECTED'])->save();
+                    AuditLogger::log('QUOTATION_REJECTED', 'quotations', "Quotation {$quotation->quotation_number} rejected by technician.", $request->user(), Quotation::class, $quotation->id, null, $request);
+                    NotificationService::notifySuperAdmins('QUOTATION_REJECTED', 'Quotation Rejected', "Technician rejected {$quotation->quotation_number}. No order created.", 'warning', '/admin/parts-requests');
 
-                    return ['quotation' => $quotation->fresh(), 'order' => null, 'proforma_invoice' => null];
+                    return ['quotation' => $quotation->fresh(), 'order' => null, 'invoice' => null, 'proforma_invoice' => null];
                 }
 
                 if ($v['action'] === 'REQUEST_REVISION') {
@@ -297,7 +375,8 @@ class TechnicianRequestController extends Controller
                     'delivery_address' => $lockedQuote->partsRequest->delivery_address,
                     'contact_name' => $lockedQuote->partsRequest->contact_name,
                     'contact_mobile' => $lockedQuote->partsRequest->contact_mobile,
-                    'status' => 'PAYMENT_PENDING',
+                    'status' => 'CONFIRMED',
+                    'payment_status' => 'PENDING',
                     'confirmed_at' => now(),
                 ]);
 
@@ -344,13 +423,14 @@ class TechnicianRequestController extends Controller
                 ])->save();
                 $lockedQuote->partsRequest->forceFill(['status' => 'ACCEPTED'])->save();
 
-                $proforma = $this->invoiceService->generate($order, 'PROFORMA', $request->user());
+                // Generate EXACTLY ONE consolidated invoice per confirmed order.
+                $singleInvoice = $this->invoiceService->generateSingleOrderInvoice($order, $request->user());
 
-                AuditLogger::log('QUOTATION_ACCEPTED', 'quotations', "Quotation {$lockedQuote->quotation_number} accepted. Order {$orderNo} and Proforma {$proforma->invoice_number} generated.", $request->user(), Order::class, $order->id, null, $request);
-                NotificationService::notifySuperAdmins('QUOTATION_ACCEPTED', 'Quotation Accepted & Order Confirmed', "Order {$orderNo} confirmed. Proforma {$proforma->invoice_number} issued.", 'success', '/admin/orders');
-                NotificationService::notifyUser($request->user()->id, 'ORDER_CONFIRMED', 'Order Confirmed & Proforma Ready', "Order {$orderNo} is confirmed. Please review Proforma Invoice {$proforma->invoice_number} and submit offline payment details.", 'success', '/technician/orders');
+                AuditLogger::log('QUOTATION_ACCEPTED', 'quotations', "Quotation {$lockedQuote->quotation_number} accepted. Order {$orderNo} and Invoice {$singleInvoice->invoice_number} generated.", $request->user(), Order::class, $order->id, null, $request);
+                NotificationService::notifySuperAdmins('QUOTATION_ACCEPTED', 'Quotation Accepted & Order Confirmed', "Order {$orderNo} confirmed. Invoice {$singleInvoice->invoice_number} generated (Payment PENDING).", 'success', "/admin/orders/{$order->id}");
+                NotificationService::notifyUser($request->user()->id, 'ORDER_CONFIRMED', 'Order Confirmed & Invoice Ready', "Order {$orderNo} is confirmed. Invoice {$singleInvoice->invoice_number} is available under My Orders.", 'success', '/technician/orders');
 
-                return ['quotation' => $lockedQuote->fresh(), 'order' => $order->load('items'), 'proforma_invoice' => $proforma];
+                return ['quotation' => $lockedQuote->fresh(), 'order' => $order->load('items'), 'invoice' => $singleInvoice, 'proforma_invoice' => $singleInvoice];
             });
         } catch (InvalidArgumentException $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 422);

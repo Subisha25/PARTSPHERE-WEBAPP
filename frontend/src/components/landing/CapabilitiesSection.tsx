@@ -17,7 +17,7 @@ const CAPABILITIES = [
   { icon: Store, title: 'Trusted Supplier Management', desc: 'Admin-only supplier profiles backed by scheduled physical visits and verification logs. Zero supplier logins.' },
   { icon: Wrench, title: 'Intelligent Parts Catalogue', desc: 'Structured categories, OEM/manufacturer numbers, HSN codes, GST defaults, and part photography.' },
   { icon: Car, title: 'Vehicle Compatibility', desc: 'Brand, model, manufacturing year, variant, engine, and chassis fitment mappings.' },
-  { icon: Boxes, title: 'Dual Inventory Management', desc: 'Strictly separates warehouse-owned stock from external vendor stock with an immutable movement ledger.' },
+  { icon: Boxes, title: 'Dual Inventory Management', desc: 'Strictly separates warehouse-owned stock from external supplier stock with an immutable movement ledger.' },
   { icon: FileText, title: 'Transparent Quotations', desc: 'Itemized GST, courier charges, discounts, validity windows, and complete revision history.' },
   { icon: CreditCard, title: 'Secure Offline Payment Verification', desc: 'UPI, bank transfer, and configurable cash workflows verified independently before final invoicing.' },
   { icon: Truck, title: 'Order Tracking', desc: 'Courier company records, tracking numbers, and clear lifecycle visibility from confirmation to delivery.' },

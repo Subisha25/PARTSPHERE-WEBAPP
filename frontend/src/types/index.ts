@@ -76,6 +76,9 @@ export interface AdminDashboardData {
     pending_parts_requests: number;
     active_quotations: number;
     confirmed_orders: number;
+    shipped_orders?: number;
+    awaiting_payment_orders?: number;
+    completed_orders?: number;
     pending_payments: number;
     verified_payments?: number;
     total_warehouse_stock: number;
@@ -114,6 +117,8 @@ export interface TechnicianDashboardData {
     active_orders: number;
     pending_payments: number;
     dispatched_orders: number;
+    delivered_orders?: number;
+    completed_orders?: number;
   };
   recent_notifications: AppNotification[];
 }

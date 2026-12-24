@@ -440,12 +440,15 @@ class AdminTechnicianController extends Controller
                 title: $eventMeta['title'],
                 message: $eventMeta['message'],
                 severity: $eventMeta['severity'],
-                actionUrl: '/technician/verification',
-                sendEmail: $targetStatus !== VerificationStatus::VERIFIED,
+                actionUrl: null,
+                sendEmail: ! in_array($targetStatus, [VerificationStatus::VERIFIED, VerificationStatus::REJECTED], true),
             );
         });
 
-        // Issue secure, time-limited account activation link on approval (never send passwords via email!)
+        $emailStatus = null;
+        $emailError = null;
+
+        // Issue secure, time-limited (72h) account activation link on approval (NO dashboard button, NO auto-password!)
         if ($targetStatus === VerificationStatus::VERIFIED) {
             $user = $profile->user()->first();
             if ($user) {
@@ -458,31 +461,85 @@ class AdminTechnicianController extends Controller
 
                 $frontendBase = rtrim((string) config('services.partsphere.frontend_url', 'http://localhost:5173'), '/');
                 $activationUrl = "{$frontendBase}/activate-account?token={$plainToken}";
-                NotificationService::sendBrandedEmailSafely(
+                $emailResult = NotificationService::sendBrandedEmailSafely(
                     toEmail: $user->email,
                     recipientName: $user->name,
-                    eventTitle: 'Account Approved — Activate Your PARTSPHERE Account',
-                    eventMessage: "Congratulations! Your technician registration ({$profile->workshop_name}) has been approved by PARTSPHERE Super Admin. Use the secure link below to set your password and activate your account.",
+                    eventTitle: 'Your Technician Account is Approved',
+                    eventMessage: "Congratulations! Your PARTSPHERE Technician application ({$profile->workshop_name}) has been approved by Super Admin. Please click the button below to create your own password and activate your account. This secure activation link expires in 72 hours.",
                     eventType: 'TECHNICIAN_APPROVED',
                     severity: 'success',
                     ctaUrl: $activationUrl,
-                    ctaLabel: 'Activate Account',
+                    ctaLabel: 'Activate Your Account',
                     details: [
                         'Registered Email' => $user->email,
-                        'Link Expires' => $expiresAt->format('d M Y, h:i A'),
+                        'Link Expires' => $expiresAt->format('d M Y, h:i A').' (72 hours)',
                     ],
+                    exactSubject: 'Your PARTSPHERE Technician Account is Approved',
                 );
+                $emailStatus = $emailResult['status'];
+                $emailError = $emailResult['error'];
+
+                // Record honest delivery status on the latest approval notification row (no token logged!)
+                \App\Models\AppNotification::query()
+                    ->where('user_id', $user->id)
+                    ->where('event_type', 'TECHNICIAN_APPROVED')
+                    ->latest('id')
+                    ->first()
+                    ?->forceFill([
+                        'email_delivery_status' => $emailStatus,
+                        'email_sent_at' => in_array($emailStatus, ['SENT', 'LOGGED'], true) ? now() : null,
+                        'email_error' => $emailError,
+                    ])->save();
             }
+        } elseif ($targetStatus === VerificationStatus::REJECTED) {
+            $user = $profile->user()->first();
+            if ($user) {
+                $emailResult = NotificationService::sendBrandedEmailSafely(
+                    toEmail: $user->email,
+                    recipientName: $user->name,
+                    eventTitle: 'Technician Application Not Approved',
+                    eventMessage: "Thank you for applying to PARTSPHERE. Your technician registration ({$profile->workshop_name}) could not be approved at this time. Reason: {$reason}. You may review the issue and contact our team if you believe this was a mistake.",
+                    eventType: 'TECHNICIAN_REJECTED',
+                    severity: 'danger',
+                    ctaUrl: null,
+                    ctaLabel: null,
+                    details: [
+                        'Workshop' => $profile->workshop_name,
+                        'Status' => 'Rejected',
+                        'Reason' => (string) $reason,
+                    ],
+                    exactSubject: 'PARTSPHERE – Technician Application Update',
+                );
+                $emailStatus = $emailResult['status'];
+                $emailError = $emailResult['error'];
+
+                \App\Models\AppNotification::query()
+                    ->where('user_id', $user->id)
+                    ->where('event_type', 'TECHNICIAN_REJECTED')
+                    ->latest('id')
+                    ->first()
+                    ?->forceFill([
+                        'email_delivery_status' => $emailStatus,
+                        'email_sent_at' => in_array($emailStatus, ['SENT', 'LOGGED'], true) ? now() : null,
+                        'email_error' => $emailError,
+                    ])->save();
+            }
+        }
+
+        $msg = "Technician status updated to {$targetStatus->value}.";
+        if ($emailStatus === 'FAILED') {
+            $msg .= ' Warning: Email notification failed to send. Check mail settings/logs.';
         }
 
         return response()->json([
             'success' => true,
-            'message' => "Technician status updated to {$targetStatus->value}.",
+            'message' => $msg,
             'data' => [
                 'id' => $profile->id,
                 'verification_status' => $targetStatus->value,
                 'rejection_reason' => $profile->fresh()->rejection_reason,
                 'verified_at' => $profile->fresh()->verified_at?->toIso8601String(),
+                'email_status' => $emailStatus,
             ],
         ]);
     }

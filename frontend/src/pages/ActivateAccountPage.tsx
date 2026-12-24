@@ -117,7 +117,7 @@ export function ActivateAccountPage() {
                   Your password has been saved. You can now sign in with <strong>{email}</strong>.
                 </p>
                 <Link to="/login">
-                  <Button variant="primary" size="lg" className="w-full">Sign In to Technician Dashboard</Button>
+                  <Button variant="primary" size="lg" className="w-full">Go to Login</Button>
                 </Link>
               </div>
             ) : (

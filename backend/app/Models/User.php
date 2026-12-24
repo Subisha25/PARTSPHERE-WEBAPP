@@ -47,6 +47,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'mobile_verified_at' => 'datetime',
             'last_login_at' => 'datetime',
+            'last_seen_at' => 'datetime',
             'password_changed_at' => 'datetime',
             'activation_token_expires_at' => 'datetime',
             'activated_at' => 'datetime',

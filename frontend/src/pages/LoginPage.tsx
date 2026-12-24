@@ -208,6 +208,15 @@ export function LoginPage() {
                   {...register('password')}
                 />
 
+                <div className="flex justify-end -mt-1">
+                  <Link
+                    to="/forgot-password"
+                    className="text-xs font-medium text-[#147D72] hover:text-[#0F665D] hover:underline"
+                  >
+                    Forgot password?
+                  </Link>
+                </div>
+
                 <Button
                   type="submit"
                   variant="primary"
@@ -220,7 +229,7 @@ export function LoginPage() {
                 </Button>
               </form>
 
-              <div className="mt-6 pt-5 border-t border-[#E2EAE6] space-y-3">
+              <div className="mt-6 pt-5 border-t border-[#E2EAE6]">
                 <div className="flex items-center justify-between text-xs text-[#5A6B7C]">
                   <span>New technician or workshop?</span>
                   <Link
@@ -230,18 +239,6 @@ export function LoginPage() {
                     Register as Technician
                   </Link>
                 </div>
-                <div className="flex items-center justify-between text-xs text-[#5A6B7C]">
-                  <span>Want to supply spare parts?</span>
-                  <Link
-                    to="/vendor-register"
-                    className="font-semibold text-[#102A35] hover:text-[#147D72] hover:underline"
-                  >
-                    Supplier Registration
-                  </Link>
-                </div>
-                <Alert variant="warning" title="No Supplier Login Access">
-                  External spare parts suppliers are managed exclusively by Super Admin and do not receive login credentials.
-                </Alert>
               </div>
             </motion.div>
 
