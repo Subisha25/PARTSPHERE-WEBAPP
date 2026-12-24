@@ -21,7 +21,7 @@ export function ModuleDetailPage() {
 
   const prev = idx > 0 ? modulesRaw[idx - 1] : null;
   const next = idx < modulesRaw.length - 1 ? modulesRaw[idx + 1] : null;
-  const f: Record<string, string> = mod.fields;
+  const f: Record<string, string | undefined> = mod.fields;
 
   const sections: { label: string; key: string; icon: typeof Layers; tone?: 'mono' | 'warn' | 'normal' }[] = [
     { label: 'Module Purpose', key: 'purpose', icon: Sparkles },
