@@ -1,0 +1,147 @@
+@import "tailwindcss";
+
+@theme {
+  --color-petrol: #102a35;
+  --color-petrol-deep: #08181f;
+  --color-petrol-light: #183b4a;
+  --color-emerald: #147d72;
+  --color-emerald-hover: #0f665d;
+  --color-emerald-soft: #e8f4f2;
+  --color-mint: #35b7a1;
+  --color-champagne: #d9b77e;
+  --color-champagne-soft: #fbf6ec;
+  --color-ivory: #f4f7f5;
+  --color-ink: #243447;
+  --color-muted: #5a6b7c;
+
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --bg: #f4f7f5;
+  --bg-elevated: #ffffff;
+  --bg-subtle: #eaf0ed;
+  --text: #162630;
+  --text-muted: #5a6b7c;
+  --border: #d4dfda;
+  --border-strong: #b8c9c2;
+  --glass-bg: rgba(255, 255, 255, 0.82);
+  --card-shadow: 0 8px 30px rgba(16, 42, 53, 0.06);
+  --hero-grad-a: #08181f;
+  --hero-grad-b: #102a35;
+  --hero-grad-c: #0f4f4b;
+}
+
+.dark {
+  --bg: #07141a;
+  --bg-elevated: #0d212a;
+  --bg-subtle: #112b36;
+  --text: #edf4f2;
+  --text-muted: #93aab5;
+  --border: #1e3a47;
+  --border-strong: #2c5162;
+  --glass-bg: rgba(13, 33, 42, 0.82);
+  --card-shadow: 0 12px 36px rgba(0, 0, 0, 0.35);
+}
+
+html {
+  scroll-behavior: smooth;
+  font-family: var(--font-sans);
+  background-color: var(--bg);
+  color: var(--text);
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  overflow-x: hidden;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono {
+  font-family: var(--font-mono);
+}
+
+.surface-card {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border);
+  box-shadow: var(--card-shadow);
+}
+
+.surface-subtle {
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border);
+}
+
+.glass-bar {
+  background-color: var(--glass-bg);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-color: var(--border);
+}
+
+.hero-gradient {
+  background: radial-gradient(circle at 82% 22%, rgba(53, 183, 161, 0.24), transparent 46%),
+    radial-gradient(circle at 18% 85%, rgba(217, 183, 126, 0.16), transparent 40%),
+    linear-gradient(135deg, #07141a 0%, #102a35 55%, #0e4a47 100%);
+}
+
+.blueprint-grid {
+  background-image: linear-gradient(rgba(53, 183, 161, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(53, 183, 161, 0.08) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+@keyframes dashFlow {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+
+.flow-line-animated {
+  stroke-dasharray: 6 8;
+  animation: dashFlow 1.6s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .flow-line-animated {
+    animation: none;
+  }
+}
+
+/* Custom sleek scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(90, 107, 124, 0.35);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(20, 125, 114, 0.55);
+}
+
+@media print {
+  aside,
+  header,
+  .no-print {
+    display: none !important;
+  }
+  main {
+    margin-left: 0 !important;
+    padding: 0 !important;
+  }
+}

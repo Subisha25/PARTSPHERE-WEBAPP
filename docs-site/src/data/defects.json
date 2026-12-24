@@ -1,0 +1,121 @@
+[
+  {
+    "id": "DEF-01",
+    "severity": "High / Security",
+    "area": "DB Drift",
+    "issue": "Local database.sqlite is missing 2 pending migrations (#19 & #20) required by current controllers.",
+    "location": "backend/database/migrations/"
+  },
+  {
+    "id": "DEF-02",
+    "severity": "High / Security",
+    "area": "Quotations/Orders",
+    "issue": "storeQuotation can mark an ACCEPTED parent REVISED and does not verify parent_quotation_id / parts_request_item_id belong to parts_request_id. Since respondToQuotation accepts REVISED, duplicate orders can be created.",
+    "location": "AdminRequestAndQuotationController, TechnicianRequestController"
+  },
+  {
+    "id": "DEF-03",
+    "severity": "High / Security",
+    "area": "Security / Exports",
+    "issue": "AdminReportController CSV export uses fputcsv() without neutralizing formula prefixes (=, +, -, @).",
+    "location": "AdminReportController::show"
+  },
+  {
+    "id": "DEF-04",
+    "severity": "High / Security",
+    "area": "Security / Settings",
+    "issue": "AdminSettingController::update has no per-key validation; un-sanitized proforma_invoice_prefix/final_invoice_prefix interpolate into DomPDF file path.",
+    "location": "AdminSettingController, InvoiceService"
+  },
+  {
+    "id": "DEF-05",
+    "severity": "High / Security",
+    "area": "Security / Activation",
+    "issue": "AccountActivationController::activate unconditionally sets is_active = true without checking role/status; AdminTechnicianController::updateStatus overwrites activation_token_hash even for already-registered self-signup technicians.",
+    "location": "AccountActivationController, AdminTechnicianController"
+  },
+  {
+    "id": "DEF-06",
+    "severity": "High / Security",
+    "area": "Security / Privacy",
+    "issue": "Dispute::$evidence_paths, QuotationItem::$actual_part_photos, and Part::$images/primary_photo_path are not $hidden, leaking private file_path strings in JSON responses. AdminVendorController::show/uploadDocument also expose raw VendorDocument fields.",
+    "location": "Models & Controllers"
+  },
+  {
+    "id": "DEF-07",
+    "severity": "High / Security",
+    "area": "Security / Logs",
+    "issue": "ProfileAndSecurityController::security() matches AUTH_LOGIN_FAILED with LIKE \"%{$email}%\", risking substring/wildcard cross-user log leakage.",
+    "location": "ProfileAndSecurityController::security"
+  },
+  {
+    "id": "DEF-08",
+    "severity": "Medium",
+    "area": "Verification",
+    "issue": "Approving a technician checks documents()->count() >= 5 instead of 5 distinct APPROVED document types.",
+    "location": "See Doc 11 / Source"
+  },
+  {
+    "id": "DEF-09",
+    "severity": "Medium",
+    "area": "Suppliers",
+    "issue": "storeVisit (APPROVED/REJECTED) and verifyWithDetails bypass updateStatus transition matrix; verifyWithDetails lacks try/catch (InvalidArgumentException) (500 on MIME mismatch).",
+    "location": "See Doc 11 / Source"
+  },
+  {
+    "id": "DEF-10",
+    "severity": "Medium",
+    "area": "Suppliers",
+    "issue": "AdminVendorController::show attributes sold_quantity & related_orders solely by part_id, crediting multi-vendor parts to every linked vendor.",
+    "location": "See Doc 11 / Source"
+  },
+  {
+    "id": "DEF-11",
+    "severity": "Medium",
+    "area": "Payments",
+    "issue": "submitPayment() rejects all methods if settings rows are missing (whereas paymentMethods() defaults UPI/Bank to true); allows overlapping payments while PAYMENT_VERIFICATION or DISPUTED; verifyPayment() doesn't block verifying a second payment on an already-paid order.",
+    "location": "See Doc 11 / Source"
+  },
+  {
+    "id": "DEF-12",
+    "severity": "Medium",
+    "area": "Procurement",
+    "issue": "receiveAndInspect() doesn't lock PurchaseOrder row or cap received_quantity <= ordered_quantity; recordVendorPayment() lacks overpayment, status, and duplicate reference guards.",
+    "location": "See Doc 11 / Source"
+  },
+  {
+    "id": "DEF-13",
+    "severity": "Medium",
+    "area": "Fulfilment / Disputes",
+    "issue": "dispatchOrder() doesn't require packing evidence; uploadDeliveryEvidence() & storeDispute() don't validate order.status; resolveDispute() never updates parent order.status.",
+    "location": "See Doc 11 / Source"
+  },
+  {
+    "id": "DEF-14",
+    "severity": "Medium",
+    "area": "Inventory",
+    "issue": "StockService logs quantity_reserved as before/after for RESERVATION/RELEASE vs quantity_on_hand for other warehouse movements; AdminInventoryController::storeVendorStock skips VERIFIED vendor check and syncPartStockStatus().",
+    "location": "See Doc 11 / Source"
+  },
+  {
+    "id": "DEF-15",
+    "severity": "Medium",
+    "area": "Parts / Categories",
+    "issue": "SpherePartsController::removeImage never deletes files from disk; adjustStock treats DAMAGED as REDUCE for supplier stock; CategoryController restores trashed rows before returning 422 on conflict.",
+    "location": "See Doc 11 / Source"
+  },
+  {
+    "id": "DEF-16",
+    "severity": "Medium",
+    "area": "OTP",
+    "issue": "OtpController::send checks isVerificationRequired() instead of registration_allowed, allowing dispatch attempts in blocked-production mode.",
+    "location": "See Doc 11 / Source"
+  },
+  {
+    "id": "DEF-17",
+    "severity": "Medium",
+    "area": "Frontend UX",
+    "issue": "AdminRequestsPage defaults unmatched items to parts[0].id; AdminOrdersPage hardcodes all 4 packing verification flags to 1; modal errors often render behind open modals; ThemeContext CSS variables overridden by hardcoded Tailwind hex classes.",
+    "location": "See Doc 11 / Source"
+  }
+]

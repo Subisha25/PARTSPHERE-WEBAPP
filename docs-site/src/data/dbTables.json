@@ -1,0 +1,7058 @@
+[
+  {
+    "name": "users",
+    "domain": "Auth & Framework",
+    "model": "User",
+    "description": "Authenticable accounts (SUPER_ADMIN & TECHNICIAN only; vendors have no login).",
+    "hasSoftDeletes": true,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "name",
+        "type": "varchar(255)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "email",
+        "type": "varchar(255)",
+        "nullable": false,
+        "pk": false,
+        "unique": true,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "email_verified_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "password",
+        "type": "varchar(255)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "remember_token",
+        "type": "varchar(100)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "mobile",
+        "type": "varchar(20)",
+        "nullable": true,
+        "pk": false,
+        "unique": true,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "role",
+        "type": "varchar(30)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "is_active",
+        "type": "boolean",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "mobile_verified_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "last_login_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "deleted_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "profile_photo_path",
+        "type": "varchar(255)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "must_change_password",
+        "type": "boolean",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "password_changed_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "mobile_verification_status",
+        "type": "varchar(30)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "activation_token_hash",
+        "type": "varchar(128)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": "M20"
+      },
+      {
+        "name": "activation_token_expires_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": "M20"
+      },
+      {
+        "name": "activated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": "M20"
+      }
+    ],
+    "fks": [],
+    "pendingTags": [
+      "M20"
+    ]
+  },
+  {
+    "name": "password_reset_tokens",
+    "domain": "Auth & Framework",
+    "model": null,
+    "description": "Laravel password reset tokens.",
+    "hasSoftDeletes": false,
+    "columns": [
+      {
+        "name": "email",
+        "type": "varchar(255)",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "token",
+        "type": "varchar(255)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      }
+    ],
+    "fks": [],
+    "pendingTags": []
+  },
+  {
+    "name": "sessions",
+    "domain": "Auth & Framework",
+    "model": null,
+    "description": "Database-backed HTTP session storage.",
+    "hasSoftDeletes": false,
+    "columns": [
+      {
+        "name": "id",
+        "type": "varchar(255)",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "user_id",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": "users",
+        "tag": null
+      },
+      {
+        "name": "ip_address",
+        "type": "varchar(45)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "user_agent",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "payload",
+        "type": "longText",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "last_activity",
+        "type": "integer",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      }
+    ],
+    "fks": [
+      "users"
+    ],
+    "pendingTags": []
+  },
+  {
+    "name": "cache",
+    "domain": "Auth & Framework",
+    "model": null,
+    "description": "Laravel database cache entries.",
+    "hasSoftDeletes": false,
+    "columns": [
+      {
+        "name": "key",
+        "type": "varchar(255)",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "value",
+        "type": "mediumText",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "expiration",
+        "type": "integer",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      }
+    ],
+    "fks": [],
+    "pendingTags": []
+  },
+  {
+    "name": "cache_locks",
+    "domain": "Auth & Framework",
+    "model": null,
+    "description": "Atomic cache lock records.",
+    "hasSoftDeletes": false,
+    "columns": [
+      {
+        "name": "key",
+        "type": "varchar(255)",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "owner",
+        "type": "varchar(255)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "expiration",
+        "type": "integer",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      }
+    ],
+    "fks": [],
+    "pendingTags": []
+  },
+  {
+    "name": "jobs",
+    "domain": "Auth & Framework",
+    "model": null,
+    "description": "Queued background jobs.",
+    "hasSoftDeletes": false,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "queue",
+        "type": "varchar(255)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "payload",
+        "type": "longText",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "attempts",
+        "type": "tinyint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "reserved_at",
+        "type": "int unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "available_at",
+        "type": "int unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "created_at",
+        "type": "int unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      }
+    ],
+    "fks": [],
+    "pendingTags": []
+  },
+  {
+    "name": "job_batches",
+    "domain": "Auth & Framework",
+    "model": null,
+    "description": "Queue job batch tracking.",
+    "hasSoftDeletes": false,
+    "columns": [
+      {
+        "name": "id",
+        "type": "varchar(255)",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "name",
+        "type": "varchar(255)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "total_jobs",
+        "type": "integer",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "pending_jobs",
+        "type": "integer",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "failed_jobs",
+        "type": "integer",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "failed_job_ids",
+        "type": "longText",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "options",
+        "type": "mediumText",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "cancelled_at",
+        "type": "integer",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "created_at",
+        "type": "integer",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "finished_at",
+        "type": "integer",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      }
+    ],
+    "fks": [],
+    "pendingTags": []
+  },
+  {
+    "name": "failed_jobs",
+    "domain": "Auth & Framework",
+    "model": null,
+    "description": "Failed queued job logs.",
+    "hasSoftDeletes": false,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "uuid",
+        "type": "varchar(255)",
+        "nullable": false,
+        "pk": false,
+        "unique": true,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "connection",
+        "type": "text",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "queue",
+        "type": "text",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "payload",
+        "type": "longText",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "exception",
+        "type": "longText",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "failed_at",
+        "type": "timestamp",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      }
+    ],
+    "fks": [],
+    "pendingTags": []
+  },
+  {
+    "name": "personal_access_tokens",
+    "domain": "Auth & Framework",
+    "model": null,
+    "description": "Laravel Sanctum bearer tokens & abilities.",
+    "hasSoftDeletes": false,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "tokenable_type",
+        "type": "varchar(255)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "tokenable_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "name",
+        "type": "text",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "token",
+        "type": "varchar(64)",
+        "nullable": false,
+        "pk": false,
+        "unique": true,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "abilities",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "last_used_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "expires_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      }
+    ],
+    "fks": [],
+    "pendingTags": []
+  },
+  {
+    "name": "technician_profiles",
+    "domain": "Technician & KYC",
+    "model": "TechnicianProfile",
+    "description": "Workshop details, map coordinates, and KYC verification state.",
+    "hasSoftDeletes": true,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "user_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": true,
+        "index": false,
+        "fk": "users",
+        "tag": null
+      },
+      {
+        "name": "workshop_name",
+        "type": "varchar(255)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "workshop_address",
+        "type": "text",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "city",
+        "type": "varchar(100)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "district",
+        "type": "varchar(100)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "state",
+        "type": "varchar(100)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "pincode",
+        "type": "varchar(12)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "years_of_experience",
+        "type": "smallint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "business_details",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "gstin",
+        "type": "varchar(20)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "verification_status",
+        "type": "varchar(30)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "rejection_reason",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "admin_notes",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "submitted_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "verified_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "verified_by",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "users",
+        "tag": null
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "deleted_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "latitude",
+        "type": "decimal(10, 7)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": "M20"
+      },
+      {
+        "name": "longitude",
+        "type": "decimal(10, 7)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": "M20"
+      },
+      {
+        "name": "selected_address",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": "M20"
+      }
+    ],
+    "fks": [
+      "users"
+    ],
+    "pendingTags": [
+      "M20"
+    ]
+  },
+  {
+    "name": "technician_documents",
+    "domain": "Technician & KYC",
+    "model": "TechnicianDocument",
+    "description": "5 mandatory KYC docs with SHA-256 hash and review state.",
+    "hasSoftDeletes": false,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "technician_profile_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "technician_profiles",
+        "tag": null
+      },
+      {
+        "name": "document_type",
+        "type": "varchar(40)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "disk",
+        "type": "varchar(30)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "file_path",
+        "type": "varchar(255)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "original_name",
+        "type": "varchar(255)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "mime_type",
+        "type": "varchar(100)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "file_size",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "sha256_hash",
+        "type": "varchar(64)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "capture_source",
+        "type": "varchar(20)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "metadata",
+        "type": "json",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "review_status",
+        "type": "varchar(30)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "review_notes",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "reviewed_by",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "users",
+        "tag": null
+      },
+      {
+        "name": "reviewed_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      }
+    ],
+    "fks": [
+      "technician_profiles",
+      "users"
+    ],
+    "pendingTags": []
+  },
+  {
+    "name": "technician_verifications",
+    "domain": "Technician & KYC",
+    "model": "TechnicianVerification",
+    "description": "Audit history of technician verification transitions.",
+    "hasSoftDeletes": false,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "technician_profile_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "technician_profiles",
+        "tag": null
+      },
+      {
+        "name": "from_status",
+        "type": "varchar(30)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "to_status",
+        "type": "varchar(30)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "notes",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "acted_by",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "users",
+        "tag": null
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      }
+    ],
+    "fks": [
+      "technician_profiles",
+      "users"
+    ],
+    "pendingTags": []
+  },
+  {
+    "name": "vendors",
+    "domain": "Suppliers (No Login)",
+    "model": "Vendor",
+    "description": "External supplier business records — strictly NO login access.",
+    "hasSoftDeletes": true,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "vendor_code",
+        "type": "varchar(30)",
+        "nullable": false,
+        "pk": false,
+        "unique": true,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "full_name",
+        "type": "varchar(255)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "shop_name",
+        "type": "varchar(255)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "mobile",
+        "type": "varchar(20)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "alternate_mobile",
+        "type": "varchar(20)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "address",
+        "type": "text",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "city",
+        "type": "varchar(100)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "district",
+        "type": "varchar(100)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "state",
+        "type": "varchar(100)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "pincode",
+        "type": "varchar(12)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "business_details",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "gstin",
+        "type": "varchar(20)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "status",
+        "type": "varchar(30)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "physical_visit_date",
+        "type": "date",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "admin_verification_notes",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "verified_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "verified_by",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "users",
+        "tag": null
+      },
+      {
+        "name": "created_by",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "users",
+        "tag": null
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "deleted_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "email",
+        "type": "varchar(255)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "business_type",
+        "type": "varchar(120)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": "M19"
+      },
+      {
+        "name": "products_supplied",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": "M19"
+      },
+      {
+        "name": "categories_supplied",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": "M19"
+      },
+      {
+        "name": "application_source",
+        "type": "varchar(30)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": "M19"
+      },
+      {
+        "name": "rejection_reason",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": "M20"
+      }
+    ],
+    "fks": [
+      "users"
+    ],
+    "pendingTags": [
+      "M19",
+      "M20"
+    ]
+  },
+  {
+    "name": "vendor_documents",
+    "domain": "Suppliers (No Login)",
+    "model": "VendorDocument",
+    "description": "Private supplier verification documents.",
+    "hasSoftDeletes": false,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "vendor_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "vendors",
+        "tag": null
+      },
+      {
+        "name": "document_type",
+        "type": "varchar(40)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "disk",
+        "type": "varchar(30)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "file_path",
+        "type": "varchar(255)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "original_name",
+        "type": "varchar(255)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "mime_type",
+        "type": "varchar(100)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "file_size",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "capture_source",
+        "type": "varchar(20)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "notes",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "uploaded_by",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "users",
+        "tag": null
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      }
+    ],
+    "fks": [
+      "vendors",
+      "users"
+    ],
+    "pendingTags": []
+  },
+  {
+    "name": "vendor_visits",
+    "domain": "Suppliers (No Login)",
+    "model": "VendorVisit",
+    "description": "Physical supplier verification visits & 4-point checklist.",
+    "hasSoftDeletes": false,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "vendor_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "vendors",
+        "tag": null
+      },
+      {
+        "name": "scheduled_date",
+        "type": "date",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "visited_date",
+        "type": "date",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "identity_verified",
+        "type": "boolean",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "shop_existence_verified",
+        "type": "boolean",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "parts_inspected",
+        "type": "boolean",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "part_numbers_checked",
+        "type": "boolean",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "outcome",
+        "type": "varchar(30)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "notes",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "conducted_by",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "users",
+        "tag": null
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      }
+    ],
+    "fks": [
+      "vendors",
+      "users"
+    ],
+    "pendingTags": []
+  },
+  {
+    "name": "vehicle_brands",
+    "domain": "Catalogue & Vehicles",
+    "model": "VehicleBrand",
+    "description": "Legacy automotive manufacturer master list.",
+    "hasSoftDeletes": true,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "name",
+        "type": "varchar(120)",
+        "nullable": false,
+        "pk": false,
+        "unique": true,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "slug",
+        "type": "varchar(140)",
+        "nullable": false,
+        "pk": false,
+        "unique": true,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "country",
+        "type": "varchar(100)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "is_active",
+        "type": "boolean",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "deleted_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      }
+    ],
+    "fks": [],
+    "pendingTags": []
+  },
+  {
+    "name": "vehicle_models",
+    "domain": "Catalogue & Vehicles",
+    "model": "VehicleModel",
+    "description": "Vehicle models linked to brands.",
+    "hasSoftDeletes": true,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "vehicle_brand_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "vehicle_brands",
+        "tag": null
+      },
+      {
+        "name": "name",
+        "type": "varchar(120)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "body_type",
+        "type": "varchar(60)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "is_active",
+        "type": "boolean",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "deleted_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      }
+    ],
+    "fks": [
+      "vehicle_brands"
+    ],
+    "pendingTags": []
+  },
+  {
+    "name": "vehicle_variants",
+    "domain": "Catalogue & Vehicles",
+    "model": "VehicleVariant",
+    "description": "Year, fuel, transmission & engine variants.",
+    "hasSoftDeletes": true,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "vehicle_model_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "vehicle_models",
+        "tag": null
+      },
+      {
+        "name": "year_from",
+        "type": "smallint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "year_to",
+        "type": "smallint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "variant_name",
+        "type": "varchar(120)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "fuel_type",
+        "type": "varchar(40)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "transmission",
+        "type": "varchar(40)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "engine_code",
+        "type": "varchar(80)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "is_active",
+        "type": "boolean",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "deleted_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      }
+    ],
+    "fks": [
+      "vehicle_models"
+    ],
+    "pendingTags": []
+  },
+  {
+    "name": "part_categories",
+    "domain": "Catalogue & Vehicles",
+    "model": "PartCategory",
+    "description": "Self-referencing 2-level universal category/subcategory tree.",
+    "hasSoftDeletes": true,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "parent_id",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "part_categories",
+        "tag": null
+      },
+      {
+        "name": "name",
+        "type": "varchar(120)",
+        "nullable": false,
+        "pk": false,
+        "unique": true,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "slug",
+        "type": "varchar(140)",
+        "nullable": false,
+        "pk": false,
+        "unique": true,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "default_hsn_code",
+        "type": "varchar(20)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "default_gst_rate",
+        "type": "decimal(5, 2)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "description",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "is_active",
+        "type": "boolean",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "deleted_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      }
+    ],
+    "fks": [
+      "part_categories"
+    ],
+    "pendingTags": []
+  },
+  {
+    "name": "parts",
+    "domain": "Catalogue & Vehicles",
+    "model": "Part",
+    "description": "Universal SPHERE PARTS master catalogue (OUR_STOCK & SUPPLIER_STOCK).",
+    "hasSoftDeletes": true,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "part_category_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "part_categories",
+        "tag": null
+      },
+      {
+        "name": "name",
+        "type": "varchar(255)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "brand",
+        "type": "varchar(120)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "part_number",
+        "type": "varchar(100)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "oem_number",
+        "type": "varchar(100)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "hsn_code",
+        "type": "varchar(20)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "gst_rate",
+        "type": "decimal(5, 2)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "condition_type",
+        "type": "varchar(30)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "unit",
+        "type": "varchar(20)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "description",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "primary_photo_path",
+        "type": "varchar(255)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "is_active",
+        "type": "boolean",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "deleted_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "category_name",
+        "type": "varchar(150)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": "M19"
+      },
+      {
+        "name": "compatible_equipment",
+        "type": "varchar(255)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": "M19"
+      },
+      {
+        "name": "model_type",
+        "type": "varchar(150)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": "M19"
+      },
+      {
+        "name": "selling_price",
+        "type": "decimal(12, 2)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": "M19"
+      },
+      {
+        "name": "purchase_price",
+        "type": "decimal(12, 2)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": "M19"
+      },
+      {
+        "name": "vendor_id",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "vendors",
+        "tag": "M19"
+      },
+      {
+        "name": "min_stock_alert",
+        "type": "int unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": "M19"
+      },
+      {
+        "name": "warranty_details",
+        "type": "varchar(255)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": "M19"
+      },
+      {
+        "name": "storage_location",
+        "type": "varchar(120)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": "M19"
+      },
+      {
+        "name": "images",
+        "type": "json",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": "M19"
+      },
+      {
+        "name": "subcategory_id",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "part_categories",
+        "tag": "M20"
+      },
+      {
+        "name": "subcategory_name",
+        "type": "varchar(150)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": "M20"
+      },
+      {
+        "name": "part_source",
+        "type": "varchar(30)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": "M20"
+      },
+      {
+        "name": "stock_status",
+        "type": "varchar(30)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": "M20"
+      },
+      {
+        "name": "manually_disabled",
+        "type": "boolean",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": "M20"
+      }
+    ],
+    "fks": [
+      "part_categories",
+      "vendors"
+    ],
+    "pendingTags": [
+      "M19",
+      "M20"
+    ]
+  },
+  {
+    "name": "part_compatibilities",
+    "domain": "Catalogue & Vehicles",
+    "model": "PartCompatibility",
+    "description": "Legacy vehicle fitment compatibility matrix per part.",
+    "hasSoftDeletes": false,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "part_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "parts",
+        "tag": null
+      },
+      {
+        "name": "vehicle_brand_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "vehicle_brands",
+        "tag": null
+      },
+      {
+        "name": "vehicle_model_id",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "vehicle_models",
+        "tag": null
+      },
+      {
+        "name": "vehicle_variant_id",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "vehicle_variants",
+        "tag": null
+      },
+      {
+        "name": "year_from",
+        "type": "smallint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "year_to",
+        "type": "smallint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "fitment_notes",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "is_verified",
+        "type": "boolean",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "verified_by",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "users",
+        "tag": null
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "engine_compatibility",
+        "type": "varchar(120)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "chassis_compatibility",
+        "type": "varchar(120)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      }
+    ],
+    "fks": [
+      "parts",
+      "vehicle_brands",
+      "vehicle_models",
+      "vehicle_variants",
+      "users"
+    ],
+    "pendingTags": []
+  },
+  {
+    "name": "warehouse_stock",
+    "domain": "Dual Inventory",
+    "model": "WarehouseStock",
+    "description": "PARTSPHERE-owned OUR_STOCK (on-hand, reserved, damaged, avg cost).",
+    "hasSoftDeletes": false,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "part_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": true,
+        "index": false,
+        "fk": "parts",
+        "tag": null
+      },
+      {
+        "name": "rack_location",
+        "type": "varchar(60)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "sku_batch",
+        "type": "varchar(60)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "quantity_on_hand",
+        "type": "int unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "quantity_reserved",
+        "type": "int unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "reorder_level",
+        "type": "int unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "average_cost_price",
+        "type": "decimal(12, 2)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "default_selling_price",
+        "type": "decimal(12, 2)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "condition_status",
+        "type": "varchar(30)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "last_inspected_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "updated_by",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "users",
+        "tag": null
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "quantity_damaged",
+        "type": "int unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      }
+    ],
+    "fks": [
+      "parts",
+      "users"
+    ],
+    "pendingTags": []
+  },
+  {
+    "name": "vendor_stock",
+    "domain": "Dual Inventory",
+    "model": "VendorStock",
+    "description": "External SUPPLIER_STOCK reported by vendors (never merged automatically).",
+    "hasSoftDeletes": true,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "vendor_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "vendors",
+        "tag": null
+      },
+      {
+        "name": "part_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "parts",
+        "tag": null
+      },
+      {
+        "name": "part_number",
+        "type": "varchar(100)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "brand",
+        "type": "varchar(120)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "compatible_vehicle",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "available_quantity",
+        "type": "int unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "purchase_price",
+        "type": "decimal(12, 2)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "last_verified_date",
+        "type": "date",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "part_photos",
+        "type": "json",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "stock_status",
+        "type": "varchar(30)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "notes",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "updated_by",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "users",
+        "tag": null
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "deleted_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      }
+    ],
+    "fks": [
+      "vendors",
+      "parts",
+      "users"
+    ],
+    "pendingTags": []
+  },
+  {
+    "name": "stock_movements",
+    "domain": "Dual Inventory",
+    "model": "StockMovement",
+    "description": "Immutable ledger of every warehouse & supplier stock mutation.",
+    "hasSoftDeletes": false,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "inventory_type",
+        "type": "varchar(40)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "part_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "parts",
+        "tag": null
+      },
+      {
+        "name": "vendor_id",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "vendors",
+        "tag": null
+      },
+      {
+        "name": "movement_type",
+        "type": "varchar(40)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "quantity_change",
+        "type": "integer",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "quantity_before",
+        "type": "integer",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "quantity_after",
+        "type": "integer",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "reference_type",
+        "type": "varchar(60)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "reference_id",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "notes",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "acted_by",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "users",
+        "tag": null
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      }
+    ],
+    "fks": [
+      "parts",
+      "vendors",
+      "users"
+    ],
+    "pendingTags": []
+  },
+  {
+    "name": "parts_requests",
+    "domain": "Requests & Quotations",
+    "model": "PartsRequest",
+    "description": "Technician universal or automotive parts requests (PR-...).",
+    "hasSoftDeletes": true,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "request_number",
+        "type": "varchar(40)",
+        "nullable": false,
+        "pk": false,
+        "unique": true,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "technician_profile_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "technician_profiles",
+        "tag": null
+      },
+      {
+        "name": "vehicle_brand_id",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "vehicle_brands",
+        "tag": null
+      },
+      {
+        "name": "vehicle_model_id",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "vehicle_models",
+        "tag": null
+      },
+      {
+        "name": "vehicle_variant_id",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "vehicle_variants",
+        "tag": null
+      },
+      {
+        "name": "vehicle_brand_name",
+        "type": "varchar(120)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "vehicle_model_name",
+        "type": "varchar(120)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "manufacturing_year",
+        "type": "smallint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "variant_name",
+        "type": "varchar(120)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "engine_number",
+        "type": "varchar(80)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "chassis_number",
+        "type": "varchar(80)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "urgency",
+        "type": "varchar(20)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "delivery_address",
+        "type": "text",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "contact_name",
+        "type": "varchar(120)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "contact_mobile",
+        "type": "varchar(20)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "status",
+        "type": "varchar(30)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "admin_notes",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "assigned_to",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "users",
+        "tag": null
+      },
+      {
+        "name": "reviewed_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "deleted_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "equipment_name",
+        "type": "varchar(200)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": "M19"
+      },
+      {
+        "name": "category_name",
+        "type": "varchar(150)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": "M19"
+      },
+      {
+        "name": "brand",
+        "type": "varchar(120)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": "M19"
+      },
+      {
+        "name": "model_type",
+        "type": "varchar(150)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": "M19"
+      },
+      {
+        "name": "expected_budget",
+        "type": "decimal(12, 2)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": "M19"
+      },
+      {
+        "name": "remarks",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": "M19"
+      },
+      {
+        "name": "subcategory_name",
+        "type": "varchar(150)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": "M20"
+      }
+    ],
+    "fks": [
+      "technician_profiles",
+      "vehicle_brands",
+      "vehicle_models",
+      "vehicle_variants",
+      "users"
+    ],
+    "pendingTags": [
+      "M19",
+      "M20"
+    ]
+  },
+  {
+    "name": "parts_request_items",
+    "domain": "Requests & Quotations",
+    "model": "PartsRequestItem",
+    "description": "1-25 line items per request (catalogue-matched or manual).",
+    "hasSoftDeletes": false,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "parts_request_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "parts_requests",
+        "tag": null
+      },
+      {
+        "name": "part_category_id",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "part_categories",
+        "tag": null
+      },
+      {
+        "name": "matched_part_id",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "parts",
+        "tag": null
+      },
+      {
+        "name": "part_name",
+        "type": "varchar(255)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "brand",
+        "type": "varchar(120)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "part_number",
+        "type": "varchar(100)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "required_quantity",
+        "type": "int unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "condition_preference",
+        "type": "varchar(30)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "description",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "photos",
+        "type": "json",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "compatibility_verified",
+        "type": "boolean",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "equipment_name",
+        "type": "varchar(200)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": "M19"
+      },
+      {
+        "name": "category_name",
+        "type": "varchar(150)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": "M19"
+      },
+      {
+        "name": "model_type",
+        "type": "varchar(150)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": "M19"
+      },
+      {
+        "name": "expected_budget",
+        "type": "decimal(12, 2)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": "M19"
+      },
+      {
+        "name": "subcategory_name",
+        "type": "varchar(150)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": "M20"
+      },
+      {
+        "name": "is_manual_part",
+        "type": "boolean",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": "M20"
+      }
+    ],
+    "fks": [
+      "parts_requests",
+      "part_categories",
+      "parts"
+    ],
+    "pendingTags": [
+      "M19",
+      "M20"
+    ]
+  },
+  {
+    "name": "quotations",
+    "domain": "Requests & Quotations",
+    "model": "Quotation",
+    "description": "GST-calculated price quotations & revisions (QT-...).",
+    "hasSoftDeletes": true,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "quotation_number",
+        "type": "varchar(40)",
+        "nullable": false,
+        "pk": false,
+        "unique": true,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "parts_request_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "parts_requests",
+        "tag": null
+      },
+      {
+        "name": "technician_profile_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "technician_profiles",
+        "tag": null
+      },
+      {
+        "name": "revision_number",
+        "type": "smallint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "parent_quotation_id",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "quotations",
+        "tag": null
+      },
+      {
+        "name": "subtotal",
+        "type": "decimal(12, 2)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "gst_total",
+        "type": "decimal(12, 2)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "courier_charges",
+        "type": "decimal(12, 2)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "grand_total",
+        "type": "decimal(12, 2)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "valid_until",
+        "type": "date",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "status",
+        "type": "varchar(30)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "terms_and_conditions",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "admin_notes",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "technician_response_notes",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "sent_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "responded_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "created_by",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "users",
+        "tag": null
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "deleted_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "discount_amount",
+        "type": "decimal(12, 2)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      }
+    ],
+    "fks": [
+      "parts_requests",
+      "technician_profiles",
+      "quotations",
+      "users"
+    ],
+    "pendingTags": []
+  },
+  {
+    "name": "quotation_items",
+    "domain": "Requests & Quotations",
+    "model": "QuotationItem",
+    "description": "Quoted line items with unit price, GST, photos & source.",
+    "hasSoftDeletes": false,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "quotation_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "quotations",
+        "tag": null
+      },
+      {
+        "name": "parts_request_item_id",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "parts_request_items",
+        "tag": null
+      },
+      {
+        "name": "part_id",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "parts",
+        "tag": null
+      },
+      {
+        "name": "part_name",
+        "type": "varchar(255)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "brand",
+        "type": "varchar(120)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "part_number",
+        "type": "varchar(100)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "compatibility_details",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "actual_part_photos",
+        "type": "json",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "quantity",
+        "type": "int unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "unit_price",
+        "type": "decimal(12, 2)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "gst_rate",
+        "type": "decimal(5, 2)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "gst_amount",
+        "type": "decimal(12, 2)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "line_total",
+        "type": "decimal(12, 2)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "source_type",
+        "type": "varchar(30)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      }
+    ],
+    "fks": [
+      "quotations",
+      "parts_request_items",
+      "parts"
+    ],
+    "pendingTags": []
+  },
+  {
+    "name": "purchase_orders",
+    "domain": "Procurement",
+    "model": "PurchaseOrder",
+    "description": "Purchase orders issued to verified suppliers (PO-...).",
+    "hasSoftDeletes": true,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "po_number",
+        "type": "varchar(40)",
+        "nullable": false,
+        "pk": false,
+        "unique": true,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "vendor_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "vendors",
+        "tag": null
+      },
+      {
+        "name": "parts_request_id",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "parts_requests",
+        "tag": null
+      },
+      {
+        "name": "subtotal",
+        "type": "decimal(12, 2)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "gst_amount",
+        "type": "decimal(12, 2)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "total_amount",
+        "type": "decimal(12, 2)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "status",
+        "type": "varchar(30)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "receipt_file_path",
+        "type": "varchar(255)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "ordered_date",
+        "type": "date",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "received_date",
+        "type": "date",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "inspection_notes",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "created_by",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "users",
+        "tag": null
+      },
+      {
+        "name": "inspected_by",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "users",
+        "tag": null
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "deleted_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "vendor_contacted_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "notes",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      }
+    ],
+    "fks": [
+      "vendors",
+      "parts_requests",
+      "users"
+    ],
+    "pendingTags": []
+  },
+  {
+    "name": "purchase_order_items",
+    "domain": "Procurement",
+    "model": "PurchaseOrderItem",
+    "description": "Ordered, received & accepted quantities per PO.",
+    "hasSoftDeletes": false,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "purchase_order_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "purchase_orders",
+        "tag": null
+      },
+      {
+        "name": "part_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "parts",
+        "tag": null
+      },
+      {
+        "name": "ordered_quantity",
+        "type": "int unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "received_quantity",
+        "type": "int unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "accepted_quantity",
+        "type": "int unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "negotiated_unit_price",
+        "type": "decimal(12, 2)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "gst_rate",
+        "type": "decimal(5, 2)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "line_total",
+        "type": "decimal(12, 2)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "inspection_notes",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      }
+    ],
+    "fks": [
+      "purchase_orders",
+      "parts"
+    ],
+    "pendingTags": []
+  },
+  {
+    "name": "vendor_payments",
+    "domain": "Procurement",
+    "model": "VendorPayment",
+    "description": "Outgoing offline payments paid to suppliers.",
+    "hasSoftDeletes": false,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "purchase_order_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "purchase_orders",
+        "tag": null
+      },
+      {
+        "name": "vendor_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "vendors",
+        "tag": null
+      },
+      {
+        "name": "payment_method",
+        "type": "varchar(30)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "transaction_reference",
+        "type": "varchar(120)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "payment_date",
+        "type": "date",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "amount",
+        "type": "decimal(12, 2)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "receipt_file_path",
+        "type": "varchar(255)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "notes",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "recorded_by",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "users",
+        "tag": null
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      }
+    ],
+    "fks": [
+      "purchase_orders",
+      "vendors",
+      "users"
+    ],
+    "pendingTags": []
+  },
+  {
+    "name": "orders",
+    "domain": "Orders, Payments & Invoices",
+    "model": "Order",
+    "description": "Confirmed orders created 1:1 from accepted quotations (ORD-...).",
+    "hasSoftDeletes": true,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "order_number",
+        "type": "varchar(40)",
+        "nullable": false,
+        "pk": false,
+        "unique": true,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "quotation_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": true,
+        "index": false,
+        "fk": "quotations",
+        "tag": null
+      },
+      {
+        "name": "parts_request_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "parts_requests",
+        "tag": null
+      },
+      {
+        "name": "technician_profile_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "technician_profiles",
+        "tag": null
+      },
+      {
+        "name": "subtotal",
+        "type": "decimal(12, 2)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "gst_total",
+        "type": "decimal(12, 2)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "courier_charges",
+        "type": "decimal(12, 2)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "grand_total",
+        "type": "decimal(12, 2)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "delivery_address",
+        "type": "text",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "contact_name",
+        "type": "varchar(120)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "contact_mobile",
+        "type": "varchar(20)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "status",
+        "type": "varchar(35)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "confirmed_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "payment_verified_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "dispatched_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "delivered_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "completed_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "cancelled_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "cancellation_reason",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "deleted_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "discount_amount",
+        "type": "decimal(12, 2)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      }
+    ],
+    "fks": [
+      "quotations",
+      "parts_requests",
+      "technician_profiles"
+    ],
+    "pendingTags": []
+  },
+  {
+    "name": "order_items",
+    "domain": "Orders, Payments & Invoices",
+    "model": "OrderItem",
+    "description": "Confirmed line items with reserved quantities.",
+    "hasSoftDeletes": false,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "order_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "orders",
+        "tag": null
+      },
+      {
+        "name": "part_id",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "parts",
+        "tag": null
+      },
+      {
+        "name": "part_name",
+        "type": "varchar(255)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "brand",
+        "type": "varchar(120)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "part_number",
+        "type": "varchar(100)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "quantity",
+        "type": "int unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "reserved_quantity",
+        "type": "int unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "unit_price",
+        "type": "decimal(12, 2)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "gst_rate",
+        "type": "decimal(5, 2)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "gst_amount",
+        "type": "decimal(12, 2)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "line_total",
+        "type": "decimal(12, 2)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      }
+    ],
+    "fks": [
+      "orders",
+      "parts"
+    ],
+    "pendingTags": []
+  },
+  {
+    "name": "payments",
+    "domain": "Orders, Payments & Invoices",
+    "model": "Payment",
+    "description": "Offline payment submissions (UPI/Bank/Cash) with unique ref.",
+    "hasSoftDeletes": false,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "order_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "orders",
+        "tag": null
+      },
+      {
+        "name": "technician_profile_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "technician_profiles",
+        "tag": null
+      },
+      {
+        "name": "payment_method",
+        "type": "varchar(30)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "transaction_reference",
+        "type": "varchar(120)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "payment_date",
+        "type": "date",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "amount",
+        "type": "decimal(12, 2)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "screenshot_path",
+        "type": "varchar(255)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "status",
+        "type": "varchar(30)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "technician_notes",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "admin_remarks",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "verified_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "verified_by",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "users",
+        "tag": null
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      }
+    ],
+    "fks": [
+      "orders",
+      "technician_profiles",
+      "users"
+    ],
+    "pendingTags": []
+  },
+  {
+    "name": "payment_verifications",
+    "domain": "Orders, Payments & Invoices",
+    "model": "PaymentVerification",
+    "description": "Manual Super Admin bank-statement verification audit trail.",
+    "hasSoftDeletes": false,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "payment_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "payments",
+        "tag": null
+      },
+      {
+        "name": "from_status",
+        "type": "varchar(30)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "to_status",
+        "type": "varchar(30)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "bank_statement_reference",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "notes",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "verified_by",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "users",
+        "tag": null
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      }
+    ],
+    "fks": [
+      "payments",
+      "users"
+    ],
+    "pendingTags": []
+  },
+  {
+    "name": "invoices",
+    "domain": "Orders, Payments & Invoices",
+    "model": "Invoice",
+    "description": "PROFORMA (unpaid) & locked FINAL TAX INVOICE (paid) records.",
+    "hasSoftDeletes": false,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "invoice_number",
+        "type": "varchar(50)",
+        "nullable": false,
+        "pk": false,
+        "unique": true,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "invoice_type",
+        "type": "varchar(20)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "order_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "orders",
+        "tag": null
+      },
+      {
+        "name": "technician_profile_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "technician_profiles",
+        "tag": null
+      },
+      {
+        "name": "invoice_date",
+        "type": "date",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "company_snapshot",
+        "type": "json",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "buyer_snapshot",
+        "type": "json",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "subtotal",
+        "type": "decimal(12, 2)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "gst_total",
+        "type": "decimal(12, 2)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "courier_charges",
+        "type": "decimal(12, 2)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "grand_total",
+        "type": "decimal(12, 2)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "payment_status",
+        "type": "varchar(30)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "pdf_path",
+        "type": "varchar(255)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "is_locked",
+        "type": "boolean",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "generated_by",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "users",
+        "tag": null
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "discount_amount",
+        "type": "decimal(12, 2)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      }
+    ],
+    "fks": [
+      "orders",
+      "technician_profiles",
+      "users"
+    ],
+    "pendingTags": []
+  },
+  {
+    "name": "invoice_items",
+    "domain": "Orders, Payments & Invoices",
+    "model": "InvoiceItem",
+    "description": "Line items snapshotted with HSN code & GST.",
+    "hasSoftDeletes": false,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "invoice_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "invoices",
+        "tag": null
+      },
+      {
+        "name": "description",
+        "type": "varchar(255)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "part_number",
+        "type": "varchar(100)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "hsn_code",
+        "type": "varchar(20)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "quantity",
+        "type": "int unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "unit_price",
+        "type": "decimal(12, 2)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "gst_rate",
+        "type": "decimal(5, 2)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "gst_amount",
+        "type": "decimal(12, 2)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "line_total",
+        "type": "decimal(12, 2)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      }
+    ],
+    "fks": [
+      "invoices"
+    ],
+    "pendingTags": []
+  },
+  {
+    "name": "shipments",
+    "domain": "Fulfilment & Disputes",
+    "model": "Shipment",
+    "description": "Courier company, tracking number, dispatch & delivery dates.",
+    "hasSoftDeletes": false,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "order_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "orders",
+        "tag": null
+      },
+      {
+        "name": "courier_company",
+        "type": "varchar(120)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "tracking_number",
+        "type": "varchar(120)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "dispatch_date",
+        "type": "date",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "estimated_delivery_date",
+        "type": "date",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "actual_delivery_date",
+        "type": "date",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "status",
+        "type": "varchar(30)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "notes",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "dispatched_by",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "users",
+        "tag": null
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      }
+    ],
+    "fks": [
+      "orders",
+      "users"
+    ],
+    "pendingTags": []
+  },
+  {
+    "name": "packing_evidence",
+    "domain": "Fulfilment & Disputes",
+    "model": "PackingEvidence",
+    "description": "Pre-dispatch photos/videos (<= 50 MB) & 4 verification flags.",
+    "hasSoftDeletes": false,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "order_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "orders",
+        "tag": null
+      },
+      {
+        "name": "shipment_id",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "shipments",
+        "tag": null
+      },
+      {
+        "name": "part_verified",
+        "type": "boolean",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "part_number_verified",
+        "type": "boolean",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "quantity_verified",
+        "type": "boolean",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "condition_verified",
+        "type": "boolean",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "evidence_type",
+        "type": "varchar(40)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "disk",
+        "type": "varchar(30)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "file_path",
+        "type": "varchar(255)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "original_name",
+        "type": "varchar(255)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "mime_type",
+        "type": "varchar(100)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "file_size",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "capture_source",
+        "type": "varchar(20)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "notes",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "uploaded_by",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "users",
+        "tag": null
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      }
+    ],
+    "fks": [
+      "orders",
+      "shipments",
+      "users"
+    ],
+    "pendingTags": []
+  },
+  {
+    "name": "delivery_evidence",
+    "domain": "Fulfilment & Disputes",
+    "model": "DeliveryEvidence",
+    "description": "Recipient unboxing videos/photos & receipt confirmation.",
+    "hasSoftDeletes": false,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "order_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "orders",
+        "tag": null
+      },
+      {
+        "name": "shipment_id",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "shipments",
+        "tag": null
+      },
+      {
+        "name": "technician_profile_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "technician_profiles",
+        "tag": null
+      },
+      {
+        "name": "evidence_type",
+        "type": "varchar(40)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "disk",
+        "type": "varchar(30)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "file_path",
+        "type": "varchar(255)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "original_name",
+        "type": "varchar(255)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "mime_type",
+        "type": "varchar(100)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "file_size",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "quantity_ok",
+        "type": "boolean",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "condition_ok",
+        "type": "boolean",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "receipt_confirmed",
+        "type": "boolean",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "notes",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "confirmed_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      }
+    ],
+    "fks": [
+      "orders",
+      "shipments",
+      "technician_profiles"
+    ],
+    "pendingTags": []
+  },
+  {
+    "name": "disputes",
+    "domain": "Fulfilment & Disputes",
+    "model": "Dispute",
+    "description": "Discrepancy claims (DSP-...) raised against orders.",
+    "hasSoftDeletes": true,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "dispute_number",
+        "type": "varchar(40)",
+        "nullable": false,
+        "pk": false,
+        "unique": true,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "order_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "orders",
+        "tag": null
+      },
+      {
+        "name": "technician_profile_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "technician_profiles",
+        "tag": null
+      },
+      {
+        "name": "reason_type",
+        "type": "varchar(40)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "description",
+        "type": "text",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "evidence_paths",
+        "type": "json",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "status",
+        "type": "varchar(30)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "admin_resolution_notes",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "resolved_by",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "users",
+        "tag": null
+      },
+      {
+        "name": "resolved_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "deleted_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      }
+    ],
+    "fks": [
+      "orders",
+      "technician_profiles",
+      "users"
+    ],
+    "pendingTags": []
+  },
+  {
+    "name": "notifications",
+    "domain": "System & OTP",
+    "model": "AppNotification",
+    "description": "In-app notifications & HTML email delivery tracking.",
+    "hasSoftDeletes": false,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "user_id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "users",
+        "tag": null
+      },
+      {
+        "name": "event_type",
+        "type": "varchar(60)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "title",
+        "type": "varchar(255)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "message",
+        "type": "text",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "severity",
+        "type": "varchar(20)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "action_url",
+        "type": "varchar(255)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "metadata",
+        "type": "json",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "read_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "email_delivery_status",
+        "type": "varchar(30)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "email_sent_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "email_error",
+        "type": "varchar(500)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      }
+    ],
+    "fks": [
+      "users"
+    ],
+    "pendingTags": []
+  },
+  {
+    "name": "audit_logs",
+    "domain": "System & OTP",
+    "model": "AuditLog",
+    "description": "Immutable security & business action audit trail.",
+    "hasSoftDeletes": false,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "user_id",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "users",
+        "tag": null
+      },
+      {
+        "name": "user_name",
+        "type": "varchar(255)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "user_role",
+        "type": "varchar(30)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "action",
+        "type": "varchar(80)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "module",
+        "type": "varchar(50)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "entity_type",
+        "type": "varchar(80)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "entity_id",
+        "type": "varchar(60)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "description",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "ip_address",
+        "type": "varchar(45)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "user_agent",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "metadata",
+        "type": "json",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      }
+    ],
+    "fks": [
+      "users"
+    ],
+    "pendingTags": []
+  },
+  {
+    "name": "settings",
+    "domain": "System & OTP",
+    "model": "Setting",
+    "description": "Runtime key/value configuration (company, GST, prefixes, theme).",
+    "hasSoftDeletes": false,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "key",
+        "type": "varchar(100)",
+        "nullable": false,
+        "pk": false,
+        "unique": true,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "group",
+        "type": "varchar(50)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "value",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "type",
+        "type": "varchar(20)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "label",
+        "type": "varchar(120)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "description",
+        "type": "text",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "is_public",
+        "type": "boolean",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "updated_by",
+        "type": "bigint unsigned",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": "users",
+        "tag": null
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      }
+    ],
+    "fks": [
+      "users"
+    ],
+    "pendingTags": []
+  },
+  {
+    "name": "otp_verifications",
+    "domain": "System & OTP",
+    "model": "OtpVerification",
+    "description": "Hashed 6-digit OTP records, attempts, cooldowns & tokens.",
+    "hasSoftDeletes": false,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint unsigned",
+        "nullable": false,
+        "pk": true,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "mobile",
+        "type": "varchar(20)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "purpose",
+        "type": "varchar(40)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "otp_hash",
+        "type": "varchar(255)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "expires_at",
+        "type": "timestamp",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "attempts",
+        "type": "tinyint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "max_attempts",
+        "type": "tinyint unsigned",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "resend_available_at",
+        "type": "timestamp",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "verified_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": true,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "verification_token_hash",
+        "type": "varchar(255)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "verification_token_expires_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "consumed_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "provider",
+        "type": "varchar(40)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "delivery_status",
+        "type": "varchar(30)",
+        "nullable": false,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "ip_address",
+        "type": "varchar(45)",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "pk": false,
+        "unique": false,
+        "index": false,
+        "fk": null,
+        "tag": null
+      }
+    ],
+    "fks": [],
+    "pendingTags": []
+  }
+]

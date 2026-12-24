@@ -116,82 +116,86 @@ export function HowItWorksSection() {
     const cardsHeader = cardsHeaderRef.current;
     if (!section || !heroTitle || !cardsHeader) return undefined;
 
-    const mm = gsap.matchMedia();
+    const ctx = gsap.context(() => {
+      const mm = gsap.matchMedia();
 
-    mm.add('(min-width: 1024px) and (prefers-reduced-motion: no-preference)', () => {
-      const cards = cardRefs.current.filter(Boolean) as HTMLDivElement[];
-      if (cards.length === 0) return undefined;
+      mm.add('(min-width: 1024px) and (prefers-reduced-motion: no-preference)', () => {
+        const cards = cardRefs.current.filter(Boolean) as HTMLDivElement[];
+        if (cards.length === 0) return undefined;
 
-      // Initial state: giant centered heading dominates; cards stay hidden well below
-      gsap.set(heroTitle, { x: 0, scale: 1, opacity: 1 });
-      gsap.set(cardsHeader, { opacity: 0, y: 26 });
-      gsap.set(cards, { y: '92vh', opacity: 0, scale: 0.92, rotateX: 16, rotateY: -10 });
-      if (progressBarRef.current) gsap.set(progressBarRef.current, { scaleX: 0, transformOrigin: 'left center' });
+        // Initial state: giant centered heading dominates; cards stay hidden well below
+        gsap.set(heroTitle, { x: 0, scale: 1, opacity: 1 });
+        gsap.set(cardsHeader, { opacity: 0, y: 26 });
+        gsap.set(cards, { y: '92vh', opacity: 0, scale: 0.92, rotateX: 16, rotateY: -10 });
+        if (progressBarRef.current) gsap.set(progressBarRef.current, { scaleX: 0, transformOrigin: 'left center' });
 
-      const tl = gsap.timeline({
-        scrollTrigger: {
-          trigger: section,
-          start: 'top top',
-          end: '+=1950',
-          pin: true,
-          scrub: 0.65,
-          anticipatePin: 1,
-          invalidateOnRefresh: true,
-        },
-      });
-
-      if (progressBarRef.current) {
-        tl.to(progressBarRef.current, { scaleX: 1, ease: 'none', duration: 2.65 }, 0);
-      }
-
-      // Phase 1 (preserved): Centered giant heading glides LEFT, shrinks, and clears completely
-      tl.to(
-        heroTitle,
-        {
-          x: '-64vw',
-          scale: 0.56,
-          opacity: 0,
-          duration: 1.0,
-          ease: 'power2.inOut',
-        },
-        0.05,
-      );
-
-      // Phase 2: Only AFTER the heading clears center, bring in compact header & staggered 3D cards
-      tl.to(cardsHeader, { opacity: 1, y: 0, duration: 0.45, ease: 'power2.out' }, 0.98);
-
-      cards.forEach((card, i) => {
-        tl.to(
-          card,
-          {
-            y: 0,
-            opacity: 1,
-            scale: 1,
-            rotateX: 0,
-            rotateY: 0,
-            duration: 0.72,
-            ease: 'power3.out',
+        const tl = gsap.timeline({
+          scrollTrigger: {
+            trigger: section,
+            start: 'top top',
+            end: '+=1950',
+            pin: true,
+            scrub: 0.65,
+            anticipatePin: 1,
+            invalidateOnRefresh: true,
           },
-          1.02 + i * 0.14,
+        });
+
+        if (progressBarRef.current) {
+          tl.to(progressBarRef.current, { scaleX: 1, ease: 'none', duration: 2.65 }, 0);
+        }
+
+        // Phase 1 (preserved): Centered giant heading glides LEFT, shrinks, and clears completely
+        tl.to(
+          heroTitle,
+          {
+            x: '-64vw',
+            scale: 0.56,
+            opacity: 0,
+            duration: 1.0,
+            ease: 'power2.inOut',
+          },
+          0.05,
         );
+
+        // Phase 2: Only AFTER the heading clears center, bring in compact header & staggered 3D cards
+        tl.to(cardsHeader, { opacity: 1, y: 0, duration: 0.45, ease: 'power2.out' }, 0.98);
+
+        cards.forEach((card, i) => {
+          tl.to(
+            card,
+            {
+              y: 0,
+              opacity: 1,
+              scale: 1,
+              rotateX: 0,
+              rotateY: 0,
+              duration: 0.72,
+              ease: 'power3.out',
+            },
+            1.02 + i * 0.14,
+          );
+        });
+
+        // Short hold so users can admire & hover-flip cards comfortably before unpinning
+        tl.to({}, { duration: 0.42 });
+
+        return () => {
+          tl.kill();
+        };
       });
 
-      // Short hold so users can admire & hover-flip cards comfortably before unpinning
-      tl.to({}, { duration: 0.42 });
+      // Mobile & reduced-motion: readable directly, zero pinning or hidden cards
+      mm.add('(max-width: 1023px), (prefers-reduced-motion: reduce)', () => {
+        const cards = cardRefs.current.filter(Boolean) as HTMLDivElement[];
+        gsap.set(cards, { y: 0, opacity: 1, scale: 1, rotateX: 0, rotateY: 0 });
+        gsap.set(cardsHeader, { opacity: 1, y: 0 });
+      });
 
-      return () => {
-        tl.kill();
-      };
-    });
+      return () => mm.revert();
+    }, section);
 
-    // Mobile & reduced-motion: readable directly, zero pinning or hidden cards
-    mm.add('(max-width: 1023px), (prefers-reduced-motion: reduce)', () => {
-      const cards = cardRefs.current.filter(Boolean) as HTMLDivElement[];
-      gsap.set(cards, { y: 0, opacity: 1, scale: 1, rotateX: 0, rotateY: 0 });
-      gsap.set(cardsHeader, { opacity: 1, y: 0 });
-    });
-
-    return () => mm.revert();
+    return () => ctx.revert();
   }, []);
 
   return (

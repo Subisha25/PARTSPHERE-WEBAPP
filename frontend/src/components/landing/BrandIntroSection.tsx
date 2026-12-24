@@ -38,56 +38,60 @@ export function BrandIntroSection() {
     const section = sectionRef.current;
     if (!section) return undefined;
 
-    const mm = gsap.matchMedia();
+    const ctx = gsap.context(() => {
+      const mm = gsap.matchMedia();
 
-    mm.add('(min-width: 1024px) and (prefers-reduced-motion: no-preference)', () => {
-      const lines = lineRefs.current.filter(Boolean) as HTMLParagraphElement[];
-      if (lines.length === 0) return undefined;
+      mm.add('(min-width: 1024px) and (prefers-reduced-motion: no-preference)', () => {
+        const lines = lineRefs.current.filter(Boolean) as HTMLParagraphElement[];
+        if (lines.length === 0) return undefined;
 
-      // Start line 0 crisp & ready, subsequent lines softly veiled (never invisible empty blank!)
-      gsap.set(lines, { opacity: (i: number) => (i === 0 ? 1 : 0.16), y: (i: number) => (i === 0 ? 0 : 18) });
-      if (primaryImgRef.current) gsap.set(primaryImgRef.current, { yPercent: -6, scale: 1.12 });
-      if (insetCardRef.current) gsap.set(insetCardRef.current, { y: 36 });
+        // Start line 0 crisp & ready, subsequent lines softly veiled (never invisible empty blank!)
+        gsap.set(lines, { opacity: (i: number) => (i === 0 ? 1 : 0.16), y: (i: number) => (i === 0 ? 0 : 18) });
+        if (primaryImgRef.current) gsap.set(primaryImgRef.current, { yPercent: -6, scale: 1.12 });
+        if (insetCardRef.current) gsap.set(insetCardRef.current, { y: 36 });
 
-      const tl = gsap.timeline({
-        scrollTrigger: {
-          trigger: section,
-          start: 'top top',
-          end: '+=1450',
-          pin: true,
-          scrub: 0.65,
-          anticipatePin: 1,
-          invalidateOnRefresh: true,
-        },
+        const tl = gsap.timeline({
+          scrollTrigger: {
+            trigger: section,
+            start: 'top top',
+            end: '+=1450',
+            pin: true,
+            scrub: 0.65,
+            anticipatePin: 1,
+            invalidateOnRefresh: true,
+          },
+        });
+
+        // Slow progressive line-by-line reveal with gentle natural transition of prior lines
+        lines.forEach((line, i) => {
+          if (i === 0) return;
+          const startAt = (i - 1) * 0.55 + 0.18;
+          tl.to(lines[i - 1], { opacity: 0.58, y: -2, duration: 0.45, ease: 'power1.out' }, startAt);
+          tl.to(line, { opacity: 1, y: 0, duration: 0.55, ease: 'power2.out' }, startAt);
+        });
+
+        // Separate parallax motion on primary warehouse image & floating inspection card
+        if (primaryImgRef.current) {
+          tl.to(primaryImgRef.current, { yPercent: 6, scale: 1.15, ease: 'none', duration: lines.length * 0.55 }, 0);
+        }
+        if (insetCardRef.current) {
+          tl.to(insetCardRef.current, { y: -32, ease: 'none', duration: lines.length * 0.55 }, 0);
+        }
+
+        return () => {
+          tl.kill();
+        };
       });
 
-      // Slow progressive line-by-line reveal with gentle natural transition of prior lines
-      lines.forEach((line, i) => {
-        if (i === 0) return;
-        const startAt = (i - 1) * 0.55 + 0.18;
-        tl.to(lines[i - 1], { opacity: 0.58, y: -2, duration: 0.45, ease: 'power1.out' }, startAt);
-        tl.to(line, { opacity: 1, y: 0, duration: 0.55, ease: 'power2.out' }, startAt);
+      mm.add('(max-width: 1023px), (prefers-reduced-motion: reduce)', () => {
+        const lines = lineRefs.current.filter(Boolean) as HTMLParagraphElement[];
+        gsap.set(lines, { opacity: 1, y: 0 });
       });
 
-      // Separate parallax motion on primary warehouse image & floating inspection card
-      if (primaryImgRef.current) {
-        tl.to(primaryImgRef.current, { yPercent: 6, scale: 1.15, ease: 'none', duration: lines.length * 0.55 }, 0);
-      }
-      if (insetCardRef.current) {
-        tl.to(insetCardRef.current, { y: -32, ease: 'none', duration: lines.length * 0.55 }, 0);
-      }
+      return () => mm.revert();
+    }, section);
 
-      return () => {
-        tl.kill();
-      };
-    });
-
-    mm.add('(max-width: 1023px), (prefers-reduced-motion: reduce)', () => {
-      const lines = lineRefs.current.filter(Boolean) as HTMLParagraphElement[];
-      gsap.set(lines, { opacity: 1, y: 0 });
-    });
-
-    return () => mm.revert();
+    return () => ctx.revert();
   }, []);
 
   return (

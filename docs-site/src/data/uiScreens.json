@@ -1,0 +1,372 @@
+[
+  {
+    "num": 1,
+    "group": "Public",
+    "fileAndRoute": "LandingPage.tsx<br/>/",
+    "roles": "Public",
+    "purpose": "Marketing website assembling 10 active sections + animations.",
+    "actions": "Nav anchors, 3D flip cards, accordion, Canvas ripples. CTAs: Get Started (/register), Register as a Supplier (/supplier-register), Sign In (/login).",
+    "apis": "None",
+    "notes": "HERO_VIDEO_URL & WORKFLOW_VIDEO_URL are null."
+  },
+  {
+    "num": 2,
+    "group": "Public",
+    "fileAndRoute": "LoginPage.tsx<br/>/login",
+    "roles": "Public",
+    "purpose": "Split-screen sign-in card with automotive hero panel.",
+    "actions": "email (email), password (min 6). Button: Sign In. Links: /, /register, /vendor-register.",
+    "apis": "POST /auth/login",
+    "notes": "min(6) weaker than registration min(8); duplicate password toggle; legacy automotive copy."
+  },
+  {
+    "num": 3,
+    "group": "Public",
+    "fileAndRoute": "ActivateAccountPage.tsx<br/>/activate-account?token=...",
+    "roles": "Public",
+    "purpose": "Set password via email activation link.",
+    "actions": "email (disabled), password (min 8 + upper/lower/digit), confirmPassword. Button: Activate Account.",
+    "apis": "GET /auth/activation/{token}, POST /auth/activate",
+    "notes": "Redirect link to /login."
+  },
+  {
+    "num": 4,
+    "group": "Public",
+    "fileAndRoute": "TechnicianRegisterPage.tsx<br/>/register",
+    "roles": "Public",
+    "purpose": "4-step wizard: (1) Mobile/OTP, (2) Workshop & Map, (3) 5 Mandatory Docs & Selfie, (4) Confirmation.",
+    "actions": "Step 1: mobile, otpCode. Step 2: name, email, password, password_confirmation, workshop_name, workshop_address, city, district, state (INDIAN_STATES_AND_UTS), pincode, years_of_experience, gstin?, business_details?, LocationPicker. Step 3: LIVE_SELFIE (camera-only), WORKSHOP_FRONT, VISITING_CARD, IDENTITY_PROOF, ADDRESS_PROOF.",
+    "apis": "GET /auth/registration-config, POST /otp/send, POST /otp/verify, POST /auth/register-technician, POST /technician/documents, POST /technician/verification/submit",
+    "notes": "Shows dev_otp when local dev mode active. Remove & Replace clears local state only (no DELETE API)."
+  },
+  {
+    "num": 5,
+    "group": "Public",
+    "fileAndRoute": "VendorRegisterPage.tsx<br/>/vendor-register, /supplier-register",
+    "roles": "Public",
+    "purpose": "3-field public supplier application (no login created).",
+    "actions": "full_name, email, mobile. Button: Submit Registration. Displays vendor_code.",
+    "apis": "POST /suppliers/register",
+    "notes": "Links to / and /register."
+  },
+  {
+    "num": 6,
+    "group": "Technician",
+    "fileAndRoute": "TechnicianDashboardPage.tsx<br/>/technician/dashboard",
+    "roles": "Technician",
+    "purpose": "Verification status alert, 5 KPI cards, Recent Notifications list.",
+    "actions": "Button: Refresh.",
+    "apis": "GET /technician/dashboard",
+    "notes": "KPI cards & notifications are non-clickable."
+  },
+  {
+    "num": 7,
+    "group": "Technician",
+    "fileAndRoute": "TechnicianVerificationPage.tsx<br/>/technician/verification",
+    "roles": "Technician",
+    "purpose": "Status banner, 5-doc checklist, LiveCameraCapture, DocumentPreviewModal, history log.",
+    "actions": "File upload / camera capture per doc type. Buttons: Refresh, View, Camera, Submit/Resubmit for Review.",
+    "apis": "GET /technician/verification, POST /technician/documents, POST /technician/verification/submit, GET /technician/documents/{id}/file",
+    "notes": "Also calls refreshUser()."
+  },
+  {
+    "num": 8,
+    "group": "Technician",
+    "fileAndRoute": "TechnicianRequestsPage.tsx<br/>/technician/parts-requests",
+    "roles": "Technician",
+    "purpose": "DataTable + New Request multi-item modal (xl).",
+    "actions": "Dynamic items[]: SearchableSelect (allowCustom) for category_name, subcategory_name, part_name; part_number, brand, model_type, required_quantity, condition_preference, expected_budget, description, mandatory referenceImage, optional up to 5 additionalImages. Shared: contact_name, contact_mobile, urgency, delivery_address, remarks.",
+    "apis": "GET /categories/tree, GET /technician/catalogue/active, GET /technician/parts-requests, POST /technician/parts-requests, POST .../items/{item}/photo",
+    "notes": "Photos uploaded sequentially post-create (non-atomic). No detail/photo viewer for submitted requests."
+  },
+  {
+    "num": 9,
+    "group": "Technician",
+    "fileAndRoute": "TechnicianQuotationsPage.tsx<br/>/technician/quotations (not in sidebar)",
+    "roles": "Technician",
+    "purpose": "DataTable showing revision, vehicle/request, total, validity, status, order #.",
+    "actions": "Buttons on SENT/REVISED: Accept, Revise, Decline.",
+    "apis": "GET /technician/quotations, POST /technician/quotations/{id}/respond",
+    "notes": "No line-item breakdown modal or notes input for revise/decline."
+  },
+  {
+    "num": 10,
+    "group": "Technician",
+    "fileAndRoute": "TechnicianOrdersPage.tsx<br/>/technician/orders, /technician/payments, /technician/deliveries",
+    "roles": "Technician",
+    "purpose": "DataTable + 3 modals: Submit Payment, Confirm Delivery, Discrepancy Claim.",
+    "actions": "Payment: payment_method, transaction_reference, payment_date, amount, optional screenshot. Delivery: evidence_type, FileUpload (50 MB), quantity_ok, condition_ok. Claim: reason_type, description. Buttons: PDF downloads, Submit Payment, Confirm Delivery, Claim.",
+    "apis": "GET /technician/orders, GET /invoices/{id}/pdf, POST /technician/orders/{id}/payments, POST .../delivery-evidence, POST .../confirm-delivery, POST .../disputes",
+    "notes": "All 3 routes render identically without filtering. technician_notes sent with no input rendered."
+  },
+  {
+    "num": 11,
+    "group": "Technician",
+    "fileAndRoute": "TechnicianDisputesPage.tsx<br/>/technician/disputes",
+    "roles": "Technician",
+    "purpose": "Read-only DataTable of own claims.",
+    "actions": "Button: Refresh.",
+    "apis": "GET /technician/disputes",
+    "notes": "No detail/evidence viewer."
+  },
+  {
+    "num": 12,
+    "group": "Super Admin",
+    "fileAndRoute": "AdminDashboardPage.tsx<br/>/admin/dashboard",
+    "roles": "Super Admin",
+    "purpose": "16 clickable KPI cards, 2 Recharts BarCharts (Stock Ownership Split, Parts Request Pipeline), 8 recent audit logs, system card.",
+    "actions": "Button: Refresh. Passes sidebar badge counts to AppLayout.",
+    "apis": "GET /admin/dashboard",
+    "notes": "Retains minor Phase 1 copy (\"Foundation Status\")."
+  },
+  {
+    "num": 13,
+    "group": "Super Admin",
+    "fileAndRoute": "AdminReportsPage.tsx<br/>/admin/reports",
+    "roles": "Super Admin",
+    "purpose": "Filter card + dynamic-column DataTable.",
+    "actions": "type (12 options), from, to, search. Buttons: Run Report, Export CSV.",
+    "apis": "GET /admin/reports/{type} (?export=csv)",
+    "notes": "Date/search require clicking Run Report."
+  },
+  {
+    "num": 14,
+    "group": "Super Admin",
+    "fileAndRoute": "AdminTechniciansPage.tsx<br/>/admin/technicians, /admin/technician-verifications",
+    "roles": "Super Admin",
+    "purpose": "Tabs (All, Pending Queue, Verified, Rejected, Suspended), searchable paginated DataTable.",
+    "actions": "Row click / Review → /admin/technicians/{id}.",
+    "apis": "GET /admin/technicians, GET /admin/technicians/pending",
+    "notes": "Passes pending_verifications badge."
+  },
+  {
+    "num": 15,
+    "group": "Super Admin",
+    "fileAndRoute": "AdminTechnicianDetailPage.tsx<br/>/admin/technicians/:id",
+    "roles": "Super Admin",
+    "purpose": "Status action bar, workshop & summary cards, 5-doc inline thumbnails + DocumentPreviewModal, history log, 2 review modals.",
+    "actions": "Doc Review: review_status, review_notes. Status: reason, admin_notes.",
+    "apis": "GET /admin/technicians/{id}, GET .../documents/{docId}/file, POST .../review, POST .../status",
+    "notes": "Does not display map coordinates. Labels mobile \"OTP Verified\" regardless of deferred mode."
+  },
+  {
+    "num": 16,
+    "group": "Super Admin",
+    "fileAndRoute": "AdminVendorsPage.tsx<br/>/admin/suppliers, /admin/supplier-verifications (+ legacy redirects)",
+    "roles": "Super Admin",
+    "purpose": "Tabs (All, Pending Applications, Verified, Rejected, Inactive), DataTable, Add Supplier modal, Verify Supplier modal.",
+    "actions": "Add: full_name, shop_name, mobile, email, city, state, pincode, address, products_supplied. Verify: address, file inputs (supplier_photo, business_proof, shop_photo), has_shop toggle → shop_name, shop_details, notes.",
+    "apis": "GET /admin/vendors, POST /admin/vendors, POST /admin/vendors/{id}/verify-details",
+    "notes": "status state doesn't reset when switching routes without unmount."
+  },
+  {
+    "num": 17,
+    "group": "Super Admin",
+    "fileAndRoute": "AdminSupplierDetailPage.tsx<br/>/admin/suppliers/:id, /admin/vendors/:id",
+    "roles": "Super Admin",
+    "purpose": "5 KPI cards, supplier info, inline doc preview grid, searchable Parts Supplied table, Stock History, Related Orders.",
+    "actions": "Links to /admin/suppliers & /admin/orders/{id}.",
+    "apis": "GET /admin/vendors/{id}, GET .../documents/{docId}/file",
+    "notes": "No full-screen download modal for docs."
+  },
+  {
+    "num": 18,
+    "group": "Super Admin",
+    "fileAndRoute": "SpherePartsPage.tsx<br/>/admin/sphere-parts, /admin/parts",
+    "roles": "Super Admin",
+    "purpose": "Stock tabs (?tab=), DataTable + Prev/Next, Add/Edit modal (xl), Details modal, Adjust Stock modal, Excel Bulk Import modal.",
+    "actions": "Add/Edit: name, category_name (inline create), subcategory_name (inline create), part_source, vendor_id, part_number, brand, compatible_equipment, description, condition_type, available_quantity, unit, selling_price, purchase_price, gst_rate, min_stock_alert, 1–10 images. Adjust: mode, quantity, unit_cost, reason. Import: template/preview/confirm.",
+    "apis": "/admin/category-tree, /admin/vendors, /admin/sphere-parts*, /admin/categories-main, /admin/subcategories, /admin/sphere-parts/import/*",
+    "notes": "model_type, warranty_details, storage_location in state without inputs. Icon buttons lack aria-label."
+  },
+  {
+    "num": 19,
+    "group": "Super Admin",
+    "fileAndRoute": "AdminCategoriesPage.tsx<br/>/admin/categories",
+    "roles": "Super Admin",
+    "purpose": "DataTable + Add/Edit modal.",
+    "actions": "name, description. Actions: Edit, Toggle active.",
+    "apis": "/admin/categories-main, PUT /admin/categories/{id}, POST .../toggle",
+    "notes": "Clean CRUD UI."
+  },
+  {
+    "num": 20,
+    "group": "Super Admin",
+    "fileAndRoute": "AdminSubcategoriesPage.tsx<br/>/admin/subcategories",
+    "roles": "Super Admin",
+    "purpose": "DataTable with parent filter + Add/Edit modal.",
+    "actions": "parent_id, name, description. Actions: Edit, Toggle active.",
+    "apis": "/admin/categories-main, /admin/subcategories, PUT /admin/categories/{id}, POST .../toggle",
+    "notes": "Clean CRUD UI."
+  },
+  {
+    "num": 21,
+    "group": "Super Admin",
+    "fileAndRoute": "AdminCataloguePage.tsx<br/>/admin/vehicle-brands, /admin/vehicle-models, /admin/vehicle-variants, /admin/compatibilities",
+    "roles": "Super Admin",
+    "purpose": "Legacy 5-tab vehicle catalogue + Add modal.",
+    "actions": "Dynamic form per tab (brands, models, variants, compatibilities, unlinked parts).",
+    "apis": "/admin/categories, /admin/vehicle-*, /admin/parts, /admin/compatibilities",
+    "notes": "DELETE /compatibilities/{id} lacks confirm dialog; all 6 GETs fire on every search keystroke."
+  },
+  {
+    "num": 22,
+    "group": "Super Admin",
+    "fileAndRoute": "AdminInventoryPage.tsx<br/>/admin/warehouse-inventory, /admin/supplier-stock",
+    "roles": "Super Admin",
+    "purpose": "3 tabs (SUPER_ADMIN_WAREHOUSE_STOCK, VENDOR_AVAILABLE_STOCK, Movement Ledger) + 3 modals.",
+    "actions": "Receive Warehouse, Adjust/Damaged, Map Supplier Stock.",
+    "apis": "/admin/inventory/*, /admin/parts?per_page=100, /admin/vendors?per_page=100",
+    "notes": "Raw enum names shown as tab labels; refs capped at 100."
+  },
+  {
+    "num": 23,
+    "group": "Super Admin",
+    "fileAndRoute": "AdminRequestsPage.tsx<br/>/admin/parts-requests",
+    "roles": "Super Admin",
+    "purpose": "DataTable + Prepare Quotation modal (xl).",
+    "actions": "Per item: part_id, part_name, quantity, unit_price, gst_rate; plus courier_charges, discount_amount, admin_notes.",
+    "apis": "GET /admin/parts-requests, GET /admin/parts?per_page=100, POST /admin/quotations",
+    "notes": "Auto-defaults unmatched part_id to parts[0].id (risk!). No photo viewer for request images."
+  },
+  {
+    "num": 24,
+    "group": "Super Admin",
+    "fileAndRoute": "AdminQuotationsPage.tsx<br/>/admin/quotations (not in sidebar)",
+    "roles": "Super Admin",
+    "purpose": "Read-only DataTable.",
+    "actions": "Button: Refresh.",
+    "apis": "GET /admin/quotations",
+    "notes": "No detail/revision/publish UI."
+  },
+  {
+    "num": 25,
+    "group": "Super Admin",
+    "fileAndRoute": "AdminProcurementPage.tsx<br/>/admin/procurement, /admin/supplier-purchases",
+    "roles": "Super Admin",
+    "purpose": "DataTable + 3 modals (New PO, Record Payment, Receive & Inspect).",
+    "actions": "Single-item PO creation, vendor payment, receive/accept counts + notes.",
+    "apis": "/admin/procurement*, /admin/vendors?per_page=100, /admin/parts?per_page=100",
+    "notes": "New PO supports only 1 line item. Both routes render identically."
+  },
+  {
+    "num": 26,
+    "group": "Super Admin",
+    "fileAndRoute": "AdminOrdersPage.tsx<br/>/admin/orders",
+    "roles": "Super Admin",
+    "purpose": "DataTable + Packing Evidence modal + Dispatch modal.",
+    "actions": "Packing: evidence_type, FileUpload (50 MB), notes. Dispatch: courier_company, tracking_number, dispatch_date, estimated_delivery_date, notes.",
+    "apis": "GET /admin/orders, GET /invoices/{id}/pdf, POST .../packing-evidence, POST .../dispatch",
+    "notes": "Hardcodes all 4 packing verification checkboxes to 1 without UI toggles."
+  },
+  {
+    "num": 27,
+    "group": "Super Admin",
+    "fileAndRoute": "AdminOrderDetailPage.tsx<br/>/admin/orders/:id",
+    "roles": "Super Admin",
+    "purpose": "Full order view: Technician, Supplier(s), Totals/Invoices, Ordered Parts table, Payments, Shipment, Packing/Delivery Evidence (AuthMediaPreview), Disputes, Timeline.",
+    "actions": "PDF downloads (?download=1), links to /admin/orders & /admin/suppliers/{id}.",
+    "apis": "GET /admin/orders/{id}, GET /invoices/{id}/pdf?download=1, GET /admin/sphere-parts/{p}/images/{img}, GET /packing-evidence/{id}/file, GET /delivery-evidence/{id}/file",
+    "notes": "AuthMediaPreview stays loading on fetch error; discount_amount hidden."
+  },
+  {
+    "num": 28,
+    "group": "Super Admin",
+    "fileAndRoute": "AdminPaymentsPage.tsx<br/>/admin/payments (not in sidebar)",
+    "roles": "Super Admin",
+    "purpose": "DataTable + Verify/Reject modal.",
+    "actions": "bank_statement_reference, notes.",
+    "apis": "GET /admin/payments, POST /admin/payments/{id}/verify",
+    "notes": "No receipt screenshot preview; HTML required ignored on button onClick."
+  },
+  {
+    "num": 29,
+    "group": "Super Admin",
+    "fileAndRoute": "AdminInvoicesPage.tsx<br/>/admin/invoices, /admin/proforma-invoices, /admin/final-invoices",
+    "roles": "Super Admin",
+    "purpose": "Filter tabs (All, Proforma, Final) + DataTable.",
+    "actions": "PDF download button per invoice.",
+    "apis": "GET /admin/invoices, GET /invoices/{id}/pdf",
+    "notes": "filter doesn't re-sync on route prop change."
+  },
+  {
+    "num": 30,
+    "group": "Super Admin",
+    "fileAndRoute": "AdminFulfilmentPage.tsx<br/>/admin/packing-evidence, /admin/shipments, /admin/delivery-evidence",
+    "roles": "Super Admin",
+    "purpose": "Read-only DataTable.",
+    "actions": "Button: Refresh.",
+    "apis": "GET /admin/packing-evidence, /admin/shipments, /admin/delivery-evidence",
+    "notes": "No media preview or shipment update UI."
+  },
+  {
+    "num": 31,
+    "group": "Super Admin",
+    "fileAndRoute": "AdminDisputesPage.tsx<br/>/admin/disputes",
+    "roles": "Super Admin",
+    "purpose": "DataTable + Resolve modal.",
+    "actions": "status, admin_resolution_notes (min 5).",
+    "apis": "GET /admin/disputes, POST /admin/disputes/{id}/resolve",
+    "notes": "No dispute evidence viewer or order link."
+  },
+  {
+    "num": 32,
+    "group": "Super Admin",
+    "fileAndRoute": "AuditLogsPage.tsx<br/>/admin/audit-logs",
+    "roles": "Super Admin",
+    "purpose": "Searchable, module-filtered, paginated DataTable.",
+    "actions": "Module dropdown (auth, settings, technicians, vendors, inventory, payments).",
+    "apis": "GET /admin/audit-logs",
+    "notes": "Module dropdown omits newer modules (catalogue, requests, quotations, procurement, fulfilment, disputes, suppliers, profile)."
+  },
+  {
+    "num": 33,
+    "group": "Shared",
+    "fileAndRoute": "ProfilePage.tsx<br/>/admin/profile, /technician/profile",
+    "roles": "Both",
+    "purpose": "Photo card, Profile Details card, Change Password (#change-password), Active Sessions, Security History.",
+    "actions": "Avatar upload/delete, name, mobile, email, conditional current_password; password change; Sign out others confirm modal.",
+    "apis": "GET/PUT /profile, POST/DELETE/GET /profile/photo, POST /profile/change-password, GET /profile/security, POST /profile/logout-others",
+    "notes": "Client password check checks length & match only (not upper/lower/digit)."
+  },
+  {
+    "num": 34,
+    "group": "Shared",
+    "fileAndRoute": "SettingsPage.tsx<br/>/admin/settings",
+    "roles": "SUPER_ADMIN",
+    "purpose": "Theme Settings: primary & accent color pickers, 4 presets, Live Preview.",
+    "actions": "primary_color, accent_color (^#[0-9A-Fa-f]{6}$). Buttons: Reset Default, Save Theme.",
+    "apis": "PUT /admin/theme",
+    "notes": "Limited visual effect due to hardcoded Tailwind hex classes across components."
+  },
+  {
+    "num": 35,
+    "group": "Unrouted",
+    "fileAndRoute": "DesignSystemPage.tsx",
+    "roles": "UNROUTED",
+    "purpose": "Internal UI swatch/component showcase (no API calls).",
+    "actions": "None (not routed in App.tsx)",
+    "apis": "Legacy / Superseded",
+    "notes": "UNROUTED"
+  },
+  {
+    "num": 36,
+    "group": "Unrouted",
+    "fileAndRoute": "ModulePlaceholderPage.tsx",
+    "roles": "UNROUTED",
+    "purpose": "Legacy Phase 1 placeholder hitting GET /admin/module-status/{moduleKey}.",
+    "actions": "None (not routed in App.tsx)",
+    "apis": "Legacy / Superseded",
+    "notes": "UNROUTED"
+  },
+  {
+    "num": 37,
+    "group": "Unrouted",
+    "fileAndRoute": "NotificationsPage.tsx",
+    "roles": "UNROUTED",
+    "purpose": "Full-page notifications list calling /notifications*; superseded by AppLayout header bell dropdown.",
+    "actions": "None (not routed in App.tsx)",
+    "apis": "Legacy / Superseded",
+    "notes": "UNROUTED"
+  }
+]

@@ -260,3 +260,36 @@ input[type="number"] {
     flex: none;
   }
 }
+
+/* Infinite directional marquees for Platform Reliability / Trust section */
+@keyframes spMarqueeLeft {
+  0% { transform: translateX(0%); }
+  100% { transform: translateX(-50%); }
+}
+@keyframes spMarqueeRight {
+  0% { transform: translateX(-50%); }
+  100% { transform: translateX(0%); }
+}
+.sp-marquee-left {
+  display: flex;
+  width: max-content;
+  animation: spMarqueeLeft 32s linear infinite;
+  will-change: transform;
+}
+.sp-marquee-right {
+  display: flex;
+  width: max-content;
+  animation: spMarqueeRight 36s linear infinite;
+  will-change: transform;
+}
+.sp-marquee-wrap:hover .sp-marquee-left,
+.sp-marquee-wrap:hover .sp-marquee-right {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sp-marquee-left,
+  .sp-marquee-right {
+    animation: none !important;
+  }
+}

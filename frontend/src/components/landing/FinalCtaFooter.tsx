@@ -1,9 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, CheckCircle2, Store } from 'lucide-react';
 import { BrandLogo } from '../layout/BrandLogo';
 import { MagneticButton } from './MotionPrimitives';
 import { SplitCharLine } from './SplitCharLine';
+
+const ClosingScene3D = lazy(() => import('./ClosingScene3D'));
 
 interface Particle {
   ox: number;
@@ -382,13 +384,18 @@ export function FinalCtaFooter() {
           className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_46%,rgba(20,125,114,0.28)_0%,rgba(8,22,28,0.8)_52%,#07151B_100%)] pointer-events-none"
         />
 
+        {/* Subtle 3D Industrial Gyroscopic Core */}
+        <Suspense fallback={null}>
+          <ClosingScene3D containerRef={ctaRef} />
+        </Suspense>
+
         {/* Lusion-inspired interactive particle wave canvas */}
         <InteractiveParticleField containerRef={ctaRef} />
 
         {/* Subtle editorial corner tags */}
         <div aria-hidden="true" className="hidden md:flex absolute top-6 left-8 right-8 justify-between text-[10px] font-mono uppercase tracking-[0.18em] text-[#7D9299] pointer-events-none z-10">
           <span>SPHERE PARTS // B2B SUPPLY</span>
-          <span>INTERACTIVE PARTICLE FIELD</span>
+          <span>3D GYROSCOPIC CORE • PARTICLE FIELD</span>
         </div>
 
         {/* Always-Visible Foreground Content (never trapped at opacity: 0!) */}

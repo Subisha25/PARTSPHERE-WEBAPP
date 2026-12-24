@@ -1,0 +1,186 @@
+[
+  {
+    "capability": "Browse landing page & theme",
+    "public": "Yes",
+    "unverifiedTech": "Yes",
+    "verifiedTech": "Yes",
+    "vendor": "N/A",
+    "superAdmin": "Yes"
+  },
+  {
+    "capability": "Register technician / apply as supplier",
+    "public": "Yes",
+    "unverifiedTech": "—",
+    "verifiedTech": "—",
+    "vendor": "—",
+    "superAdmin": "Create directly"
+  },
+  {
+    "capability": "Activate account via email link",
+    "public": "Yes",
+    "unverifiedTech": "—",
+    "verifiedTech": "—",
+    "vendor": "No",
+    "superAdmin": "—"
+  },
+  {
+    "capability": "Login & receive Sanctum token",
+    "public": "—",
+    "unverifiedTech": "Yes",
+    "verifiedTech": "Yes",
+    "vendor": "Blocked (403)",
+    "superAdmin": "Yes"
+  },
+  {
+    "capability": "Profile, photo, password, sessions",
+    "public": "—",
+    "unverifiedTech": "Own",
+    "verifiedTech": "Own",
+    "vendor": "Blocked",
+    "superAdmin": "Own"
+  },
+  {
+    "capability": "Upload KYC docs & submit",
+    "public": "—",
+    "unverifiedTech": "PENDING/MORE_INFO",
+    "verifiedTech": "Blocked (403)",
+    "vendor": "Blocked",
+    "superAdmin": "—"
+  },
+  {
+    "capability": "Approve/reject/suspend technicians",
+    "public": "—",
+    "unverifiedTech": "No",
+    "verifiedTech": "No",
+    "vendor": "Blocked",
+    "superAdmin": "Yes"
+  },
+  {
+    "capability": "Manage suppliers, visits, vendor docs",
+    "public": "—",
+    "unverifiedTech": "No",
+    "verifiedTech": "No",
+    "vendor": "Blocked",
+    "superAdmin": "Yes"
+  },
+  {
+    "capability": "Manage categories & SPHERE PARTS / bulk import",
+    "public": "—",
+    "unverifiedTech": "No",
+    "verifiedTech": "No",
+    "vendor": "Blocked",
+    "superAdmin": "Yes"
+  },
+  {
+    "capability": "Read active catalogue (no cost/vendor)",
+    "public": "—",
+    "unverifiedTech": "API Yes",
+    "verifiedTech": "Yes",
+    "vendor": "Blocked",
+    "superAdmin": "Full"
+  },
+  {
+    "capability": "Manage warehouse / vendor stock",
+    "public": "—",
+    "unverifiedTech": "No",
+    "verifiedTech": "No",
+    "vendor": "Blocked",
+    "superAdmin": "Yes"
+  },
+  {
+    "capability": "Create/view parts requests",
+    "public": "—",
+    "unverifiedTech": "Blocked (403)",
+    "verifiedTech": "Own",
+    "vendor": "Blocked",
+    "superAdmin": "All"
+  },
+  {
+    "capability": "Create quotations / upload quoted photos",
+    "public": "—",
+    "unverifiedTech": "No",
+    "verifiedTech": "No",
+    "vendor": "Blocked",
+    "superAdmin": "Yes"
+  },
+  {
+    "capability": "Respond to quotations",
+    "public": "—",
+    "unverifiedTech": "Blocked (403)",
+    "verifiedTech": "Own non-draft",
+    "vendor": "Blocked",
+    "superAdmin": "No"
+  },
+  {
+    "capability": "Create/manage POs & vendor payments",
+    "public": "—",
+    "unverifiedTech": "No",
+    "verifiedTech": "No",
+    "vendor": "Blocked",
+    "superAdmin": "Yes"
+  },
+  {
+    "capability": "Submit offline payment",
+    "public": "—",
+    "unverifiedTech": "Blocked (403)",
+    "verifiedTech": "Own",
+    "vendor": "Blocked",
+    "superAdmin": "No"
+  },
+  {
+    "capability": "Verify/reject offline payment",
+    "public": "—",
+    "unverifiedTech": "No",
+    "verifiedTech": "No",
+    "vendor": "Blocked",
+    "superAdmin": "Yes"
+  },
+  {
+    "capability": "Download invoice PDF",
+    "public": "—",
+    "unverifiedTech": "No",
+    "verifiedTech": "Own",
+    "vendor": "Blocked",
+    "superAdmin": "All"
+  },
+  {
+    "capability": "Upload packing evidence & dispatch",
+    "public": "—",
+    "unverifiedTech": "No",
+    "verifiedTech": "No",
+    "vendor": "Blocked",
+    "superAdmin": "Yes"
+  },
+  {
+    "capability": "Upload unboxing evidence & confirm delivery",
+    "public": "—",
+    "unverifiedTech": "Blocked (403)",
+    "verifiedTech": "Own",
+    "vendor": "Blocked",
+    "superAdmin": "No"
+  },
+  {
+    "capability": "Raise dispute",
+    "public": "—",
+    "unverifiedTech": "Blocked (403)",
+    "verifiedTech": "Own",
+    "vendor": "Blocked",
+    "superAdmin": "No"
+  },
+  {
+    "capability": "Resolve dispute",
+    "public": "—",
+    "unverifiedTech": "No",
+    "verifiedTech": "No",
+    "vendor": "Blocked",
+    "superAdmin": "Yes"
+  },
+  {
+    "capability": "Reports, CSV export, audit logs, theme settings",
+    "public": "—",
+    "unverifiedTech": "No",
+    "verifiedTech": "No",
+    "vendor": "Blocked",
+    "superAdmin": "Yes"
+  }
+]
