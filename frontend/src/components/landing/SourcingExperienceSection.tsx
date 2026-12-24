@@ -183,14 +183,18 @@ export function SourcingExperienceSection() {
           img.style.zIndex = i === 0 ? '2' : '0';
         });
 
+        let lastFrameIdx = 0;
         let smoothLean = 0;
+
+        // Ground each sprite's planted sneaker sole to the exact same floor pixel (zero floating hop!)
+        const frameGroundOffsetY = [6, 0, 2, 1];
 
         ScrollTrigger.create({
           trigger: section,
           start: 'top top',
-          end: '+=3000',
+          end: '+=1600',
           pin: true,
-          scrub: 1.05,
+          scrub: 0.25,
           anticipatePin: 1,
           invalidateOnRefresh: true,
           onUpdate: (self) => {
@@ -202,66 +206,58 @@ export function SourcingExperienceSection() {
             const { startX: sX, endX: eX } = getTravel();
             // Move whole train RIGHT -> LEFT smoothly as scroll increases, LEFT -> RIGHT when scrolling back!
             const currentX = sX + (eX - sX) * p;
+            const distancePx = Math.abs(currentX - sX);
             gsap.set(train, { x: currentX });
 
-            // Relaxed, casual 4-frame leg-by-leg walk cycle (6 calm full strides across the screen)
-            // Uses layered smoothstep cross-fade so legs transition silkily with zero flicker or background dip!
-            const phase = p * 24;
-            const baseIdx = ((Math.floor(phase) % 4) + 4) % 4;
-            const nextIdx = (baseIdx + 1) % 4;
-            const frac = phase - Math.floor(phase);
-            const rawT = Math.max(0, Math.min(1, (frac - 0.62) / 0.38));
-            const blend = rawT * rawT * (3 - 2 * rawT);
+            // Brisk, energetic human walking cadence (~135px per full 2-step cycle)
+            const strideLenPx = 135;
+            const phase = (distancePx / strideLenPx) * 4;
+            const frameIdx = ((Math.floor(phase) % 4) + 4) % 4;
 
-            robotFrameRefs.current.forEach((img, i) => {
-              if (!img) return;
-              if (i === baseIdx) {
-                img.style.opacity = '1';
-                img.style.zIndex = '1';
-              } else if (i === nextIdx && blend > 0.001) {
-                img.style.opacity = blend.toFixed(3);
-                img.style.zIndex = '2';
-              } else {
-                img.style.opacity = '0';
-                img.style.zIndex = '0';
-              }
-            });
+            // Razor-sharp frame swap (zero blurry double-leg ghosting!)
+            if (frameIdx !== lastFrameIdx) {
+              robotFrameRefs.current.forEach((img, i) => {
+                if (!img) return;
+                img.style.opacity = i === frameIdx ? '1' : '0';
+                img.style.zIndex = i === frameIdx ? '2' : '0';
+              });
+              lastFrameIdx = frameIdx;
+            }
 
-            // Casual, natural relaxed posture: gentle damped lean + subtle head-level breathing rise
-            const targetLean = delta > 0.00015 ? -1.1 : delta < -0.00015 ? 1.2 : 0;
-            smoothLean += (targetLean - smoothLean) * 0.14;
-            const strideSway = Math.sin(phase * Math.PI * 0.5) * 0.7;
-            const casualBob = -Math.sin(frac * Math.PI) * 2.5;
+            // Grounded natural human posture: subtle forward lean when pulling LEFT, slight recovery when reversing
+            const targetLean = delta > 0.00015 ? -1.4 : delta < -0.00015 ? 1.4 : 0;
+            smoothLean += (targetLean - smoothLean) * 0.2;
+            const headSettle = frameGroundOffsetY[frameIdx] * 0.35; // gentle natural human rise/fall
             gsap.set(robotWrap, {
-              y: casualBob,
-              rotate: smoothLean + strideSway,
+              y: headSettle,
+              rotate: smoothLean,
               transformOrigin: '48% 96%',
             });
 
-            // Soft contact shadow subtly breathes with each casual step
+            // Floor contact shadow tracks planted vs passing foot cleanly
             if (shadowRef.current) {
-              const lift = Math.sin(frac * Math.PI);
+              const isPassing = frameIdx === 1 || frameIdx === 3;
               gsap.set(shadowRef.current, {
-                scaleX: 0.96 - lift * 0.1,
-                opacity: 0.48 - lift * 0.12,
+                scaleX: isPassing ? 0.88 : 1.0,
+                opacity: isPassing ? 0.42 : 0.56,
               });
             }
 
-            // Very calm rolling glide on the pulled cards
+            // Smooth, heavy rolling glide on cards (no jerky bounce)
             cardRefs.current.forEach((card, i) => {
               if (!card) return;
-              const jolt = Math.sin(phase * Math.PI * 0.5 + i * 0.7) * 0.9;
+              const jolt = Math.sin(phase * Math.PI * 0.5 + i * 0.65) * 0.65;
               gsap.set(card, { y: jolt });
             });
 
-            // Spin trolley wheels gently and naturally (counter-clockwise moving LEFT, clockwise reversing RIGHT)
-            const wheelDeg = -p * 1080;
+            // Distance-locked trolley wheel rotation (counter-clockwise moving LEFT, clockwise moving RIGHT)
+            const wheelDeg = -(distancePx / 95) * 360;
             wheelRefs.current.forEach((w) => {
               if (w) gsap.set(w, { rotate: wheelDeg });
             });
 
-            // Braided rope dashes glide smoothly left with the pull
-            const dashOffset = p * 220;
+            // Braided rope dashes glide locked to actual distance travelled
+            const dashOffset = distancePx * 0.2;
             ropeRefs.current.forEach((r) => {
               if (r) r.setAttribute('stroke-dashoffset', `${dashOffset}`);
             });
@@ -276,7 +272,7 @@ export function SourcingExperienceSection() {
             if (Math.abs(delta) > 0.0002) {
               setDirection(delta > 0 ? 'forward' : 'backward');
               if (idleTimerRef.current) window.clearTimeout(idleTimerRef.current);
-              idleTimerRef.current = window.setTimeout(() => setDirection('idle'), 300);
+              idleTimerRef.current = window.setTimeout(() => setDirection('idle'), 240);
             }
           },
         });
@@ -385,27 +381,32 @@ export function SourcingExperienceSection() {
               className="pointer-events-none absolute left-[37px] bottom-[3px] z-20 h-2.5 w-[138px] rounded-full bg-black/60 blur-[5px]"
             />
 
-            {[0, 1, 2, 3].map((frameIdx) => (
-              <img
-                key={frameIdx}
-                ref={(el) => {
-                  robotFrameRefs.current[frameIdx] = el;
-                }}
-                src={`/assets/robot-walk-${frameIdx}.jpg`}
-                alt={frameIdx === 0 ? 'Robotic technician walking right to left and pulling spare-parts cards with braided rope' : ''}
-                draggable={false}
-                style={{
-                  position: 'absolute',
-                  inset: 0,
-                  height: 367,
-                  width: 217,
-                  objectFit: 'contain',
-                  transform: 'scaleX(-1)',
-                  opacity: frameIdx === 0 ? 1 : 0,
-                }}
-                className="pointer-events-none block"
-              />
-            ))}
+            {[0, 1, 2, 3].map((frameIdx) => {
+              // Align every frame's planted sneaker sole to the exact same floor pixel!
+              const soleDropPx = [6, 0, 2, 1][frameIdx];
+              return (
+                <img
+                  key={frameIdx}
+                  ref={(el) => {
+                    robotFrameRefs.current[frameIdx] = el;
+                  }}
+                  src={`/assets/robot-walk-${frameIdx}.jpg`}
+                  alt={frameIdx === 0 ? 'Robotic technician walking right to left and pulling spare-parts cards with braided rope' : ''}
+                  draggable={false}
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    height: 367,
+                    width: 217,
+                    objectFit: 'contain',
+                    transform: `translateY(${soleDropPx}px) scaleX(-1)`,
+                    opacity: frameIdx === 0 ? 1 : 0,
+                    zIndex: frameIdx === 0 ? 2 : 0,
+                  }}
+                  className="pointer-events-none block"
+                />
+              );
+            })}
           </div>
 
           {/* Trailing Cards 01 -> 06 (normal readable text, pulled smoothly behind the robot!) */}
