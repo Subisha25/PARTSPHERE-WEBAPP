@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -10,7 +10,6 @@ import {
   ShoppingCart,
   Store,
   Truck,
-  Upload,
   Video,
   Wrench,
 } from 'lucide-react';
@@ -19,6 +18,7 @@ import { extractApiError, formatCurrency, formatDate, formatDateTime } from '../
 import type { ApiResponse } from '../types';
 import { AppLayout } from '../components/layout/AppLayout';
 import { Alert, Badge, Button, Card, CardContent, CardHeader, Input, StatusBadge, useToast } from '../components/ui';
+import { VideoTrimCompressUploader } from '../components/ui/VideoTrimCompressUploader';
 
 interface OrderItemDetail {
   id: number;
@@ -96,6 +96,7 @@ function getTodayDateString(): string {
 
 function AuthMediaPreview({ endpoint, mimeType, label }: { endpoint: string; mimeType: string; label: string }) {
   const [url, setUrl] = useState<string | null>(null);
+  const [duration, setDuration] = useState<number | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -115,7 +116,23 @@ function AuthMediaPreview({ endpoint, mimeType, label }: { endpoint: string; mim
 
   if (!url) return <div className="h-36 rounded-lg bg-[#F4F7F5] border border-[#E2EAE6] flex items-center justify-center text-[11px] text-[#8292A1]">Loading preview...</div>;
   if (mimeType.startsWith('video/')) {
-    return <video src={url} controls className="w-full h-44 rounded-lg border border-[#E2EAE6] bg-black object-contain" />;
+    return (
+      <div className="space-y-1">
+        <video
+          src={url}
+          controls
+          playsInline
+          onLoadedMetadata={(e) => {
+            const d = e.currentTarget.duration;
+            if (Number.isFinite(d) && d > 0) setDuration(d);
+          }}
+          className="w-full h-44 rounded-lg border border-[#E2EAE6] bg-black object-contain"
+        />
+        {duration !== null && (
+          <p className="text-[10px] font-mono text-[#5A6B7C]">Duration: {duration.toFixed(1)}s</p>
+        )}
+      </div>
+    );
   }
   return <img src={url} alt={label} className="w-full h-36 rounded-lg border border-[#E2EAE6] object-cover" />;
 }
@@ -154,13 +171,8 @@ export function AdminOrderDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Auto-upload packing video state
-  const videoInputRef = useRef<HTMLInputElement>(null);
-  const uploadingRef = useRef(false);
-  const [uploadProgress, setUploadProgress] = useState<number>(0);
+  // Packing video upload state handled by VideoTrimCompressUploader
   const [uploadingVideo, setUploadingVideo] = useState(false);
-  const [uploadSuccess, setUploadSuccess] = useState<string | null>(null);
-  const [uploadError, setUploadError] = useState<string | null>(null);
 
   // Shipment form state (defaults to today ONLY for unshipped orders!)
   const [shippedDate, setShippedDate] = useState<string>(getTodayDateString());
@@ -197,45 +209,30 @@ export function AdminOrderDetailPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
-  const handleVideoSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file || !order || uploadingRef.current) return;
-
-    const allowed = ['video/mp4', 'video/webm', 'video/quicktime', 'video/x-m4v'];
-    const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
-    const allowedExts = ['mp4', 'webm', 'mov', 'm4v'];
-    if (!allowed.includes(file.type) && !allowedExts.includes(ext)) {
-      setUploadError('Please select a valid video file (MP4, WebM, or MOV).');
-      return;
-    }
-    if (file.size > 1024 * 1024 * 1024) {
-      setUploadError('Video file exceeds the 1024 MB server upload limit.');
-      return;
-    }
-
+  const uploadProcessedPackingVideo = async (
+    compressedFile: File,
+    meta: { durationSeconds: number },
+    onUploadProgress: (pct: number) => void,
+  ) => {
+    if (!order) return;
     const hasExistingVideo = order.packing_evidence.some((ev) => ev.evidence_type === 'PACKING_VIDEO');
-    uploadingRef.current = true;
     setUploadingVideo(true);
-    setUploadProgress(0);
-    setUploadError(null);
-    setUploadSuccess(null);
-
     try {
       const fd = new FormData();
       fd.append('evidence_type', 'PACKING_VIDEO');
       fd.append('part_verified', '1');
       fd.append('quantity_verified', '1');
       fd.append('condition_verified', '1');
+      fd.append('duration_seconds', String(meta.durationSeconds));
       if (hasExistingVideo) fd.append('replace', '1');
-      fd.append('file', file);
+      fd.append('file', compressedFile);
 
       const uploadRes = await api.post<ApiResponse<EvidenceItem>>(`/admin/orders/${order.id}/packing-evidence`, fd, {
         headers: { 'Content-Type': 'multipart/form-data' },
-        timeout: 0, // Allow large video uploads without premature Axios timeout
+        timeout: 0,
         onUploadProgress: (evt) => {
           if (evt.total && evt.total > 0) {
-            setUploadProgress(Math.min(99, Math.round((evt.loaded * 100) / evt.total)));
+            onUploadProgress(Math.min(99, Math.round((evt.loaded * 100) / evt.total)));
           }
         },
       });
@@ -250,15 +247,12 @@ export function AdminOrderDetailPage() {
           return { ...prev, packing_evidence: [...rest, savedEvidence] };
         });
       }
-
-      setUploadProgress(100);
-      setUploadSuccess(hasExistingVideo ? 'Packing video replaced successfully.' : 'Packing video uploaded successfully.');
-      showToast('success', 'Packing Video Saved', 'Uploaded securely to private storage.');
+      onUploadProgress(100);
+      showToast('success', 'Packing Video Saved', 'Compressed video stored securely in private storage.');
       loadOrder();
     } catch (err) {
-      setUploadError(extractApiError(err, 'Packing video upload failed.'));
+      throw new Error(extractApiError(err, 'Packing video upload failed.'));
     } finally {
-      uploadingRef.current = false;
       setUploadingVideo(false);
     }
   };
@@ -439,41 +433,12 @@ export function AdminOrderDetailPage() {
 
                     {canPackOrShip ? (
                       <>
-                        {/* Auto-upload Packing Video */}
-                        <div className="space-y-2">
-                          <label className="block text-xs font-medium text-[#243447]">
-                            Packing Video <span className="text-[#B42318]">*</span>
-                          </label>
-                          <input
-                            ref={videoInputRef}
-                            type="file"
-                            accept="video/mp4,video/webm,video/quicktime"
-                            className="sr-only"
-                            disabled={uploadingVideo}
-                            onChange={(e) => void handleVideoSelected(e)}
+                        <div className="space-y-2.5">
+                          <VideoTrimCompressUploader
+                            label="Packing Video"
+                            buttonLabel={hasPackingVideo ? 'Replace Packing Video' : 'Select Packing Video (≤ 15s)'}
+                            onReadyToUpload={(file, meta, onProg) => uploadProcessedPackingVideo(file, meta, onProg)}
                           />
-                          <button
-                            type="button"
-                            disabled={uploadingVideo}
-                            onClick={() => videoInputRef.current?.click()}
-                            className="w-full flex items-center justify-center gap-2 rounded-lg border border-dashed border-[#147D72]/50 bg-white px-3 py-2.5 text-xs font-medium text-[#102A35] hover:bg-[#E8F4F2]/50 disabled:opacity-60 cursor-pointer"
-                          >
-                            <Upload className="h-3.5 w-3.5 text-[#147D72]" />
-                            {uploadingVideo
-                              ? `Uploading... ${uploadProgress}%`
-                              : hasPackingVideo
-                                ? 'Replace Packing Video'
-                                : 'Select Packing Video (Auto-Upload)'}
-                          </button>
-
-                          {uploadingVideo && (
-                            <div className="h-1.5 w-full rounded-full bg-[#E2EAE6] overflow-hidden">
-                              <div className="h-full bg-[#147D72] transition-all duration-150" style={{ width: `${uploadProgress}%` }} />
-                            </div>
-                          )}
-
-                          {uploadSuccess && <p className="text-[11px] font-medium text-[#147D72]">{uploadSuccess}</p>}
-                          {uploadError && <p className="text-[11px] font-medium text-[#B42318]">{uploadError}</p>}
 
                           {hasPackingVideo && (
                             <div className="space-y-1">
@@ -482,8 +447,8 @@ export function AdminOrderDetailPage() {
                                 mimeType={packingVideos[packingVideos.length - 1].mime_type}
                                 label="Packing Video"
                               />
-                              <p className="text-[10px] text-[#5A6B7C] truncate">
-                                Uploaded: {packingVideos[packingVideos.length - 1].original_name}
+                              <p className="text-[10px] text-[#5A6B7C]">
+                                Uploaded: {formatDateTime(packingVideos[packingVideos.length - 1].created_at)}
                               </p>
                             </div>
                           )}

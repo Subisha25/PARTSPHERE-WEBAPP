@@ -16,7 +16,8 @@ import { api } from '../lib/api';
 import { extractApiError, formatCurrency, formatDate, formatDateTime } from '../lib/utils';
 import type { ApiResponse } from '../types';
 import { AppLayout } from '../components/layout/AppLayout';
-import { Alert, Badge, Button, Card, CardContent, CardHeader, FileUpload, StatusBadge, Textarea, useToast } from '../components/ui';
+import { Alert, Badge, Button, Card, CardContent, CardHeader, StatusBadge, Textarea, useToast } from '../components/ui';
+import { VideoTrimCompressUploader, type VideoUploadStage } from '../components/ui/VideoTrimCompressUploader';
 
 interface OrderItemDetail {
   id: number;
@@ -95,6 +96,7 @@ interface TechFullOrder {
 
 function AuthorizedMedia({ endpoint, mimeType, label }: { endpoint: string; mimeType: string; label: string }) {
   const [url, setUrl] = useState<string | null>(null);
+  const [duration, setDuration] = useState<number | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -114,7 +116,23 @@ function AuthorizedMedia({ endpoint, mimeType, label }: { endpoint: string; mime
 
   if (!url) return <div className="h-40 rounded-lg bg-[#F4F7F5] border border-[#E2EAE6] flex items-center justify-center text-[11px] text-[#8292A1]">Loading {label}...</div>;
   if (mimeType.startsWith('video/')) {
-    return <video src={url} controls className="w-full max-h-60 rounded-lg border border-[#E2EAE6] bg-black object-contain" />;
+    return (
+      <div className="space-y-1">
+        <video
+          src={url}
+          controls
+          playsInline
+          onLoadedMetadata={(e) => {
+            const d = e.currentTarget.duration;
+            if (Number.isFinite(d) && d > 0) setDuration(d);
+          }}
+          className="w-full max-h-60 rounded-lg border border-[#E2EAE6] bg-black object-contain"
+        />
+        {duration !== null && (
+          <p className="text-[10px] font-mono text-[#5A6B7C]">Duration: {duration.toFixed(1)}s</p>
+        )}
+      </div>
+    );
   }
   return <img src={url} alt={label} className="w-full h-40 rounded-lg border border-[#E2EAE6] object-cover" />;
 }
@@ -157,9 +175,10 @@ export function TechnicianOrderDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [unboxingFile, setUnboxingFile] = useState<File | null>(null);
   const [reviewText, setReviewText] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [unboxingStage, setUnboxingStage] = useState<VideoUploadStage>('idle');
+  const [savedUnboxingId, setSavedUnboxingId] = useState<number | null>(null);
 
   const loadOrder = () => {
     if (!id) return;
@@ -190,11 +209,44 @@ export function TechnicianOrderDetailPage() {
     }
   };
 
+  const uploadProcessedUnboxingVideo = async (
+    compressedFile: File,
+    meta: { durationSeconds: number },
+    onUploadProgress: (pct: number) => void,
+  ) => {
+    if (!order) return;
+    try {
+      const fd = new FormData();
+      fd.append('evidence_type', 'UNBOXING_VIDEO');
+      fd.append('duration_seconds', String(meta.durationSeconds));
+      fd.append('file', compressedFile);
+      const res = await api.post<ApiResponse<EvidenceItem>>(`/technician/orders/${order.id}/delivery-evidence`, fd, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        timeout: 0,
+        onUploadProgress: (evt) => {
+          if (evt.total && evt.total > 0) {
+            onUploadProgress(Math.min(99, Math.round((evt.loaded * 100) / evt.total)));
+          }
+        },
+      });
+      const saved = res.data?.data;
+      if (!saved?.id) {
+        throw new Error('Server did not confirm the saved unboxing video record.');
+      }
+      setSavedUnboxingId(saved.id);
+      setOrder((prev) => (prev ? { ...prev, delivery_evidence: [...prev.delivery_evidence, saved] } : prev));
+      onUploadProgress(100);
+      showToast('success', 'Unboxing Video Uploaded', 'Compressed video saved privately. Enter your review to confirm delivery.');
+    } catch (err) {
+      throw new Error(extractApiError(err, 'Unboxing video upload failed.'));
+    }
+  };
+
   const handleConfirmDelivery = async () => {
     if (!order) return;
     const hasExistingVideo = order.delivery_evidence.some((e) => e.evidence_type === 'UNBOXING_VIDEO');
-    if (!unboxingFile && !hasExistingVideo) {
-      setError('Please upload an unboxing video before confirming delivery.');
+    if (!hasExistingVideo) {
+      setError('Please upload an unboxing video (≤ 15s) before confirming delivery.');
       return;
     }
     if (reviewText.trim().length < 5) {
@@ -205,19 +257,10 @@ export function TechnicianOrderDetailPage() {
     setSubmitting(true);
     setError(null);
     try {
-      if (unboxingFile) {
-        const fd = new FormData();
-        fd.append('evidence_type', 'UNBOXING_VIDEO');
-        fd.append('file', unboxingFile);
-        await api.post(`/technician/orders/${order.id}/delivery-evidence`, fd, {
-          headers: { 'Content-Type': 'multipart/form-data' },
-        });
-      }
       await api.post(`/technician/orders/${order.id}/confirm-delivery`, {
         review: reviewText.trim(),
       });
       showToast('success', 'Delivery Confirmed', 'Order status is now DELIVERED. Payment remains Pending until confirmed by Super Admin.');
-      setUnboxingFile(null);
       setReviewText('');
       loadOrder();
     } catch (err) {
@@ -234,6 +277,9 @@ export function TechnicianOrderDetailPage() {
   const unboxingVideos = order ? order.delivery_evidence.filter((e) => e.mime_type.startsWith('video/')) : [];
   const canConfirmDelivery = order ? ['SHIPPED', 'DISPATCHED'].includes(order.status) : false;
   const isPaid = order?.payment_status === 'SUCCESS';
+  const unboxingBlocked = ['inspecting', 'needs_trim', 'compressing', 'uploading', 'error'].includes(unboxingStage);
+  const hasSavedUnboxing = Boolean(savedUnboxingId) || (unboxingVideos.length > 0 && !unboxingBlocked);
+  const confirmDeliveryEnabled = hasSavedUnboxing && !unboxingBlocked && reviewText.trim().length >= 5 && !submitting;
 
   return (
     <AppLayout>
@@ -419,6 +465,9 @@ export function TechnicianOrderDetailPage() {
                         mimeType={packingVideos[packingVideos.length - 1].mime_type}
                         label="packing video"
                       />
+                      <p className="text-[10px] text-[#5A6B7C]">
+                        Uploaded: {formatDateTime(packingVideos[packingVideos.length - 1].created_at)}
+                      </p>
                     </div>
                   ) : (
                     <p className="text-[#8292A1]">Packing video will appear here once uploaded by Super Admin.</p>
@@ -450,6 +499,9 @@ export function TechnicianOrderDetailPage() {
                         mimeType={unboxingVideos[unboxingVideos.length - 1].mime_type}
                         label="unboxing video"
                       />
+                      <p className="text-[10px] text-[#5A6B7C]">
+                        Uploaded: {formatDateTime(unboxingVideos[unboxingVideos.length - 1].created_at)}
+                      </p>
                     </div>
                   )}
 
@@ -462,12 +514,12 @@ export function TechnicianOrderDetailPage() {
                   {canConfirmDelivery && (
                     <div className="rounded-xl border border-[#147D72]/30 bg-[#F4F7F5]/65 p-3.5 space-y-3">
                       <p className="font-bold text-[#102A35]">Confirm Delivery</p>
-                      <FileUpload
-                        label="Unboxing Video (Mandatory)"
-                        accept="video/mp4,video/webm,video/quicktime"
-                        maxSizeMB={1024}
-                        value={unboxingFile}
-                        onChange={setUnboxingFile}
+                      <VideoTrimCompressUploader
+                        label="Unboxing Video"
+                        buttonLabel={unboxingVideos.length > 0 ? 'Replace Unboxing Video (≤ 15s)' : 'Select Unboxing Video (≤ 15s)'}
+                        onStateChange={setUnboxingStage}
+                        onSelectionInvalidated={() => setSavedUnboxingId(null)}
+                        onReadyToUpload={(file, meta, onProg) => uploadProcessedUnboxingVideo(file, meta, onProg)}
                       />
                       <Textarea
                         label="Delivery Review (Mandatory)"
@@ -479,12 +531,22 @@ export function TechnicianOrderDetailPage() {
                       <Button
                         variant="secondary"
                         size="sm"
+                        disabled={!confirmDeliveryEnabled}
                         isLoading={submitting}
                         onClick={() => void handleConfirmDelivery()}
                         leftIcon={<CheckCircle2 className="h-4 w-4" />}
                       >
                         Confirm Delivery
                       </Button>
+                      {!confirmDeliveryEnabled && !submitting && (
+                        <p className="text-[11px] text-[#8A611C]">
+                          {unboxingBlocked
+                            ? 'Complete video trim/compression and upload before confirming delivery.'
+                            : !hasSavedUnboxing
+                              ? 'Upload a compressed unboxing video (≤ 15s) to enable Confirm Delivery.'
+                              : 'Enter a delivery review (at least 5 characters) to enable Confirm Delivery.'}
+                        </p>
+                      )}
                     </div>
                   )}
                 </CardContent>

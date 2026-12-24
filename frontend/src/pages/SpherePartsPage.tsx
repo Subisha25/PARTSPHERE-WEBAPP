@@ -331,8 +331,6 @@ export function SpherePartsPage() {
       errs.selling_price = 'Enter a valid non-negative selling price.';
     }
     if (!editing) {
-      const q = Number(form.available_quantity);
-      if (form.available_quantity === '' || !Number.isInteger(q) || q < 0) errs.available_quantity = 'Enter a whole number (0 or higher).';
       if (pendingImages.length < 1) errs.images = 'Upload at least one part image.';
     }
     if (Object.keys(errs).length > 0) {
@@ -357,8 +355,7 @@ export function SpherePartsPage() {
         if (form.model_type.trim()) fd.append('model_type', form.model_type.trim());
         fd.append('description', form.description.trim());
         fd.append('condition_type', form.condition_type);
-        fd.append('available_quantity', String(Number(form.available_quantity)));
-        fd.append('unit', form.unit.trim());
+        fd.append('unit', form.unit.trim() || 'NOS');
         fd.append('selling_price', String(Number(form.selling_price)));
         if (form.purchase_price !== '') fd.append('purchase_price', String(Number(form.purchase_price)));
         if (form.gst_rate !== '') fd.append('gst_rate', String(Number(form.gst_rate)));
@@ -715,11 +712,6 @@ export function SpherePartsPage() {
 
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <Select label="Condition" required value={form.condition_type} options={CONDITION_OPTIONS} onChange={(e) => setForm({ ...form, condition_type: e.target.value })} />
-            {!editing ? (
-              <Input label="Quantity" type="number" min={0} required value={form.available_quantity} error={formErrors.available_quantity} onChange={(e) => setForm({ ...form, available_quantity: e.target.value })} />
-            ) : (
-              <Input label="Current Stock" value={`${editing.available_stock}`} disabled />
-            )}
             <Input label="Selling Price (₹)" type="number" min={0} step="0.01" required value={form.selling_price} error={formErrors.selling_price} onChange={(e) => setForm({ ...form, selling_price: e.target.value })} />
             <Input label="Purchase Price (₹)" type="number" min={0} step="0.01" placeholder="Optional" value={form.purchase_price} onChange={(e) => setForm({ ...form, purchase_price: e.target.value })} />
             <Input label="GST (%)" type="number" min={0} max={28} step="0.01" placeholder="Optional" value={form.gst_rate} onChange={(e) => setForm({ ...form, gst_rate: e.target.value })} />

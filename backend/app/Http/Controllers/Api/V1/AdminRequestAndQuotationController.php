@@ -31,7 +31,11 @@ class AdminRequestAndQuotationController extends Controller
         $search = trim((string) $request->query('search', ''));
 
         $q = PartsRequest::query()
-            ->with(['technicianProfile:id,workshop_name,city,state', 'items', 'quotations:id,parts_request_id,quotation_number,revision_number,grand_total,status,sent_at,responded_at'])
+            ->with([
+                'technicianProfile:id,workshop_name,city,state',
+                'items.matchedPart:id,name,brand,part_number,selling_price,gst_rate',
+                'quotations:id,parts_request_id,quotation_number,revision_number,grand_total,status,sent_at,responded_at',
+            ])
             ->withCount(['quotations', 'purchaseOrders'])
             ->latest('id');
 
@@ -200,31 +204,54 @@ class AdminRequestAndQuotationController extends Controller
                 }
             }
 
-            $subtotal = 0;
-            $gstTotal = 0;
+            $subtotalPaise = 0;
+            $gstTotalPaise = 0;
             $computedItems = [];
 
             foreach ($v['items'] as $item) {
                 $qty = (int) $item['quantity'];
-                $unit = (float) $item['unit_price'];
-                $gstRate = (float) $item['gst_rate'];
-                $base = round($qty * $unit, 2);
-                $gstAmt = round($base * ($gstRate / 100), 2);
-                $lineTotal = round($base + $gstAmt, 2);
 
-                $subtotal += $base;
-                $gstTotal += $gstAmt;
+                // Preserve the original requested quantity when linked to a request item
+                if (! empty($item['parts_request_item_id'])) {
+                    $reqItem = PartsRequestItem::query()
+                        ->where('parts_request_id', $pr->id)
+                        ->find($item['parts_request_item_id']);
+                    if ($reqItem) {
+                        $qty = (int) $reqItem->required_quantity;
+                    }
+                }
+
+                // Exact integer-paise arithmetic prevents floating-point rounding drift
+                $unitPaise = (int) round(((float) $item['unit_price']) * 100);
+                $unit = round($unitPaise / 100, 2);
+                $gstRate = round((float) $item['gst_rate'], 2);
+
+                $basePaise = $unitPaise * $qty;
+                $gstPaise = (int) round($basePaise * ($gstRate / 100));
+                $lineTotalPaise = $basePaise + $gstPaise;
+
+                $subtotalPaise += $basePaise;
+                $gstTotalPaise += $gstPaise;
                 $computedItems[] = [
                     ...$item,
-                    'gst_amount' => $gstAmt,
-                    'line_total' => $lineTotal,
+                    'quantity' => $qty,
+                    'unit_price' => $unit,
+                    'gst_rate' => $gstRate,
+                    'gst_amount' => round($gstPaise / 100, 2),
+                    'line_total' => round($lineTotalPaise / 100, 2),
                     'source_type' => $item['source_type'] ?? 'WAREHOUSE',
                 ];
             }
 
-            $courier = round((float) ($v['courier_charges'] ?? 0), 2);
-            $discount = round((float) ($v['discount_amount'] ?? 0), 2);
-            $grand = max(0, round($subtotal + $gstTotal + $courier - $discount, 2));
+            $courierPaise = (int) round(((float) ($v['courier_charges'] ?? 0)) * 100);
+            $discountPaise = (int) round(((float) ($v['discount_amount'] ?? 0)) * 100);
+            $grandPaise = max(0, $subtotalPaise + $gstTotalPaise + $courierPaise - $discountPaise);
+
+            $subtotal = round($subtotalPaise / 100, 2);
+            $gstTotal = round($gstTotalPaise / 100, 2);
+            $courier = round($courierPaise / 100, 2);
+            $discount = round($discountPaise / 100, 2);
+            $grand = round($grandPaise / 100, 2);
             $sendNow = (bool) ($v['send_immediately'] ?? true);
 
             $qNo = 'QT-'.now()->format('Ymd').'-R'.$revision.'-'.strtoupper(Str::random(4));

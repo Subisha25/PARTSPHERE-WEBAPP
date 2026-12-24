@@ -144,7 +144,17 @@ export function LandingNavbar() {
           </nav>
 
           {/* Primary Action Only — Sign In intentionally omitted from public homepage header */}
-          <div className="hidden lg:flex items-center pr-0.5">
+          <div className="hidden lg:flex items-center gap-2 pr-0.5">
+            <Link
+              to="/our-spare-parts"
+              className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium transition-colors ${
+                useDarkLogo
+                  ? 'text-[#102A35] hover:text-[#147D72]'
+                  : 'text-[#DCE6EA] hover:text-[#35B7A1]'
+              }`}
+            >
+              Our Spare Parts
+            </Link>
             <Link
               to="/register"
               className={`group inline-flex items-center gap-1.5 rounded-full text-[12px] font-semibold px-4.5 py-2 transition-all duration-300 ${
@@ -203,6 +213,16 @@ export function LandingNavbar() {
                   </button>
                 </div>
                 <ul className="mt-5 space-y-1">
+                  <li>
+                    <Link
+                      to="/our-spare-parts"
+                      onClick={() => setMobileOpen(false)}
+                      className="flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold text-[#35B7A1] hover:bg-white/8 transition-colors"
+                    >
+                      Our Spare Parts
+                      <ArrowUpRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </li>
                   {NAV_LINKS.map((item) => (
                     <li key={item.href}>
                       <a

@@ -54,6 +54,7 @@ export default function App() {
         <AuthProvider>
           <Routes>
             <Route path="/" element={<LandingPage />} />
+            <Route path="/our-spare-parts" element={<OurSparePartsPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
@@ -89,7 +90,7 @@ export default function App() {
 
               <Route path="/admin/parts" element={<SpherePartsPage />} />
               <Route path="/admin/sphere-parts" element={<SpherePartsPage />} />
-              <Route path="/admin/our-spare-parts" element={<OurSparePartsPage />} />
+              <Route path="/admin/our-spare-parts" element={<Navigate to="/our-spare-parts" replace />} />
               <Route path="/admin/categories" element={<AdminCategoriesPage />} />
               <Route path="/admin/subcategories" element={<AdminSubcategoriesPage />} />
               <Route path="/admin/vehicle-brands" element={<AdminCataloguePage defaultTab="brands" />} />
@@ -133,7 +134,7 @@ export default function App() {
             {/* Technician routes */}
             <Route element={<ProtectedRoute allowedRoles={['TECHNICIAN']} />}>
               <Route path="/technician/dashboard" element={<TechnicianDashboardPage />} />
-              <Route path="/technician/our-spare-parts" element={<OurSparePartsPage />} />
+              <Route path="/technician/our-spare-parts" element={<Navigate to="/our-spare-parts" replace />} />
               <Route path="/technician/catalogue" element={<TechnicianCataloguePage />} />
               <Route path="/technician/profile" element={<ProfilePage />} />
               <Route path="/technician/verification" element={<TechnicianVerificationPage />} />

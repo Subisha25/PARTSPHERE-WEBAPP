@@ -156,7 +156,7 @@ class SpherePartsController extends Controller
             'model_type' => ['nullable', 'string', 'max:150'],
             'description' => ['required', 'string', 'min:5', 'max:3000'],
             'condition_type' => ['required', 'string', 'max:40'],
-            'available_quantity' => ['required', 'integer', 'min:0'],
+            'available_quantity' => ['nullable', 'integer', 'min:0'],
             'unit' => ['nullable', 'string', 'max:30'],
             'selling_price' => ['required', 'numeric', 'min:0'],
             'purchase_price' => ['nullable', 'numeric', 'min:0'],
@@ -235,7 +235,7 @@ class SpherePartsController extends Controller
                 (float) ($v['gst_rate'] ?? 0),
             );
 
-            $qty = (int) $v['available_quantity'];
+            $qty = (int) ($v['available_quantity'] ?? 0);
             $minAlert = (int) ($v['min_stock_alert'] ?? 0);
             $stockStatus = $qty <= 0 ? 'OUT_OF_STOCK' : ($minAlert > 0 && $qty <= $minAlert ? 'LOW_STOCK' : 'IN_STOCK');
 
