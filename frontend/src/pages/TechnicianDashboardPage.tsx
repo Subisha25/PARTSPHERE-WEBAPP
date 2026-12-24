@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
+  CheckCircle2,
   ClipboardList,
   CreditCard,
   FileText,
@@ -49,11 +51,13 @@ export function TechnicianDashboardPage() {
   const isVerified = data?.can_request_parts === true;
 
   const stats = [
-    { label: 'Parts Requests', value: data?.counts.parts_requests ?? 0, icon: ClipboardList },
-    { label: 'Active Quotations', value: data?.counts.active_quotations ?? 0, icon: FileText },
-    { label: 'Active Orders', value: data?.counts.active_orders ?? 0, icon: ShoppingCart },
-    { label: 'Pending Payments', value: data?.counts.pending_payments ?? 0, icon: CreditCard },
-    { label: 'Dispatched Orders', value: data?.counts.dispatched_orders ?? 0, icon: Truck },
+    { label: 'Pending Requests', value: data?.counts.parts_requests ?? 0, icon: ClipboardList, to: '/technician/requests' },
+    { label: 'Active Quotations', value: data?.counts.active_quotations ?? 0, icon: FileText, to: '/technician/quotations' },
+    { label: 'Confirmed Orders', value: data?.counts.active_orders ?? 0, icon: ShoppingCart, to: '/technician/orders' },
+    { label: 'Shipped Orders', value: data?.counts.dispatched_orders ?? 0, icon: Truck, to: '/technician/orders' },
+    { label: 'Delivered Orders', value: data?.counts.delivered_orders ?? 0, icon: CheckCircle2, to: '/technician/orders' },
+    { label: 'Awaiting Payment', value: data?.counts.pending_payments ?? 0, icon: CreditCard, to: '/technician/orders' },
+    { label: 'Completed Orders', value: data?.counts.completed_orders ?? 0, icon: ShieldCheck, to: '/technician/orders' },
   ];
 
   return (
@@ -102,23 +106,27 @@ export function TechnicianDashboardPage() {
           </Alert>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
           {stats.map((item) => {
             const Icon = item.icon;
             return (
-              <Card key={item.label}>
-                <CardContent className="p-4 flex items-center justify-between gap-3">
-                  <div>
-                    <p className="text-[11px] font-medium text-[#5A6B7C]">{item.label}</p>
-                    <p className="text-xl font-bold text-[#102A35] mt-0.5 font-display tabular-nums">
-                      {formatNumber(item.value)}
-                    </p>
-                  </div>
-                  <div className="h-9 w-9 rounded-lg bg-[#E8F4F2] text-[#147D72] flex items-center justify-center">
-                    <Icon className="h-4.5 w-4.5" />
-                  </div>
-                </CardContent>
-              </Card>
+              <Link key={item.label} to={item.to} className="block group focus:outline-none">
+                <Card className="h-full transition-all duration-150 group-hover:border-[#147D72]/60 group-hover:shadow-md group-hover:-translate-y-0.5">
+                  <CardContent className="p-4 flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-[11px] font-medium text-[#5A6B7C] group-hover:text-[#147D72] transition-colors">
+                        {item.label}
+                      </p>
+                      <p className="text-xl font-bold text-[#102A35] mt-0.5 font-display tabular-nums">
+                        {formatNumber(item.value)}
+                      </p>
+                    </div>
+                    <div className="h-9 w-9 rounded-lg bg-[#E8F4F2] text-[#147D72] flex items-center justify-center">
+                      <Icon className="h-4.5 w-4.5" />
+                    </div>
+                  </CardContent>
+                </Card>
+              </Link>
             );
           })}
         </div>

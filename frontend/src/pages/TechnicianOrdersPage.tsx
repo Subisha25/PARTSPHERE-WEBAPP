@@ -1,15 +1,62 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, CreditCard, FileDown, PackageCheck, RefreshCw, ShoppingCart } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { CheckCircle2, Eye, FileDown, PackageCheck, RefreshCw, ShoppingCart, Truck, Video } from 'lucide-react';
 import { api } from '../lib/api';
-import { extractApiError, formatCurrency } from '../lib/utils';
+import { extractApiError, formatCurrency, formatDate } from '../lib/utils';
 import type { ApiResponse } from '../types';
 import { AppLayout } from '../components/layout/AppLayout';
-import { Alert, Button, DataTable, FileUpload, Input, Modal, Select, StatusBadge, Textarea, useToast } from '../components/ui';
+import { Alert, Badge, Button, Card, CardContent, FileUpload, Modal, StatusBadge, Textarea, useToast } from '../components/ui';
+
+interface EvidenceItem {
+  id: number;
+  evidence_type: string;
+  mime_type: string;
+  original_name: string;
+  created_at: string;
+}
 
 interface OrderRow {
-  id: number; order_number: string; grand_total: string; status: string;
-  invoices: Array<{ id: number; invoice_number: string; invoice_type: string }>;
-  shipment?: { courier_company: string; tracking_number: string; status: string } | null;
+  id: number;
+  order_number: string;
+  grand_total: string;
+  status: string;
+  payment_status?: string;
+  packed_at?: string | null;
+  shipped_at?: string | null;
+  dispatched_at?: string | null;
+  delivered_at?: string | null;
+  completed_at?: string | null;
+  technician_review?: string | null;
+  items: Array<{ id: number; part_name: string; part_number: string | null; quantity: number; line_total: string }>;
+  invoices: Array<{ id: number; invoice_number: string; invoice_type: string; payment_status: string }>;
+  shipment?: { courier_company: string; tracking_number: string; dispatch_date: string | null; status: string } | null;
+  packing_evidence?: EvidenceItem[];
+  delivery_evidence?: EvidenceItem[];
+}
+
+function AuthorizedVideo({ endpoint, label }: { endpoint: string; label: string }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    let objUrl: string | null = null;
+    api
+      .get<Blob>(endpoint, { responseType: 'blob' })
+      .then((res) => {
+        if (!active) return;
+        objUrl = URL.createObjectURL(res.data);
+        setUrl(objUrl);
+      })
+      .catch(() => {
+        if (active) setUrl(null);
+      });
+    return () => {
+      active = false;
+      if (objUrl) URL.revokeObjectURL(objUrl);
+    };
+  }, [endpoint]);
+
+  if (!url) return <p className="text-[11px] text-[#8292A1]">Loading {label}...</p>;
+  return <video src={url} controls className="w-full max-h-56 rounded-lg border border-[#E2EAE6] bg-black" />;
 }
 
 export function TechnicianOrdersPage({ title = 'My Orders' }: { title?: string }) {
@@ -19,82 +66,77 @@ export function TechnicianOrdersPage({ title = 'My Orders' }: { title?: string }
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const [payOrder, setPayOrder] = useState<OrderRow | null>(null);
-  const [payForm, setPayForm] = useState({ payment_method: 'UPI', transaction_reference: '', payment_date: new Date().toISOString().slice(0, 10), amount: '', technician_notes: '' });
-  const [payShot, setPayShot] = useState<File | null>(null);
-
   const [delivOrder, setDelivOrder] = useState<OrderRow | null>(null);
-  const [delivFile, setDelivFile] = useState<File | null>(null);
-  const [delivType, setDelivType] = useState('UNBOXING_VIDEO');
-  const [qtyOk, setQtyOk] = useState(true);
-  const [condOk, setCondOk] = useState(true);
-
-  const [disputeOrder, setDisputeOrder] = useState<OrderRow | null>(null);
-  const [disputeReason, setDisputeReason] = useState('DAMAGED_PART');
-  const [disputeDesc, setDisputeDesc] = useState('');
+  const [unboxingFile, setUnboxingFile] = useState<File | null>(null);
+  const [reviewText, setReviewText] = useState('');
 
   const load = async () => {
     setLoading(true);
     setError(null);
     try {
       const res = await api.get<ApiResponse<OrderRow[]>>('/technician/orders');
-      setRows(res.data.data);
-    } catch (err) { setError(extractApiError(err)); } finally { setLoading(false); }
+      setRows(res.data.data ?? []);
+    } catch (err) {
+      setError(extractApiError(err));
+    } finally {
+      setLoading(false);
+    }
   };
 
-  useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    void load();
+  }, []);
 
   const downloadPdf = async (id: number, name: string) => {
     try {
       const res = await api.get<Blob>(`/invoices/${id}/pdf`, { responseType: 'blob' });
       const url = URL.createObjectURL(res.data);
-      const a = document.createElement('a'); a.href = url; a.download = `${name}.pdf`; a.click(); URL.revokeObjectURL(url);
-    } catch (err) { setError(extractApiError(err)); }
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${name}.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(extractApiError(err));
+    }
   };
 
-  const submitPayment = async () => {
-    if (!payOrder) return;
-    setSaving(true);
-    setError(null);
-    try {
-      const fd = new FormData();
-      Object.entries(payForm).forEach(([k, v]) => fd.append(k, v));
-      if (payShot) fd.append('screenshot', payShot);
-      await api.post(`/technician/orders/${payOrder.id}/payments`, fd, { headers: { 'Content-Type': 'multipart/form-data' } });
-      showToast('success', 'Payment Submitted', 'Awaiting independent Super Admin verification.');
-      setPayOrder(null); setPayShot(null);
-      await load();
-    } catch (err) { setError(extractApiError(err)); } finally { setSaving(false); }
-  };
-
-  const confirmDelivery = async () => {
+  const handleConfirmDelivery = async () => {
     if (!delivOrder) return;
-    setSaving(true);
-    setError(null);
-    try {
-      if (delivFile) {
-        const fd = new FormData();
-        fd.append('evidence_type', delivType);
-        fd.append('file', delivFile);
-        await api.post(`/technician/orders/${delivOrder.id}/delivery-evidence`, fd, { headers: { 'Content-Type': 'multipart/form-data' } });
-      }
-      await api.post(`/technician/orders/${delivOrder.id}/confirm-delivery`, { quantity_ok: qtyOk, condition_ok: condOk });
-      showToast('success', 'Delivery Confirmed', 'Order marked COMPLETED.');
-      setDelivOrder(null); setDelivFile(null);
-      await load();
-    } catch (err) { setError(extractApiError(err)); } finally { setSaving(false); }
-  };
+    const hasExistingVideo = (delivOrder.delivery_evidence?.length ?? 0) > 0;
+    if (!unboxingFile && !hasExistingVideo) {
+      setError('Please upload an unboxing video before confirming delivery.');
+      return;
+    }
+    if (reviewText.trim().length < 5) {
+      setError('Please provide a short delivery review (minimum 5 characters).');
+      return;
+    }
 
-  const submitDispute = async () => {
-    if (!disputeOrder) return;
     setSaving(true);
     setError(null);
     try {
-      await api.post(`/technician/orders/${disputeOrder.id}/disputes`, { reason_type: disputeReason, description: disputeDesc });
-      showToast('success', 'Claim Opened', 'Discrepancy claim submitted for review.');
-      setDisputeOrder(null); setDisputeDesc('');
+      if (unboxingFile) {
+        const fd = new FormData();
+        fd.append('evidence_type', 'UNBOXING_VIDEO');
+        fd.append('file', unboxingFile);
+        await api.post(`/technician/orders/${delivOrder.id}/delivery-evidence`, fd, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+        });
+      }
+      await api.post(`/technician/orders/${delivOrder.id}/confirm-delivery`, {
+        review: reviewText.trim(),
+      });
+      showToast('success', 'Delivery Confirmed', 'Order status is now DELIVERED. Awaiting payment confirmation & closure by Super Admin.');
+      setDelivOrder(null);
+      setUnboxingFile(null);
+      setReviewText('');
       await load();
-    } catch (err) { setError(extractApiError(err)); } finally { setSaving(false); }
+    } catch (err) {
+      setError(extractApiError(err));
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -102,59 +144,150 @@ export function TechnicianOrdersPage({ title = 'My Orders' }: { title?: string }
       <div className="space-y-5 animate-fade-in">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-xl font-bold text-[#102A35] flex items-center gap-2"><ShoppingCart className="h-5 w-5 text-[#147D72]" />{title}</h1>
-            <p className="text-xs text-[#5A6B7C] mt-0.5">Download invoices, submit offline payments, track shipments, upload unboxing evidence, or open discrepancy claims.</p>
+            <h1 className="text-xl font-bold text-[#102A35] flex items-center gap-2">
+              <ShoppingCart className="h-5 w-5 text-[#147D72]" />
+              {title}
+            </h1>
+            <p className="text-xs text-[#5A6B7C] mt-0.5">
+              Download your invoice, watch packing videos once shipped, upload unboxing video &amp; review to confirm delivery.
+            </p>
           </div>
-          <Button variant="outline" size="sm" onClick={load} leftIcon={<RefreshCw className="h-3.5 w-3.5" />}>Refresh</Button>
+          <Button variant="outline" size="sm" onClick={load} leftIcon={<RefreshCw className="h-3.5 w-3.5" />}>
+            Refresh
+          </Button>
         </div>
+
         {error && <Alert variant="danger">{error}</Alert>}
-        <DataTable data={rows} rowKey={(r) => r.id} loading={loading} emptyTitle="No orders yet" columns={[
-          { key: 'num', header: 'Order #', render: (r) => <span className="font-mono text-xs font-semibold text-[#102A35]">{r.order_number}</span> },
-          { key: 'amt', header: 'Total', render: (r) => <span className="font-mono text-xs font-semibold">{formatCurrency(Number(r.grand_total))}</span> },
-          { key: 'inv', header: 'Invoices', render: (r) => <div className="flex flex-wrap gap-1">{r.invoices.map((inv) => <Button key={inv.id} variant="outline" size="sm" onClick={() => downloadPdf(inv.id, inv.invoice_number)} leftIcon={<FileDown className="h-3 w-3" />}>{inv.invoice_type}</Button>)}</div> },
-          { key: 'ship', header: 'Tracking', render: (r) => r.shipment ? <span className="font-mono text-xs">{r.shipment.courier_company}: {r.shipment.tracking_number}</span> : '—' },
-          { key: 'status', header: 'Status', render: (r) => <StatusBadge status={r.status} /> },
-          { key: 'act', header: '', className: 'text-right', render: (r) => (
-            <div className="flex justify-end gap-1.5 flex-wrap">
-              {['CONFIRMED', 'PAYMENT_PENDING'].includes(r.status) && (
-                <Button variant="secondary" size="sm" onClick={() => { setPayOrder(r); setPayForm({ ...payForm, amount: String(r.grand_total) }); }} leftIcon={<CreditCard className="h-3.5 w-3.5" />}>Submit Payment</Button>
-              )}
-              {['DISPATCHED', 'DELIVERED'].includes(r.status) && (
-                <>
-                  <Button variant="secondary" size="sm" onClick={() => setDelivOrder(r)} leftIcon={<PackageCheck className="h-3.5 w-3.5" />}>Confirm Delivery</Button>
-                  <Button variant="danger" size="sm" onClick={() => setDisputeOrder(r)} leftIcon={<AlertTriangle className="h-3.5 w-3.5" />}>Claim</Button>
-                </>
-              )}
-            </div>
-          )},
-        ]} />
+
+        {loading ? (
+          <div className="space-y-3">
+            {Array.from({ length: 2 }).map((_, i) => (
+              <div key={i} className="h-36 rounded-xl bg-[#E2EAE6]/60 animate-pulse" />
+            ))}
+          </div>
+        ) : rows.length === 0 ? (
+          <Card>
+            <CardContent className="p-10 text-center text-sm text-[#8292A1]">
+              No orders yet. Accept a quotation under My Quotations to place an order.
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="space-y-4">
+            {rows.map((o) => {
+              const singleInvoice = o.invoices[0];
+              const isShipped = ['SHIPPED', 'DISPATCHED'].includes(o.status);
+              const payStatus = o.payment_status ?? 'PENDING';
+              const packingVideos = (o.packing_evidence ?? []).filter((e) => e.mime_type.startsWith('video/'));
+              const unboxingVideos = (o.delivery_evidence ?? []).filter((e) => e.mime_type.startsWith('video/'));
+
+              return (
+                <Card key={o.id}>
+                  <CardContent className="p-5 space-y-4">
+                    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E2EAE6] pb-3">
+                      <div>
+                        <p className="font-mono text-sm font-bold text-[#102A35]">{o.order_number}</p>
+                        <p className="text-xs text-[#5A6B7C] mt-0.5">
+                          Total: <strong className="text-[#102A35]">{formatCurrency(Number(o.grand_total))}</strong>
+                          {o.shipment ? ` • ${o.shipment.courier_company} (${o.shipment.tracking_number})` : ''}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant={payStatus === 'SUCCESS' ? 'emerald' : 'champagne'}>
+                          Payment: {payStatus}
+                        </Badge>
+                        <StatusBadge status={o.status} />
+                        <Link to={`/technician/orders/${o.id}`}>
+                          <Button variant="ghost" size="sm" leftIcon={<Eye className="h-3.5 w-3.5" />}>
+                            Details
+                          </Button>
+                        </Link>
+                        {singleInvoice && (
+                          <Button variant="outline" size="sm" onClick={() => void downloadPdf(singleInvoice.id, singleInvoice.invoice_number)} leftIcon={<FileDown className="h-3.5 w-3.5" />}>
+                            Invoice PDF
+                          </Button>
+                        )}
+                        {isShipped && (
+                          <Button variant="secondary" size="sm" onClick={() => { setDelivOrder(o); setError(null); }} leftIcon={<PackageCheck className="h-3.5 w-3.5" />}>
+                            Confirm Delivery
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Items summary */}
+                    <div className="flex flex-wrap gap-2 text-xs">
+                      {o.items.map((it) => (
+                        <span key={it.id} className="rounded-lg bg-[#F4F7F5] border border-[#E2EAE6] px-2.5 py-1 text-[#243447]">
+                          <strong>{it.part_name}</strong> ×{it.quantity} ({formatCurrency(Number(it.line_total))})
+                        </span>
+                      ))}
+                    </div>
+
+                    {/* Packing & Unboxing Videos */}
+                    <div className="grid md:grid-cols-2 gap-4">
+                      {packingVideos.length > 0 && (
+                        <div className="space-y-1.5">
+                          <p className="text-xs font-semibold text-[#102A35] flex items-center gap-1.5">
+                            <Truck className="h-3.5 w-3.5 text-[#147D72]" />
+                            Packing Video {o.shipped_at ? `(Shipped ${formatDate(o.shipped_at)})` : ''}
+                          </p>
+                          <AuthorizedVideo endpoint={`/packing-evidence/${packingVideos[0].id}/file`} label="packing video" />
+                        </div>
+                      )}
+                      {unboxingVideos.length > 0 && (
+                        <div className="space-y-1.5">
+                          <p className="text-xs font-semibold text-[#102A35] flex items-center gap-1.5">
+                            <Video className="h-3.5 w-3.5 text-[#147D72]" />
+                            Your Unboxing Video {o.delivered_at ? `(Delivered ${formatDate(o.delivered_at)})` : ''}
+                          </p>
+                          <AuthorizedVideo endpoint={`/delivery-evidence/${unboxingVideos[0].id}/file`} label="unboxing video" />
+                        </div>
+                      )}
+                    </div>
+
+                    {o.technician_review && (
+                      <div className="rounded-lg bg-[#E8F4F2]/60 border border-[#147D72]/20 p-3 text-xs text-[#102A35]">
+                        <strong>Your Delivery Review:</strong> {o.technician_review}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        )}
       </div>
 
-      <Modal open={Boolean(payOrder)} onClose={() => setPayOrder(null)} title={`Submit Offline Payment: ${payOrder?.order_number ?? ''}`} description="Screenshots alone never mark payment verified." size="md" footer={<><Button variant="outline" onClick={() => setPayOrder(null)}>Cancel</Button><Button variant="secondary" isLoading={saving} onClick={submitPayment}>Submit Details</Button></>}>
+      <Modal
+        open={Boolean(delivOrder)}
+        onClose={() => setDelivOrder(null)}
+        title={`Confirm Delivery: ${delivOrder?.order_number ?? ''}`}
+        description="Upload your unboxing video and enter a short review to mark this order DELIVERED."
+        size="md"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setDelivOrder(null)}>Cancel</Button>
+            <Button variant="secondary" isLoading={saving} onClick={() => void handleConfirmDelivery()} leftIcon={<CheckCircle2 className="h-4 w-4" />}>
+              Confirm Delivery
+            </Button>
+          </>
+        }
+      >
         <div className="space-y-3">
-          <Select label="Payment Method" value={payForm.payment_method} onChange={(e) => setPayForm({ ...payForm, payment_method: e.target.value })} options={[{ value: 'UPI', label: 'UPI' }, { value: 'BANK_TRANSFER', label: 'Bank Transfer (NEFT/RTGS/IMPS)' }, { value: 'CASH', label: 'Cash (if enabled)' }]} />
-          <Input label="Transaction Reference / UTR" required value={payForm.transaction_reference} onChange={(e) => setPayForm({ ...payForm, transaction_reference: e.target.value })} />
-          <div className="grid grid-cols-2 gap-3">
-            <Input type="date" label="Payment Date" required value={payForm.payment_date} onChange={(e) => setPayForm({ ...payForm, payment_date: e.target.value })} />
-            <Input type="number" label="Amount (₹)" required value={payForm.amount} onChange={(e) => setPayForm({ ...payForm, amount: e.target.value })} />
-          </div>
-          <FileUpload label="Optional Screenshot / Receipt" value={payShot} onChange={setPayShot} />
-        </div>
-      </Modal>
-
-      <Modal open={Boolean(delivOrder)} onClose={() => setDelivOrder(null)} title={`Confirm Delivery: ${delivOrder?.order_number ?? ''}`} size="md" footer={<><Button variant="outline" onClick={() => setDelivOrder(null)}>Cancel</Button><Button variant="secondary" isLoading={saving} onClick={confirmDelivery} leftIcon={<CheckCircle2 className="h-4 w-4" />}>Confirm Receipt</Button></>}>
-        <div className="space-y-3">
-          <Select label="Evidence Type" value={delivType} onChange={(e) => setDelivType(e.target.value)} options={[{ value: 'UNBOXING_VIDEO', label: 'Unboxing Video' }, { value: 'RECEIVED_PART_PHOTO', label: 'Received Part Photo' }, { value: 'PACKAGE_CONDITION_PHOTO', label: 'Package Condition Photo' }]} />
-          <FileUpload label="Upload Unboxing Video / Photo" accept={delivType === 'UNBOXING_VIDEO' ? 'video/mp4,video/webm,video/quicktime' : 'image/jpeg,image/png,image/webp'} maxSizeMB={50} value={delivFile} onChange={setDelivFile} />
-          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={qtyOk} onChange={(e) => setQtyOk(e.target.checked)} /> Received quantity matches order</label>
-          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={condOk} onChange={(e) => setCondOk(e.target.checked)} /> Received items are in satisfactory condition</label>
-        </div>
-      </Modal>
-
-      <Modal open={Boolean(disputeOrder)} onClose={() => setDisputeOrder(null)} title={`Open Discrepancy Claim: ${disputeOrder?.order_number ?? ''}`} size="md" footer={<><Button variant="outline" onClick={() => setDisputeOrder(null)}>Cancel</Button><Button variant="danger" isLoading={saving} onClick={submitDispute}>Submit Claim</Button></>}>
-        <div className="space-y-3">
-          <Select label="Reason" value={disputeReason} onChange={(e) => setDisputeReason(e.target.value)} options={[{ value: 'WRONG_PART', label: 'Wrong Part Received' }, { value: 'DAMAGED_PART', label: 'Damaged Part' }, { value: 'MISSING_QUANTITY', label: 'Missing Item / Qty' }, { value: 'DISPATCH_MISTAKE', label: 'Dispatch Mistake' }, { value: 'OTHER', label: 'Other' }]} />
-          <Textarea label="Describe Issue (min 10 chars)" required value={disputeDesc} onChange={(e) => setDisputeDesc(e.target.value)} />
+          <FileUpload
+            label="Unboxing Video (Mandatory)"
+            accept="video/mp4,video/webm,video/quicktime"
+            maxSizeMB={1024}
+            value={unboxingFile}
+            onChange={setUnboxingFile}
+          />
+          <Textarea
+            label="Delivery Review (Mandatory)"
+            required
+            placeholder="Share condition, quantity check, and packaging feedback..."
+            value={reviewText}
+            onChange={(e) => setReviewText(e.target.value)}
+          />
         </div>
       </Modal>
     </AppLayout>

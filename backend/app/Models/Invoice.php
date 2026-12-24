@@ -12,7 +12,8 @@ class Invoice extends Model
         'invoice_number', 'invoice_type', 'order_id', 'technician_profile_id',
         'invoice_date', 'company_snapshot', 'buyer_snapshot', 'subtotal',
         'gst_total', 'courier_charges', 'discount_amount', 'grand_total',
-        'payment_status', 'pdf_path', 'is_locked', 'generated_by',
+        'payment_status', 'packed_date', 'shipped_date', 'delivered_date',
+        'courier_company', 'tracking_number', 'pdf_path', 'is_locked', 'generated_by',
     ];
 
     protected $hidden = ['pdf_path'];
@@ -21,6 +22,9 @@ class Invoice extends Model
     {
         return [
             'invoice_date' => 'date',
+            'packed_date' => 'date',
+            'shipped_date' => 'date',
+            'delivered_date' => 'date',
             'company_snapshot' => 'array',
             'buyer_snapshot' => 'array',
             'subtotal' => 'decimal:2',

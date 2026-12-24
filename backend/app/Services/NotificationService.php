@@ -180,8 +180,9 @@ class NotificationService
         string $eventType,
         string $severity = 'info',
         ?string $ctaUrl = null,
-        string $ctaLabel = 'Open PARTSPHERE',
+        ?string $ctaLabel = null,
         array $details = [],
+        ?string $exactSubject = null,
     ): array {
         if (trim($toEmail) === '') {
             return ['status' => 'SKIPPED', 'error' => 'No email address provided.'];
@@ -199,6 +200,7 @@ class NotificationService
                 details: array_merge(['Time' => now()->format('d M Y, h:i A')], $details),
                 ctaUrl: $ctaUrl,
                 ctaLabel: $ctaLabel,
+                exactSubject: $exactSubject,
             );
 
             Mail::to($toEmail)->send($mailable);

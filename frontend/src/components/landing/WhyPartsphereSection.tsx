@@ -3,9 +3,9 @@ import { Reveal, SectionEyebrow } from './MotionPrimitives';
 
 const VALUES = [
   { icon: Eye, title: 'Transparency', text: 'Clear quotation breakdowns, GST calculations, revision history, and status visibility across every order.' },
-  { icon: ShieldCheck, title: 'Verified Supply', text: 'Technicians and vendors are verified through structured document reviews and physical inspection records.' },
+  { icon: ShieldCheck, title: 'Verified Supply', text: 'Technicians and suppliers are verified through structured document reviews and physical inspection records.' },
   { icon: Target, title: 'Compatibility Confidence', text: 'Part numbers are validated against vehicle brand, model, year, variant, engine, and chassis fitment.' },
-  { icon: Layers, title: 'Inventory Visibility', text: 'Owned warehouse inventory and external vendor availability stay strictly separated at all times.' },
+  { icon: Layers, title: 'Inventory Visibility', text: 'Owned warehouse inventory and external supplier availability stay strictly separated at all times.' },
   { icon: Lock, title: 'Accountable Transactions', text: 'Independent offline payment verification, locked final tax invoices, and comprehensive audit logging.' },
   { icon: Truck, title: 'Delivery Traceability', text: 'Packing photos, videos, courier tracking, and unboxing evidence create a verifiable fulfilment trail.' },
 ];

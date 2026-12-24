@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Boxes, Plus, Warehouse } from 'lucide-react';
 import { api } from '../lib/api';
 import { extractApiError, formatCurrency, formatDateTime } from '../lib/utils';
@@ -12,7 +13,9 @@ interface MvRow { id: number; inventory_type: string; movement_type: string; qua
 
 export function AdminInventoryPage({ mode }: { mode: 'warehouse' | 'vendor' }) {
   const { showToast } = useToast();
-  const [tab, setTab] = useState<'warehouse' | 'vendor' | 'movements'>(mode);
+  const [searchParams] = useSearchParams();
+  const urlTab = searchParams.get('tab');
+  const [tab, setTab] = useState<'warehouse' | 'vendor' | 'movements'>(urlTab === 'movements' ? 'movements' : mode);
   const [warehouse, setWarehouse] = useState<WhRow[]>([]);
   const [vendorStock, setVendorStock] = useState<VsRow[]>([]);
   const [movements, setMovements] = useState<MvRow[]>([]);
@@ -28,7 +31,9 @@ export function AdminInventoryPage({ mode }: { mode: 'warehouse' | 'vendor' }) {
   const [adj, setAdj] = useState({ part_id: '', adjustment_type: 'ADJUSTMENT_OUT', quantity: '1', reason: '' });
   const [vsForm, setVsForm] = useState({ vendor_id: '', part_id: '', available_quantity: '1', purchase_price: '0', compatible_vehicle: '', stock_status: 'AVAILABLE', notes: '' });
 
-  useEffect(() => { setTab(mode); }, [mode]);
+  useEffect(() => {
+    setTab(urlTab === 'movements' ? 'movements' : mode);
+  }, [mode, urlTab]);
 
   const load = async () => {
     setError(null);

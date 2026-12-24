@@ -718,9 +718,8 @@ export function SpherePartsPage() {
             {!editing ? (
               <Input label="Quantity" type="number" min={0} required value={form.available_quantity} error={formErrors.available_quantity} onChange={(e) => setForm({ ...form, available_quantity: e.target.value })} />
             ) : (
-              <Input label="Current Stock" value={`${editing.available_stock} ${editing.unit}`} disabled />
+              <Input label="Current Stock" value={`${editing.available_stock}`} disabled />
             )}
-            <Input label="Unit" required value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} />
             <Input label="Selling Price (₹)" type="number" min={0} step="0.01" required value={form.selling_price} error={formErrors.selling_price} onChange={(e) => setForm({ ...form, selling_price: e.target.value })} />
             <Input label="Purchase Price (₹)" type="number" min={0} step="0.01" placeholder="Optional" value={form.purchase_price} onChange={(e) => setForm({ ...form, purchase_price: e.target.value })} />
             <Input label="GST (%)" type="number" min={0} max={28} step="0.01" placeholder="Optional" value={form.gst_rate} onChange={(e) => setForm({ ...form, gst_rate: e.target.value })} />
@@ -742,6 +741,18 @@ export function SpherePartsPage() {
               <Button type="button" variant="outline" size="sm" onClick={() => fileInputRef.current?.click()} leftIcon={<ImagePlus className="h-3.5 w-3.5" />}>Select Images</Button>
             </div>
             {formErrors.images && <p className="text-xs text-[#B42318]">{formErrors.images}</p>}
+            {editing && editing.images && editing.images.length > 0 && (
+              <div className="space-y-1.5">
+                <p className="text-[11px] font-medium text-[#5A6B7C]">Existing Images</p>
+                <div className="flex flex-wrap gap-2">
+                  {editing.images.map((img) => (
+                    <div key={img.id} className="rounded-lg border border-[#E2EAE6] p-1 bg-[#F4F7F5]/60">
+                      <PartThumb part={editing} image={img} className="h-16 w-16 rounded object-cover" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
             {pendingImages.length > 0 && (
               <div className="flex flex-wrap gap-2.5">
                 {pendingImages.map((img) => (

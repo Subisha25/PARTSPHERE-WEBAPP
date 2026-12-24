@@ -5,10 +5,12 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Invoice;
 use App\Models\Order;
+use App\Models\Part;
 use App\Models\Payment;
 use App\Models\PaymentVerification;
 use App\Models\Setting;
 use App\Services\AuditLogger;
+use App\Services\ChatService;
 use App\Services\InvoiceService;
 use App\Services\NotificationService;
 use App\Services\PrivateMediaService;
@@ -24,27 +26,130 @@ class OrderPaymentInvoiceController extends Controller
     public function __construct(
         private readonly InvoiceService $invoiceService,
         private readonly PrivateMediaService $mediaService,
+        private readonly ChatService $chatService,
     ) {}
 
     // --- Orders ---
     public function adminOrders(Request $request): JsonResponse
     {
-        $q = Order::query()
-            ->with(['technicianProfile:id,workshop_name,city,state', 'items', 'payments', 'invoices:id,order_id,invoice_number,invoice_type,payment_status,grand_total,invoice_date', 'shipment', 'packingEvidence', 'deliveryEvidence', 'disputes'])
+        $tab = strtolower(trim((string) $request->query('tab', 'all')));
+        $search = trim((string) $request->query('search', ''));
+        $perPage = min(max((int) $request->integer('per_page', 50), 1), 100);
+
+        $baseQuery = Order::query()
+            ->with([
+                'technicianProfile.user:id,name,email,mobile',
+                'items',
+                'payments',
+                'invoices:id,order_id,invoice_number,invoice_type,payment_status,grand_total,invoice_date,packed_date,shipped_date,delivered_date,courier_company,tracking_number',
+                'shipment',
+                'packingEvidence',
+                'deliveryEvidence',
+                'disputes',
+            ])
             ->latest('id');
-        if ($request->filled('status')) {
-            $q->where('status', $request->query('status'));
+
+        if ($search !== '') {
+            $baseQuery->where(function ($sub) use ($search) {
+                $sub->where('order_number', 'like', "%{$search}%")
+                    ->orWhere('contact_name', 'like', "%{$search}%")
+                    ->orWhere('contact_mobile', 'like', "%{$search}%")
+                    ->orWhereHas('technicianProfile', function ($tp) use ($search) {
+                        $tp->where('workshop_name', 'like', "%{$search}%")
+                            ->orWhere('city', 'like', "%{$search}%")
+                            ->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%"));
+                    });
+            });
         }
 
-        return response()->json(['success' => true, 'message' => 'Orders retrieved.', 'data' => $q->get()]);
+        if ($tab === 'confirmed') {
+            $baseQuery->whereIn('status', ['CONFIRMED', 'PAYMENT_PENDING', 'PACKING', 'READY_FOR_DISPATCH', 'PAYMENT_VERIFIED']);
+        } elseif ($tab === 'shipped') {
+            $baseQuery->whereIn('status', ['SHIPPED', 'DISPATCHED']);
+        } elseif ($tab === 'delivered') {
+            $baseQuery->where('status', 'DELIVERED');
+        } elseif ($tab === 'payment_pending') {
+            $baseQuery->where('payment_status', 'PENDING')->whereNotIn('status', ['CANCELLED']);
+        } elseif ($tab === 'paid') {
+            $baseQuery->where('payment_status', 'SUCCESS');
+        } elseif ($tab === 'completed') {
+            $baseQuery->where('status', 'COMPLETED');
+        } elseif ($request->filled('status')) {
+            $baseQuery->where('status', $request->query('status'));
+        }
+
+        $counts = [
+            'all' => Order::query()->count(),
+            'confirmed' => Order::query()->whereIn('status', ['CONFIRMED', 'PAYMENT_PENDING', 'PACKING', 'READY_FOR_DISPATCH', 'PAYMENT_VERIFIED'])->count(),
+            'shipped' => Order::query()->whereIn('status', ['SHIPPED', 'DISPATCHED'])->count(),
+            'delivered' => Order::query()->where('status', 'DELIVERED')->count(),
+            'payment_pending' => Order::query()->where('payment_status', 'PENDING')->whereNotIn('status', ['CANCELLED'])->count(),
+            'paid' => Order::query()->where('payment_status', 'SUCCESS')->count(),
+            'completed' => Order::query()->where('status', 'COMPLETED')->count(),
+        ];
+
+        $paginator = $baseQuery->paginate($perPage);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Orders retrieved.',
+            'data' => $paginator->items(),
+            'meta' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+                'from' => $paginator->firstItem(),
+                'to' => $paginator->lastItem(),
+                'counts' => $counts,
+            ],
+        ]);
     }
 
     public function showAdminOrder(Order $order): JsonResponse
     {
-        $order->load([
+        return response()->json([
+            'success' => true,
+            'message' => 'Complete order details loaded.',
+            'data' => $this->buildOrderDetailPayload($order, true),
+        ]);
+    }
+
+    public function showTechnicianOrder(Request $request, Order $order): JsonResponse
+    {
+        $profile = $request->user()->technicianProfile;
+        abort_unless($profile && $order->technician_profile_id === $profile->id, 403, 'You are not authorized to view this order.');
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Order details loaded.',
+            'data' => $this->buildOrderDetailPayload($order, false),
+        ]);
+    }
+
+    public function streamOrderPartImage(Request $request, Order $order, Part $part, string $imageId): StreamedResponse
+    {
+        $user = $request->user();
+        abort_unless($user->isSuperAdmin() || $order->technician_profile_id === $user->technicianProfile?->id, 403);
+        abort_unless($order->items()->where('part_id', $part->id)->exists(), 403);
+
+        $images = is_array($part->images) ? $part->images : [];
+        $match = collect($images)->first(fn ($img) => is_array($img) && (string) ($img['id'] ?? '') === $imageId);
+        abort_unless($match && ! empty($match['file_path']), 404);
+
+        return $this->mediaService->stream(
+            $match['file_path'],
+            (string) ($match['original_name'] ?? 'part.jpg'),
+            (string) ($match['mime_type'] ?? 'image/jpeg'),
+            false,
+        );
+    }
+
+    private function buildOrderDetailPayload(Order $order, bool $includeSuppliers): array
+    {
+        $relations = [
             'technicianProfile.user:id,name,email,mobile',
             'items.part:id,name,category_name,subcategory_name,part_number,images,primary_photo_path,vendor_id,part_source',
-            'items.part.vendor:id,vendor_code,shop_name,mobile,city,state',
             'payments.verifications.verifier:id,name',
             'invoices',
             'shipment.dispatcher:id,name',
@@ -52,76 +157,203 @@ class OrderPaymentInvoiceController extends Controller
             'deliveryEvidence',
             'disputes.resolver:id,name',
             'partsRequest:id,request_number,equipment_name,category_name,subcategory_name,created_at',
-            'quotation:id,quotation_number,revision_number,created_at,responded_at',
-        ]);
+            'quotation:id,quotation_number,revision_number,created_at,sent_at,responded_at',
+        ];
+        if ($includeSuppliers) {
+            $relations[] = 'items.part.vendor:id,vendor_code,shop_name,mobile,city,state';
+        }
+        $order->load($relations);
 
-        // Derive unique suppliers involved in this order
-        $suppliers = $order->items
-            ->map(fn ($item) => $item->part?->vendor)
-            ->filter()
-            ->unique('id')
-            ->values()
-            ->map(fn ($v) => [
-                'id' => $v->id,
-                'supplier_code' => $v->vendor_code,
-                'shop_name' => $v->shop_name,
-                'mobile' => $v->mobile,
-                'city' => $v->city,
-                'state' => $v->state,
-            ]);
+        $suppliers = collect();
+        if ($includeSuppliers) {
+            $suppliers = $order->items
+                ->map(fn ($item) => $item->part?->vendor)
+                ->filter()
+                ->unique('id')
+                ->values()
+                ->map(fn ($v) => [
+                    'id' => $v->id,
+                    'supplier_code' => $v->vendor_code,
+                    'shop_name' => $v->shop_name,
+                    'mobile' => $v->mobile,
+                    'city' => $v->city,
+                    'state' => $v->state,
+                ]);
+        }
 
-        // Build chronological order timeline
+        // Strict chronological timeline — ONLY events that actually occurred
         $timeline = collect();
-        if ($order->partsRequest) {
-            $timeline->push(['stage' => 'Request Submitted', 'detail' => $order->partsRequest->request_number, 'at' => $order->partsRequest->created_at?->toIso8601String(), 'severity' => 'info']);
+        if ($order->partsRequest?->created_at) {
+            $timeline->push(['stage' => 'Parts Request Submitted', 'detail' => $order->partsRequest->request_number, 'at' => $order->partsRequest->created_at->toIso8601String(), 'severity' => 'info']);
         }
         if ($order->quotation) {
-            $timeline->push(['stage' => 'Quotation Issued', 'detail' => "{$order->quotation->quotation_number} (Rev {$order->quotation->revision_number})", 'at' => $order->quotation->created_at?->toIso8601String(), 'severity' => 'info']);
+            if ($order->quotation->sent_at) {
+                $timeline->push(['stage' => 'Quotation Sent', 'detail' => "{$order->quotation->quotation_number} (Rev {$order->quotation->revision_number})", 'at' => $order->quotation->sent_at->toIso8601String(), 'severity' => 'info']);
+            } elseif ($order->quotation->created_at) {
+                $timeline->push(['stage' => 'Quotation Created', 'detail' => "{$order->quotation->quotation_number} (Rev {$order->quotation->revision_number})", 'at' => $order->quotation->created_at->toIso8601String(), 'severity' => 'info']);
+            }
+            if ($order->quotation->responded_at) {
+                $timeline->push(['stage' => 'Quotation Accepted', 'detail' => $order->quotation->quotation_number, 'at' => $order->quotation->responded_at->toIso8601String(), 'severity' => 'success']);
+            }
         }
         $timeline->push(['stage' => 'Order Confirmed', 'detail' => $order->order_number, 'at' => ($order->confirmed_at ?? $order->created_at)?->toIso8601String(), 'severity' => 'success']);
-        foreach ($order->invoices as $inv) {
-            $timeline->push(['stage' => $inv->invoice_type === 'FINAL' ? 'Final Invoice Generated' : 'Proforma Invoice Generated', 'detail' => $inv->invoice_number, 'at' => $inv->created_at?->toIso8601String(), 'severity' => 'info']);
-        }
-        foreach ($order->payments as $pm) {
-            $timeline->push(['stage' => "Payment {$pm->status}", 'detail' => "{$pm->payment_method} • {$pm->transaction_reference}", 'at' => ($pm->verified_at ?? $pm->created_at)?->toIso8601String(), 'severity' => $pm->status === 'VERIFIED' ? 'success' : ($pm->status === 'REJECTED' ? 'danger' : 'warning')]);
-        }
-        foreach ($order->packingEvidence as $pe) {
-            $timeline->push(['stage' => 'Packing Evidence', 'detail' => str_replace('_', ' ', $pe->evidence_type), 'at' => $pe->created_at?->toIso8601String(), 'severity' => 'info']);
+
+        foreach ($order->packingEvidence->where('evidence_type', 'PACKING_VIDEO') as $pe) {
+            $timeline->push(['stage' => 'Packing Video Uploaded', 'detail' => $pe->original_name, 'at' => $pe->created_at?->toIso8601String(), 'severity' => 'info']);
         }
         if ($order->shipment) {
-            $timeline->push(['stage' => 'Dispatched', 'detail' => "{$order->shipment->courier_company} • {$order->shipment->tracking_number}", 'at' => ($order->dispatched_at ?? $order->shipment->created_at)?->toIso8601String(), 'severity' => 'info']);
+            $shipAt = $order->shipped_at ?? $order->dispatched_at ?? $order->shipment->created_at;
+            $timeline->push(['stage' => 'Order Shipped', 'detail' => "{$order->shipment->courier_company} • {$order->shipment->tracking_number}", 'at' => $shipAt?->toIso8601String(), 'severity' => 'info']);
         }
-        foreach ($order->deliveryEvidence as $de) {
-            $timeline->push(['stage' => 'Delivery Evidence', 'detail' => str_replace('_', ' ', $de->evidence_type), 'at' => $de->created_at?->toIso8601String(), 'severity' => 'success']);
+        foreach ($order->deliveryEvidence->where('evidence_type', 'UNBOXING_VIDEO') as $de) {
+            $timeline->push(['stage' => 'Delivery Video Uploaded', 'detail' => $de->original_name, 'at' => $de->created_at?->toIso8601String(), 'severity' => 'info']);
+        }
+        if ($order->delivered_at) {
+            $timeline->push(['stage' => 'Delivery Confirmed', 'detail' => $order->technician_review ? mb_strimwidth($order->technician_review, 0, 80, '...') : 'Confirmed by technician', 'at' => $order->delivered_at->toIso8601String(), 'severity' => 'success']);
+        }
+        if ($order->payment_confirmed_at || $order->payment_status === 'SUCCESS') {
+            $payAt = $order->payment_confirmed_at ?? $order->payment_verified_at;
+            if ($payAt) {
+                $timeline->push(['stage' => 'Payment Confirmed', 'detail' => 'Payment status: SUCCESS', 'at' => $payAt->toIso8601String(), 'severity' => 'success']);
+            }
         }
         if ($order->completed_at) {
-            $timeline->push(['stage' => 'Order Completed', 'detail' => 'Delivery confirmed by technician', 'at' => $order->completed_at->toIso8601String(), 'severity' => 'success']);
-        }
-        foreach ($order->disputes as $dp) {
-            $timeline->push(['stage' => "Claim: {$dp->status}", 'detail' => "{$dp->dispute_number} • {$dp->reason_type}", 'at' => ($dp->resolved_at ?? $dp->created_at)?->toIso8601String(), 'severity' => str_contains($dp->status, 'RESOLVED') ? 'success' : 'danger']);
+            $timeline->push(['stage' => 'Order Completed', 'detail' => 'Closed by Super Admin', 'at' => $order->completed_at->toIso8601String(), 'severity' => 'success']);
         }
 
         $payload = $order->toArray();
         $payload['suppliers'] = $suppliers->all();
-        $payload['timeline'] = $timeline->sortBy('at')->values()->all();
+        $payload['timeline'] = $timeline->filter(fn ($e) => ! empty($e['at']))->sortBy('at')->values()->all();
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Complete order details loaded.',
-            'data' => $payload,
-        ]);
+        // Hide internal vendor linkage from Technicians
+        if (! $includeSuppliers && isset($payload['items'])) {
+            foreach ($payload['items'] as &$item) {
+                if (isset($item['part']) && is_array($item['part'])) {
+                    unset($item['part']['vendor_id'], $item['part']['vendor']);
+                }
+            }
+        }
+
+        return $payload;
     }
 
     public function technicianOrders(Request $request): JsonResponse
     {
         $profile = $request->user()->technicianProfile;
         $rows = Order::query()
-            ->with(['items', 'payments', 'invoices:id,order_id,invoice_number,invoice_type,payment_status,grand_total,invoice_date', 'shipment', 'deliveryEvidence', 'disputes'])
+            ->with([
+                'items.part:id,name,category_name,subcategory_name,part_number',
+                'payments',
+                'invoices:id,order_id,invoice_number,invoice_type,payment_status,grand_total,invoice_date,packed_date,shipped_date,delivered_date,courier_company,tracking_number',
+                'shipment',
+                'packingEvidence',
+                'deliveryEvidence',
+                'disputes',
+            ])
             ->where('technician_profile_id', $profile->id)
             ->latest('id')
             ->get();
 
         return response()->json(['success' => true, 'message' => 'Your orders retrieved.', 'data' => $rows]);
+    }
+
+    /**
+     * Super Admin confirms payment inside Order Details (PENDING -> SUCCESS).
+     * Never allowed for Technicians. Updates the SAME single consolidated invoice!
+     */
+    public function confirmPayment(Request $request, Order $order): JsonResponse
+    {
+        if (($order->payment_status ?? 'PENDING') === 'SUCCESS') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Payment has already been confirmed as SUCCESS for this order.',
+            ], 422);
+        }
+
+        $result = DB::transaction(function () use ($order, $request) {
+            $locked = Order::query()->with('technicianProfile')->whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $locked->forceFill([
+                'payment_status' => 'SUCCESS',
+                'payment_confirmed_at' => now(),
+                'payment_verified_at' => $locked->payment_verified_at ?? now(),
+                'payment_confirmed_by' => $request->user()->id,
+            ])->save();
+
+            $invoice = $this->invoiceService->syncOrderInvoiceIfExists($locked->fresh(['shipment']));
+            $techUserId = $locked->technicianProfile?->user_id;
+
+            AuditLogger::log('ORDER_PAYMENT_CONFIRMED', 'orders', "Payment confirmed SUCCESS for order {$locked->order_number}.", $request->user(), Order::class, $locked->id, null, $request);
+            if ($techUserId) {
+                NotificationService::notifyUser($techUserId, 'PAYMENT_VERIFIED', 'Payment Confirmed', "Payment for order {$locked->order_number} has been confirmed as SUCCESS.", 'success', '/technician/orders');
+                $this->chatService->postPrivateOrderMessage(
+                    $request->user(),
+                    $techUserId,
+                    "💳 Payment confirmed as SUCCESS for order {$locked->order_number}. Your invoice payment status is now updated.",
+                );
+            }
+
+            return ['order' => $locked->fresh(), 'invoice' => $invoice];
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Payment confirmed as SUCCESS and invoice updated.',
+            'data' => $result,
+        ]);
+    }
+
+    /**
+     * Super Admin closes/completes an order ONLY when status=DELIVERED AND payment_status=SUCCESS.
+     */
+    public function completeOrder(Request $request, Order $order): JsonResponse
+    {
+        if ($order->status === 'COMPLETED') {
+            return response()->json(['success' => false, 'message' => 'Order is already COMPLETED.'], 422);
+        }
+
+        if ($order->status !== 'DELIVERED') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Order can only be completed after the Technician confirms delivery (DELIVERED).',
+            ], 422);
+        }
+
+        if (($order->payment_status ?? 'PENDING') !== 'SUCCESS') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Order can only be completed after Super Admin confirms payment (SUCCESS).',
+            ], 422);
+        }
+
+        $result = DB::transaction(function () use ($order, $request) {
+            $locked = Order::query()->with('technicianProfile')->whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $locked->forceFill([
+                'status' => 'COMPLETED',
+                'completed_at' => now(),
+                'completed_by' => $request->user()->id,
+            ])->save();
+
+            $invoice = $this->invoiceService->syncOrderInvoiceIfExists($locked->fresh(['shipment']));
+            $techUserId = $locked->technicianProfile?->user_id;
+
+            AuditLogger::log('ORDER_COMPLETED', 'orders', "Order {$locked->order_number} closed/completed by Super Admin.", $request->user(), Order::class, $locked->id, null, $request);
+            if ($techUserId) {
+                NotificationService::notifyUser($techUserId, 'ORDER_COMPLETED', 'Order Completed', "Order {$locked->order_number} has been closed and marked COMPLETED.", 'success', '/technician/orders');
+                $this->chatService->postPrivateOrderMessage(
+                    $request->user(),
+                    $techUserId,
+                    "🎉 Order {$locked->order_number} is now COMPLETED and closed. Thank you for ordering with PARTSPHERE!",
+                );
+            }
+
+            return ['order' => $locked->fresh(), 'invoice' => $invoice];
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Order marked as COMPLETED and closed.',
+            'data' => $result,
+        ]);
     }
 
     // --- Offline Payment Methods ---

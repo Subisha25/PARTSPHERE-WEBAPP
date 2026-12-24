@@ -176,7 +176,7 @@ export function DesignSystemPage() {
         }
       >
         <p className="text-sm text-[#243447] leading-relaxed">
-          All Phase 2–7 inspection drawers, quotation builders, vendor verification forms, and live camera capture dialogs reuse this shell.
+          All inspection drawers, quotation builders, supplier verification forms, and live camera capture dialogs reuse this shell.
         </p>
       </Modal>
 

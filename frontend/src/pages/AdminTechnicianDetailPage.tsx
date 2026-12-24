@@ -132,12 +132,24 @@ export function AdminTechnicianDetailPage() {
     setSavingStatus(true);
     setError(null);
     try {
-      await api.post(`/admin/technicians/${detail.id}/status`, {
-        status: statusModalTarget,
-        reason: statusReason.trim() || null,
-        admin_notes: adminNotes.trim() || null,
-      });
-      showToast('success', 'Status Updated', `Technician is now ${statusModalTarget}.`);
+      const payload =
+        statusModalTarget === 'VERIFIED'
+          ? { status: 'VERIFIED' }
+          : {
+              status: statusModalTarget,
+              reason: statusReason.trim() || null,
+              ...(statusModalTarget !== 'REJECTED' && adminNotes.trim() ? { admin_notes: adminNotes.trim() } : {}),
+            };
+      const res = await api.post<ApiResponse<{ email_status?: string | null }>>(
+        `/admin/technicians/${detail.id}/status`,
+        payload,
+      );
+      const emailStatus = res.data.data?.email_status;
+      if (emailStatus === 'FAILED') {
+        showToast('error', 'Status Updated — Email Failed', res.data.message);
+      } else {
+        showToast('success', 'Status Updated', res.data.message || `Technician is now ${statusModalTarget}.`);
+      }
       setStatusModalTarget(null);
       setStatusReason('');
       setAdminNotes('');
@@ -482,51 +494,90 @@ export function AdminTechnicianDetailPage() {
         </div>
       </Modal>
 
-      {/* Lifecycle Status Transition Modal */}
-      <Modal
-        open={Boolean(statusModalTarget)}
-        onClose={() => setStatusModalTarget(null)}
-        title={`Update Status to ${statusModalTarget?.replace(/_/g, ' ') ?? ''}`}
-        description="This action updates technician ordering eligibility and records an audit log + notification."
-        size="md"
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setStatusModalTarget(null)}>Cancel</Button>
-            <Button
-              variant={
-                statusModalTarget === 'REJECTED' || statusModalTarget === 'SUSPENDED'
-                  ? 'danger'
-                  : 'secondary'
+      {/* Simple Approval Confirmation Dialog (NO optional fields!) OR Rejection/Other Modal */}
+      {statusModalTarget === 'VERIFIED' ? (
+        <Modal
+          open
+          onClose={() => setStatusModalTarget(null)}
+          title="Approve Technician"
+          size="sm"
+          footer={
+            <>
+              <Button variant="outline" onClick={() => setStatusModalTarget(null)}>Cancel</Button>
+              <Button variant="secondary" isLoading={savingStatus} onClick={handleStatusUpdate}>
+                Yes, Approve
+              </Button>
+            </>
+          }
+        >
+          <p className="text-sm text-[#243447] leading-relaxed">
+            Are you sure you want to approve this Technician?
+          </p>
+        </Modal>
+      ) : (
+        <Modal
+          open={Boolean(statusModalTarget)}
+          onClose={() => setStatusModalTarget(null)}
+          title={
+            statusModalTarget === 'REJECTED'
+              ? 'Reject Technician Application'
+              : `Update Status to ${statusModalTarget?.replace(/_/g, ' ') ?? ''}`
+          }
+          description={
+            statusModalTarget === 'REJECTED'
+              ? 'Provide a clear reason for rejection. This reason will be emailed to the applicant.'
+              : 'This action updates technician ordering eligibility and records an audit log + notification.'
+          }
+          size="md"
+          footer={
+            <>
+              <Button variant="outline" onClick={() => setStatusModalTarget(null)}>Cancel</Button>
+              <Button
+                variant={
+                  statusModalTarget === 'REJECTED' || statusModalTarget === 'SUSPENDED'
+                    ? 'danger'
+                    : 'secondary'
+                }
+                isLoading={savingStatus}
+                disabled={requiresReason(statusModalTarget) && statusReason.trim().length === 0}
+                onClick={handleStatusUpdate}
+              >
+                {statusModalTarget === 'REJECTED'
+                  ? 'Confirm Rejection'
+                  : `Confirm ${statusModalTarget?.replace(/_/g, ' ')}`}
+              </Button>
+            </>
+          }
+        >
+          <div className="space-y-4">
+            <Textarea
+              label={
+                statusModalTarget === 'REJECTED'
+                  ? 'Reason (Mandatory)'
+                  : requiresReason(statusModalTarget)
+                    ? 'Reason / Instruction for Technician (Mandatory)'
+                    : 'Notes for Technician (Optional)'
               }
-              isLoading={savingStatus}
-              disabled={requiresReason(statusModalTarget) && statusReason.trim().length === 0}
-              onClick={handleStatusUpdate}
-            >
-              Confirm {statusModalTarget?.replace(/_/g, ' ')}
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-4">
-          <Textarea
-            label={
-              requiresReason(statusModalTarget)
-                ? 'Reason / Instruction for Technician (Mandatory)'
-                : 'Notes for Technician (Optional)'
-            }
-            required={requiresReason(statusModalTarget)}
-            placeholder="Provide clear context that will be sent to the technician..."
-            value={statusReason}
-            onChange={(e) => setStatusReason(e.target.value)}
-          />
-          <Textarea
-            label="Internal Admin Notes (Optional)"
-            placeholder="Internal verification remarks (not visible to technician)..."
-            value={adminNotes}
-            onChange={(e) => setAdminNotes(e.target.value)}
-          />
-        </div>
-      </Modal>
+              required={requiresReason(statusModalTarget)}
+              placeholder={
+                statusModalTarget === 'REJECTED'
+                  ? 'Explain why this application is being rejected...'
+                  : 'Provide clear context that will be sent to the technician...'
+              }
+              value={statusReason}
+              onChange={(e) => setStatusReason(e.target.value)}
+            />
+            {statusModalTarget !== 'REJECTED' && (
+              <Textarea
+                label="Internal Admin Notes (Optional)"
+                placeholder="Internal verification remarks (not visible to technician)..."
+                value={adminNotes}
+                onChange={(e) => setAdminNotes(e.target.value)}
+              />
+            )}
+          </div>
+        </Modal>
+      )}
     </AppLayout>
   );
 }

@@ -8,13 +8,18 @@ use App\Models\Dispute;
 use App\Models\Order;
 use App\Models\PackingEvidence;
 use App\Models\Shipment;
+use App\Models\User;
 use App\Services\AuditLogger;
+use App\Services\ChatService;
+use App\Services\InvoiceService;
 use App\Services\NotificationService;
 use App\Services\PrivateMediaService;
 use App\Services\StockService;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -24,6 +29,8 @@ class FulfilmentAndDisputeController extends Controller
     public function __construct(
         private readonly PrivateMediaService $mediaService,
         private readonly StockService $stockService,
+        private readonly InvoiceService $invoiceService,
+        private readonly ChatService $chatService,
     ) {}
 
     // --- Admin Packing Evidence ---
@@ -38,8 +45,8 @@ class FulfilmentAndDisputeController extends Controller
 
     public function uploadPackingEvidence(Request $request, Order $order): JsonResponse
     {
-        if (! in_array($order->status, ['PAYMENT_VERIFIED', 'PACKING', 'READY_FOR_DISPATCH'], true)) {
-            return response()->json(['success' => false, 'message' => "Packing evidence requires verified payment. Current status: {$order->status}."], 422);
+        if (! in_array($order->status, ['CONFIRMED', 'PAYMENT_VERIFIED', 'PACKING', 'READY_FOR_DISPATCH'], true)) {
+            return response()->json(['success' => false, 'message' => "Packing evidence cannot be uploaded while order status is {$order->status}."], 422);
         }
 
         $v = $request->validate([
@@ -49,8 +56,9 @@ class FulfilmentAndDisputeController extends Controller
             'quantity_verified' => ['boolean'],
             'condition_verified' => ['boolean'],
             'capture_source' => ['nullable', 'string', 'in:UPLOAD,CAMERA'],
+            'replace' => ['nullable', 'boolean'],
             'notes' => ['nullable', 'string', 'max:1000'],
-            'file' => ['required', 'file', 'max:51200'], // 50MB cap for packing videos
+            'file' => ['required', 'file', 'max:'.((int) config('partsphere.max_video_upload_mb', 1024) * 1024)], // Configurable (default 1024 MB)
         ]);
 
         $mode = $v['evidence_type'] === 'PACKING_VIDEO' ? 'video' : 'image';
@@ -61,6 +69,19 @@ class FulfilmentAndDisputeController extends Controller
         }
 
         $record = DB::transaction(function () use ($order, $v, $stored, $request) {
+            if ($v['evidence_type'] === 'PACKING_VIDEO' && $request->boolean('replace')) {
+                $existingVideos = PackingEvidence::query()
+                    ->where('order_id', $order->id)
+                    ->where('evidence_type', 'PACKING_VIDEO')
+                    ->get();
+                foreach ($existingVideos as $old) {
+                    if ($old->file_path && Storage::disk($old->disk ?: PrivateMediaService::DISK)->exists($old->file_path)) {
+                        Storage::disk($old->disk ?: PrivateMediaService::DISK)->delete($old->file_path);
+                    }
+                    $old->delete();
+                }
+            }
+
             $evidence = PackingEvidence::query()->create([
                 'order_id' => $order->id,
                 'evidence_type' => $v['evidence_type'],
@@ -74,8 +95,11 @@ class FulfilmentAndDisputeController extends Controller
                 'uploaded_by' => $request->user()->id,
             ]);
 
-            if ($order->status === 'PAYMENT_VERIFIED') {
-                $order->forceFill(['status' => 'PACKING'])->save();
+            if (in_array($order->status, ['PAYMENT_VERIFIED', 'CONFIRMED'], true) || $v['evidence_type'] === 'PACKING_VIDEO') {
+                $order->forceFill([
+                    'packed_at' => $order->packed_at ?? now(),
+                ])->save();
+                $this->invoiceService->syncOrderInvoiceIfExists($order->fresh(['shipment']));
             }
 
             AuditLogger::log('PACKING_EVIDENCE_UPLOADED', 'fulfilment', "Uploaded {$v['evidence_type']} for order {$order->order_number}.", $request->user(), PackingEvidence::class, $evidence->id, null, $request);
@@ -106,21 +130,36 @@ class FulfilmentAndDisputeController extends Controller
 
     public function dispatchOrder(Request $request, Order $order): JsonResponse
     {
-        if (! in_array($order->status, ['PAYMENT_VERIFIED', 'PACKING', 'READY_FOR_DISPATCH'], true)) {
-            return response()->json(['success' => false, 'message' => "Order must be payment-verified before dispatch. Current status: {$order->status}."], 422);
+        if (! in_array($order->status, ['CONFIRMED', 'PAYMENT_VERIFIED', 'PACKING', 'READY_FOR_DISPATCH'], true)) {
+            return response()->json(['success' => false, 'message' => "Order cannot be marked SHIPPED while status is {$order->status}."], 422);
+        }
+
+        // Strict requirement: actual PACKING_VIDEO MUST exist before marking SHIPPED!
+        $hasPackingVideo = PackingEvidence::query()
+            ->where('order_id', $order->id)
+            ->where('evidence_type', 'PACKING_VIDEO')
+            ->exists();
+        if (! $hasPackingVideo) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Upload the packing video before marking this order as SHIPPED.',
+            ], 422);
         }
 
         $v = $request->validate([
-            'courier_company' => ['required', 'string', 'max:120'],
-            'tracking_number' => ['required', 'string', 'max:120'],
-            'dispatch_date' => ['required', 'date'],
-            'estimated_delivery_date' => ['nullable', 'date'],
+            'courier_company' => ['nullable', 'string', 'max:120'],
+            'tracking_number' => ['nullable', 'string', 'max:120'],
+            'dispatch_date' => ['nullable', 'date_format:Y-m-d'],
+            'estimated_delivery_date' => ['nullable', 'date_format:Y-m-d'],
             'notes' => ['nullable', 'string', 'max:1000'],
+        ], [
+            'dispatch_date.date_format' => 'Please enter a valid shipped date (YYYY-MM-DD).',
+            'estimated_delivery_date.date_format' => 'Please enter a valid estimated delivery date (YYYY-MM-DD).',
         ]);
 
         try {
             $shipment = DB::transaction(function () use ($order, $v, $request) {
-                $lockedOrder = Order::query()->with('items')->whereKey($order->id)->lockForUpdate()->firstOrFail();
+                $lockedOrder = Order::query()->with('items', 'technicianProfile')->whereKey($order->id)->lockForUpdate()->firstOrFail();
 
                 // Deduct reserved warehouse stock upon physical dispatch (supplier stock already deducted on confirmation)
                 foreach ($lockedOrder->items as $item) {
@@ -132,20 +171,31 @@ class FulfilmentAndDisputeController extends Controller
                     }
                 }
 
+                $tz = (string) config('app.timezone', 'UTC');
+                $courier = $v['courier_company'] ?: 'Standard Courier';
+                $tracking = $v['tracking_number'] ?: 'PENDING';
+                $shipDate = ! empty($v['dispatch_date'])
+                    ? Carbon::createFromFormat('Y-m-d', $v['dispatch_date'], $tz)->toDateString()
+                    : now($tz)->toDateString();
+                $shippedTimestamp = Carbon::createFromFormat('Y-m-d', $shipDate, $tz)
+                    ->setTimeFromTimeString(now($tz)->format('H:i:s'));
+
                 $shipment = Shipment::query()->create([
                     'order_id' => $lockedOrder->id,
-                    'courier_company' => $v['courier_company'],
-                    'tracking_number' => $v['tracking_number'],
-                    'dispatch_date' => $v['dispatch_date'],
+                    'courier_company' => $courier,
+                    'tracking_number' => $tracking,
+                    'dispatch_date' => $shipDate,
                     'estimated_delivery_date' => $v['estimated_delivery_date'] ?? null,
-                    'status' => 'DISPATCHED',
+                    'status' => 'SHIPPED',
                     'notes' => $v['notes'] ?? null,
                     'dispatched_by' => $request->user()->id,
                 ]);
 
                 $lockedOrder->forceFill([
-                    'status' => 'DISPATCHED',
-                    'dispatched_at' => now(),
+                    'status' => 'SHIPPED',
+                    'packed_at' => $lockedOrder->packed_at ?? now($tz),
+                    'dispatched_at' => $shippedTimestamp,
+                    'shipped_at' => $shippedTimestamp,
                 ])->save();
 
                 PackingEvidence::query()
@@ -153,8 +203,22 @@ class FulfilmentAndDisputeController extends Controller
                     ->whereNull('shipment_id')
                     ->update(['shipment_id' => $shipment->id]);
 
-                AuditLogger::log('ORDER_DISPATCHED', 'fulfilment', "Order {$lockedOrder->order_number} dispatched via {$v['courier_company']} ({$v['tracking_number']}).", $request->user(), Shipment::class, $shipment->id, null, $request);
-                NotificationService::notifyUser($lockedOrder->technicianProfile->user_id, 'ORDER_DISPATCHED', 'Order Dispatched', "Order {$lockedOrder->order_number} shipped via {$v['courier_company']}. Tracking: {$v['tracking_number']}.", 'info', '/technician/deliveries');
+                $this->invoiceService->syncOrderInvoiceIfExists($lockedOrder->fresh(['shipment']));
+
+                $techUserId = $lockedOrder->technicianProfile->user_id;
+                $orderDetailUrl = "/technician/orders/{$lockedOrder->id}";
+                AuditLogger::log('ORDER_SHIPPED', 'fulfilment', "Order {$lockedOrder->order_number} marked SHIPPED via {$courier} ({$tracking}).", $request->user(), Shipment::class, $shipment->id, null, $request);
+                NotificationService::notifyUser($techUserId, 'ORDER_DISPATCHED', 'Order Shipped', "Order {$lockedOrder->order_number} has been SHIPPED ({$courier} • {$tracking}). View packing video in Order Details.", 'info', $orderDetailUrl);
+
+                $actor = $request->user();
+                $orderNum = $lockedOrder->order_number;
+                DB::afterCommit(function () use ($actor, $techUserId, $orderNum, $courier, $tracking, $orderDetailUrl) {
+                    $this->chatService->postPrivateOrderMessage(
+                        $actor,
+                        $techUserId,
+                        "📦 Order {$orderNum} has been SHIPPED ({$courier} • Tracking: {$tracking}). Open your Order Details to watch the packing video and confirm delivery: {$orderDetailUrl}",
+                    );
+                });
 
                 return $shipment;
             });
@@ -162,7 +226,7 @@ class FulfilmentAndDisputeController extends Controller
             return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
         }
 
-        return response()->json(['success' => true, 'message' => 'Order dispatched and reserved stock deducted.', 'data' => $shipment], 201);
+        return response()->json(['success' => true, 'message' => 'Order marked as SHIPPED and Technician notified.', 'data' => $shipment], 201);
     }
 
     // --- Delivery Evidence & Technician Confirmation ---
@@ -185,7 +249,7 @@ class FulfilmentAndDisputeController extends Controller
             'quantity_ok' => ['nullable', 'boolean'],
             'condition_ok' => ['nullable', 'boolean'],
             'notes' => ['nullable', 'string', 'max:1000'],
-            'file' => ['required', 'file', 'max:51200'],
+            'file' => ['required', 'file', 'max:'.((int) config('partsphere.max_video_upload_mb', 1024) * 1024)],
         ]);
 
         $mode = $v['evidence_type'] === 'UNBOXING_VIDEO' ? 'video' : 'image';
@@ -214,28 +278,41 @@ class FulfilmentAndDisputeController extends Controller
         $profile = $request->user()->technicianProfile;
         abort_unless($order->technician_profile_id === $profile->id, 403);
 
-        if (! in_array($order->status, ['DISPATCHED', 'DELIVERED'], true)) {
+        if (! in_array($order->status, ['SHIPPED', 'DISPATCHED', 'DELIVERED'], true)) {
             return response()->json(['success' => false, 'message' => "Cannot confirm delivery while order status is {$order->status}."], 422);
         }
 
         $v = $request->validate([
-            'quantity_ok' => ['required', 'accepted'],
-            'condition_ok' => ['required', 'accepted'],
-            'notes' => ['nullable', 'string', 'max:1000'],
+            'review' => ['required_without:notes', 'nullable', 'string', 'min:5', 'max:2000'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+            'quantity_ok' => ['nullable', 'boolean'],
+            'condition_ok' => ['nullable', 'boolean'],
         ], [
-            'quantity_ok.accepted' => 'Please confirm received quantity matches your order or raise a discrepancy claim.',
-            'condition_ok.accepted' => 'Please confirm item condition is satisfactory or raise a discrepancy claim.',
+            'review.required_without' => 'Please enter a short delivery review before confirming delivery.',
+            'review.min' => 'Delivery review must be at least 5 characters.',
         ]);
 
-        $hasEvidence = DeliveryEvidence::query()->where('order_id', $order->id)->exists();
-        if (! $hasEvidence) {
+        $reviewText = trim((string) ($v['review'] ?? $v['notes'] ?? ''));
+        if (mb_strlen($reviewText) < 5) {
             return response()->json([
                 'success' => false,
-                'message' => 'Please upload at least one unboxing video or received-part photo before confirming delivery.',
+                'message' => 'Please provide a delivery review (minimum 5 characters) before confirming delivery.',
+                'errors' => ['review' => ['Delivery review is required.']],
             ], 422);
         }
 
-        DB::transaction(function () use ($order, $v, $request) {
+        $hasEvidence = DeliveryEvidence::query()
+            ->where('order_id', $order->id)
+            ->where('evidence_type', 'UNBOXING_VIDEO')
+            ->exists();
+        if (! $hasEvidence) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Please upload the unboxing video before confirming delivery.',
+            ], 422);
+        }
+
+        DB::transaction(function () use ($order, $reviewText, $request, $profile) {
             DeliveryEvidence::query()
                 ->where('order_id', $order->id)
                 ->update([
@@ -252,17 +329,31 @@ class FulfilmentAndDisputeController extends Controller
                 ])->save();
             }
 
+            // DELIVERED only! Payment stays PENDING; only Super Admin can mark payment SUCCESS and COMPLETED!
             $order->forceFill([
-                'status' => 'COMPLETED',
+                'status' => 'DELIVERED',
                 'delivered_at' => $order->delivered_at ?? now(),
-                'completed_at' => now(),
+                'technician_review' => $reviewText,
             ])->save();
 
-            AuditLogger::log('DELIVERY_CONFIRMED', 'fulfilment', "Technician confirmed delivery for {$order->order_number}. Order marked COMPLETED.", $request->user(), Order::class, $order->id, ['notes' => $v['notes'] ?? null], $request);
-            NotificationService::notifySuperAdmins('DELIVERY_CONFIRMED', 'Order Delivery Confirmed', "Order {$order->order_number} confirmed received and COMPLETED.", 'success', '/admin/orders');
+            $this->invoiceService->syncOrderInvoiceIfExists($order->fresh(['shipment']));
+
+            AuditLogger::log('DELIVERY_CONFIRMED', 'fulfilment', "Technician confirmed delivery for {$order->order_number}. Status: DELIVERED (awaiting payment & admin closure).", $request->user(), Order::class, $order->id, ['review' => $reviewText], $request);
+            NotificationService::notifySuperAdmins('DELIVERY_CONFIRMED', 'Order Delivered — Review Submitted', "Order {$order->order_number} marked DELIVERED by technician. Review: {$reviewText}", 'success', "/admin/orders/{$order->id}");
+
+            $actor = $request->user();
+            $techUid = $profile->user_id;
+            $orderNum = $order->order_number;
+            DB::afterCommit(function () use ($actor, $techUid, $orderNum) {
+                $this->chatService->postPrivateOrderMessage(
+                    $actor,
+                    $techUid,
+                    "✅ Delivery confirmed for order {$orderNum}. Unboxing video & review submitted. Status: DELIVERED.",
+                );
+            });
         });
 
-        return response()->json(['success' => true, 'message' => 'Delivery confirmed. Order marked COMPLETED.', 'data' => $order->fresh()]);
+        return response()->json(['success' => true, 'message' => 'Delivery confirmed. Order status is now DELIVERED.', 'data' => $order->fresh()]);
     }
 
     public function streamDeliveryEvidence(Request $request, DeliveryEvidence $evidence): StreamedResponse

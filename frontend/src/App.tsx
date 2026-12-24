@@ -5,6 +5,9 @@ import { ToastProvider } from './components/ui';
 import { ProtectedRoute } from './components/routing/ProtectedRoute';
 import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
+import { ResetPasswordPage } from './pages/ResetPasswordPage';
+import { OurSparePartsPage } from './pages/OurSparePartsPage';
 import { ActivateAccountPage } from './pages/ActivateAccountPage';
 import { TechnicianRegisterPage } from './pages/TechnicianRegisterPage';
 import { TechnicianVerificationPage } from './pages/TechnicianVerificationPage';
@@ -12,6 +15,7 @@ import { TechnicianDashboardPage } from './pages/TechnicianDashboardPage';
 import { TechnicianRequestsPage } from './pages/TechnicianRequestsPage';
 import { TechnicianQuotationsPage } from './pages/TechnicianQuotationsPage';
 import { TechnicianOrdersPage } from './pages/TechnicianOrdersPage';
+import { TechnicianOrderDetailPage } from './pages/TechnicianOrderDetailPage';
 import { TechnicianDisputesPage } from './pages/TechnicianDisputesPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { AdminTechniciansPage } from './pages/AdminTechniciansPage';
@@ -24,6 +28,7 @@ import { AdminSubcategoriesPage } from './pages/AdminSubcategoriesPage';
 import { SpherePartsPage } from './pages/SpherePartsPage';
 import { VendorRegisterPage } from './pages/VendorRegisterPage';
 import { AdminInventoryPage } from './pages/AdminInventoryPage';
+import { AdminStockManagementPage } from './pages/AdminStockManagementPage';
 import { AdminRequestsPage } from './pages/AdminRequestsPage';
 import { AdminQuotationsPage } from './pages/AdminQuotationsPage';
 import { AdminProcurementPage } from './pages/AdminProcurementPage';
@@ -37,6 +42,9 @@ import { AdminReportsPage } from './pages/AdminReportsPage';
 import { AuditLogsPage } from './pages/AuditLogsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { NotificationsPage } from './pages/NotificationsPage';
+import { ChatPage } from './pages/ChatPage';
+import { TechnicianCataloguePage } from './pages/TechnicianCataloguePage';
 
 export default function App() {
   return (
@@ -47,6 +55,8 @@ export default function App() {
           <Routes>
             <Route path="/" element={<LandingPage />} />
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/activate-account" element={<ActivateAccountPage />} />
             <Route path="/register" element={<TechnicianRegisterPage />} />
             <Route path="/vendor-register" element={<VendorRegisterPage />} />
@@ -79,6 +89,7 @@ export default function App() {
 
               <Route path="/admin/parts" element={<SpherePartsPage />} />
               <Route path="/admin/sphere-parts" element={<SpherePartsPage />} />
+              <Route path="/admin/our-spare-parts" element={<OurSparePartsPage />} />
               <Route path="/admin/categories" element={<AdminCategoriesPage />} />
               <Route path="/admin/subcategories" element={<AdminSubcategoriesPage />} />
               <Route path="/admin/vehicle-brands" element={<AdminCataloguePage defaultTab="brands" />} />
@@ -86,9 +97,11 @@ export default function App() {
               <Route path="/admin/vehicle-variants" element={<AdminCataloguePage defaultTab="variants" />} />
               <Route path="/admin/compatibilities" element={<AdminCataloguePage defaultTab="compatibilities" />} />
 
-              <Route path="/admin/warehouse-inventory" element={<AdminInventoryPage mode="warehouse" />} />
-              <Route path="/admin/supplier-stock" element={<AdminInventoryPage mode="vendor" />} />
-              <Route path="/admin/vendor-stock" element={<Navigate to="/admin/supplier-stock" replace />} />
+              <Route path="/admin/stock" element={<AdminStockManagementPage />} />
+              <Route path="/admin/warehouse-inventory" element={<AdminStockManagementPage />} />
+              <Route path="/admin/supplier-stock" element={<Navigate to="/admin/stock?tab=supplier" replace />} />
+              <Route path="/admin/vendor-stock" element={<Navigate to="/admin/stock?tab=supplier" replace />} />
+              <Route path="/admin/inventory-legacy" element={<AdminInventoryPage mode="warehouse" />} />
 
               <Route path="/admin/parts-requests" element={<AdminRequestsPage />} />
               <Route path="/admin/quotations" element={<AdminQuotationsPage />} />
@@ -110,6 +123,9 @@ export default function App() {
               <Route path="/admin/disputes" element={<AdminDisputesPage />} />
 
               <Route path="/admin/audit-logs" element={<AuditLogsPage />} />
+              <Route path="/admin/notifications" element={<NotificationsPage />} />
+              <Route path="/admin/chat/direct" element={<ChatPage mode="DIRECT" />} />
+              <Route path="/admin/chat/group" element={<ChatPage mode="GROUP" />} />
               <Route path="/admin/profile" element={<ProfilePage />} />
               <Route path="/admin/settings" element={<SettingsPage />} />
             </Route>
@@ -117,14 +133,21 @@ export default function App() {
             {/* Technician routes */}
             <Route element={<ProtectedRoute allowedRoles={['TECHNICIAN']} />}>
               <Route path="/technician/dashboard" element={<TechnicianDashboardPage />} />
+              <Route path="/technician/our-spare-parts" element={<OurSparePartsPage />} />
+              <Route path="/technician/catalogue" element={<TechnicianCataloguePage />} />
               <Route path="/technician/profile" element={<ProfilePage />} />
               <Route path="/technician/verification" element={<TechnicianVerificationPage />} />
               <Route path="/technician/parts-requests" element={<TechnicianRequestsPage />} />
               <Route path="/technician/quotations" element={<TechnicianQuotationsPage />} />
               <Route path="/technician/orders" element={<TechnicianOrdersPage />} />
+              <Route path="/technician/orders/:id" element={<TechnicianOrderDetailPage />} />
               <Route path="/technician/payments" element={<TechnicianOrdersPage title="Invoices & Offline Payments" />} />
+              <Route path="/technician/invoices" element={<TechnicianOrdersPage title="Invoices & PDFs" />} />
               <Route path="/technician/deliveries" element={<TechnicianOrdersPage title="Deliveries & Unboxing" />} />
               <Route path="/technician/disputes" element={<TechnicianDisputesPage />} />
+              <Route path="/technician/notifications" element={<NotificationsPage />} />
+              <Route path="/technician/chat/direct" element={<ChatPage mode="DIRECT" />} />
+              <Route path="/technician/chat/group" element={<ChatPage mode="GROUP" />} />
             </Route>
 
             <Route path="*" element={<Navigate to="/" replace />} />

@@ -23,11 +23,16 @@ class PartsphereNotificationMail extends Mailable
         public readonly ?string $referenceNumber = null,
         public readonly array $details = [],
         public readonly ?string $ctaUrl = null,
-        public readonly string $ctaLabel = 'Open PARTSPHERE Dashboard',
+        public readonly ?string $ctaLabel = null,
+        public readonly ?string $exactSubject = null,
     ) {}
 
     public function envelope(): Envelope
     {
+        if ($this->exactSubject) {
+            return new Envelope(subject: $this->exactSubject);
+        }
+
         $prefix = 'PARTSPHERE';
         $subject = $this->referenceNumber
             ? "[{$prefix}] {$this->eventTitle} ({$this->referenceNumber})"
@@ -48,8 +53,9 @@ class PartsphereNotificationMail extends Mailable
                 'severity' => $this->severity,
                 'referenceNumber' => $this->referenceNumber,
                 'details' => $this->details,
-                'ctaUrl' => $this->ctaUrl ?: config('services.partsphere.frontend_url', 'http://localhost:5173'),
-                'ctaLabel' => $this->ctaLabel,
+                // ONLY render a CTA button when an explicit URL was passed by the caller!
+                'ctaUrl' => $this->ctaUrl,
+                'ctaLabel' => $this->ctaLabel ?: 'Open PARTSPHERE',
             ],
         );
     }

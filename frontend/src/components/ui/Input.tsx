@@ -54,7 +54,7 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 }
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
-  { label, error, hint, required, leftIcon, rightElement, id, className, type, ...props },
+  { label, error, hint, required, leftIcon, rightElement, id, className, type, onWheel, ...props },
   ref,
 ) {
   const inputId = id || props.name;
@@ -87,6 +87,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
           id={inputId}
           type={effectiveType}
           required={required}
+          {...props}
           className={cn(
             baseInputClasses,
             'h-9.5 px-3',
@@ -95,7 +96,12 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
             error ? 'border-[#D92D20] focus:ring-[#D92D20]/20 focus:border-[#D92D20]' : 'border-[#CBD8D2]',
             className,
           )}
-          {...props}
+          onWheel={(e) => {
+            if (effectiveType === 'number') {
+              e.currentTarget.blur();
+            }
+            onWheel?.(e);
+          }}
         />
         {resolvedRight && (
           <span className="absolute right-2.5 flex items-center">{resolvedRight}</span>

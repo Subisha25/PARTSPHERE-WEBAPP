@@ -13,7 +13,6 @@ import {
   Smartphone,
 } from 'lucide-react';
 import { api } from '../lib/api';
-import { useAuth } from '../context/AuthContext';
 import { extractApiError } from '../lib/utils';
 import { focusFirstInvalid } from '../lib/validation';
 import type { ApiResponse, AuthUser, DocumentType } from '../types';
@@ -119,9 +118,10 @@ const REQUIRED_DOCS: Array<{
 ];
 
 export function TechnicianRegisterPage() {
-  const { establishSession } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
+  const [tempUploadToken, setTempUploadToken] = useState<string | null>(null);
+  const [applicationRef, setApplicationRef] = useState<string | null>(null);
 
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [mobile, setMobile] = useState('');
@@ -286,9 +286,12 @@ export function TechnicianRegisterPage() {
         '/auth/register-technician',
         payload,
       );
-      establishSession(res.data.data.token, res.data.data.user);
+      // Keep token ONLY in memory for Step 3 document uploads — NEVER auto-login or save to localStorage!
+      setTempUploadToken(res.data.data.token);
+      const profId = res.data.data.user.technician_profile?.id;
+      if (profId) setApplicationRef(`TECH-${String(profId).padStart(5, '0')}`);
       setStep(3);
-      showToast('success', 'Account Created', 'Now upload all 5 mandatory verification documents.');
+      showToast('success', 'Details Saved', 'Now upload all 5 mandatory verification documents.');
     } catch (err) {
       const msg = extractApiError(err, 'Registration failed. Review your details and retry.');
       setStepError(msg);
@@ -326,7 +329,10 @@ export function TechnicianRegisterPage() {
       }
 
       await api.post('/technician/documents', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
+        headers: {
+          'Content-Type': 'multipart/form-data',
+          ...(tempUploadToken ? { Authorization: `Bearer ${tempUploadToken}` } : {}),
+        },
       });
 
       const previewUrl = URL.createObjectURL(file);
@@ -360,9 +366,15 @@ export function TechnicianRegisterPage() {
     setStepError(null);
     setBusy(true);
     try {
-      await api.post('/technician/verification/submit');
+      const authHeader = tempUploadToken ? { Authorization: `Bearer ${tempUploadToken}` } : undefined;
+      await api.post('/technician/verification/submit', undefined, { headers: authHeader });
+      // Immediately revoke temporary upload token so registrant has NO session or dashboard access!
+      if (tempUploadToken) {
+        await api.post('/auth/logout', undefined, { headers: authHeader }).catch(() => undefined);
+        setTempUploadToken(null);
+      }
       setStep(4);
-      showToast('success', 'Submitted for Review', 'Your dossier is now with Super Admin.');
+      showToast('success', 'Registration Submitted', 'Your application is pending Super Admin verification.');
     } catch (err) {
       setStepError(extractApiError(err, 'Unable to submit for verification.'));
     } finally {
@@ -692,10 +704,7 @@ export function TechnicianRegisterPage() {
                 );
               })}
 
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#E2EAE6]">
-                <Button variant="outline" onClick={() => navigate('/technician/verification')}>
-                  Complete Later
-                </Button>
+              <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-[#E2EAE6]">
                 <Button
                   variant="primary"
                   size="lg"
@@ -711,7 +720,7 @@ export function TechnicianRegisterPage() {
           </Card>
         )}
 
-        {/* Step 4: Success */}
+        {/* Step 4: Success (NO auto-login, NO dashboard redirect — ONLY Go to Login!) */}
         {step === 4 && (
           <Card>
             <CardContent className="p-8 text-center space-y-4">
@@ -719,14 +728,21 @@ export function TechnicianRegisterPage() {
                 <CheckCircle2 className="h-7 w-7" />
               </div>
               <h2 className="text-xl font-bold text-[#102A35]">
-                Verification Dossier Submitted
+                Registration Submitted Successfully
               </h2>
+              {applicationRef && (
+                <div className="inline-flex items-center gap-2 rounded-full border border-[#147D72]/30 bg-[#E8F4F2] px-3.5 py-1 text-xs font-mono font-semibold text-[#102A35]">
+                  <span>Reference: {applicationRef}</span>
+                  <span>•</span>
+                  <span className="text-[#147D72]">PENDING VERIFICATION</span>
+                </div>
+              )}
               <p className="text-sm text-[#5A6B7C] max-w-lg mx-auto leading-relaxed">
-                All 5 mandatory documents have been uploaded securely to private storage and queued for Super Admin review. You will receive an in-app notification once reviewed. Parts requests remain locked until your status is <strong>VERIFIED</strong>.
+                Your Technician registration has been submitted successfully. Your application is currently pending Super Admin verification. You will receive an email notification once your application is reviewed.
               </p>
               <div className="pt-2">
-                <Button variant="secondary" onClick={() => navigate('/technician/verification')}>
-                  Track Verification Status
+                <Button variant="primary" size="lg" onClick={() => navigate('/login', { replace: true })}>
+                  Go to Login
                 </Button>
               </div>
             </CardContent>

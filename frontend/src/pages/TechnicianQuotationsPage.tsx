@@ -42,7 +42,7 @@ export function TechnicianQuotationsPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-xl font-bold text-[#102A35] flex items-center gap-2"><FileText className="h-5 w-5 text-[#147D72]" />My Quotations</h1>
-            <p className="text-xs text-[#5A6B7C] mt-0.5">Accepting a quotation confirms your order, reserves warehouse stock, and issues a Proforma Invoice PDF.</p>
+            <p className="text-xs text-[#5A6B7C] mt-0.5">Accept a quotation to confirm your order and generate a single consolidated invoice PDF.</p>
           </div>
           <Button variant="outline" size="sm" onClick={load} leftIcon={<RefreshCw className="h-3.5 w-3.5" />}>Refresh</Button>
         </div>
@@ -56,9 +56,8 @@ export function TechnicianQuotationsPage() {
           { key: 'act', header: '', className: 'text-right', render: (r) => (
             ['SENT', 'REVISED'].includes(r.status) ? (
               <div className="flex justify-end gap-1.5">
-                <Button variant="secondary" size="sm" isLoading={busyId === r.id} onClick={() => respond(r.id, 'ACCEPT')} leftIcon={<CheckCircle2 className="h-3.5 w-3.5" />}>Accept</Button>
-                <Button variant="outline" size="sm" disabled={busyId === r.id} onClick={() => respond(r.id, 'REQUEST_REVISION')}>Revise</Button>
-                <Button variant="danger" size="sm" disabled={busyId === r.id} onClick={() => respond(r.id, 'DECLINE')} leftIcon={<ShieldX className="h-3.5 w-3.5" />}>Decline</Button>
+                <Button variant="secondary" size="sm" isLoading={busyId === r.id} onClick={() => respond(r.id, 'ACCEPT')} leftIcon={<CheckCircle2 className="h-3.5 w-3.5" />}>Accept Quotation</Button>
+                <Button variant="danger" size="sm" disabled={busyId === r.id} onClick={() => respond(r.id, 'DECLINE')} leftIcon={<ShieldX className="h-3.5 w-3.5" />}>Reject Quotation</Button>
               </div>
             ) : r.order ? <span className="font-mono text-xs text-[#147D72]">{r.order.order_number}</span> : null
           )},

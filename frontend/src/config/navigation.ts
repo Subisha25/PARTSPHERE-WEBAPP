@@ -1,148 +1,107 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   Activity,
-  AlertTriangle,
-  Boxes,
-  Building2,
-  ClipboardCheck,
+  Bell,
   ClipboardList,
-  CreditCard,
+  Database,
   FileSpreadsheet,
   FileText,
   FolderTree,
   Layers,
   LayoutDashboard,
-  PackageCheck,
-  Palette,
-  Receipt,
-  ShieldCheck,
+  MessageCircle,
+  MessageSquare,
+  Settings,
   ShoppingCart,
   Store,
-  Truck,
   UserCheck,
   Users,
-  Video,
   Warehouse,
   Wrench,
 } from 'lucide-react';
 
-export interface NavItem {
+export interface NavChildItem {
   label: string;
   path: string;
   icon: LucideIcon;
-  phase: number;
-  moduleKey?: string;
-  badgeKey?: 'pending_verifications' | 'pending_parts_requests' | 'pending_payments' | 'unread_notifications';
 }
 
-export interface NavGroup {
+export interface NavItem {
+  id: string;
   label: string;
-  items: NavItem[];
+  path?: string;
+  icon: LucideIcon;
+  badgeKey?: 'pending_verifications' | 'pending_parts_requests' | 'pending_payments' | 'unread_notifications';
+  children?: NavChildItem[];
 }
 
-export const ADMIN_NAVIGATION: NavGroup[] = [
+export const ADMIN_NAVIGATION: NavItem[] = [
+  { id: 'admin-dashboard', label: 'Dashboard', path: '/admin/dashboard', icon: LayoutDashboard },
   {
-    label: 'Overview',
-    items: [
-      { label: 'Admin Dashboard', path: '/admin/dashboard', icon: LayoutDashboard, phase: 1 },
-      { label: 'Reports', path: '/admin/reports', icon: FileSpreadsheet, phase: 1, moduleKey: 'reports' },
+    id: 'admin-master',
+    label: 'Master Management',
+    icon: Database,
+    children: [
+      { label: 'Categories', path: '/admin/categories', icon: Layers },
+      { label: 'Subcategories', path: '/admin/subcategories', icon: FolderTree },
+      { label: 'Parts Catalogue', path: '/admin/sphere-parts', icon: Wrench },
+      { label: 'Suppliers', path: '/admin/suppliers', icon: Store },
+      { label: 'Technician Management', path: '/admin/technicians', icon: Users },
+    ],
+  },
+  { id: 'admin-our-spare-parts', label: 'Our Spare Parts', path: '/admin/our-spare-parts', icon: Wrench },
+  { id: 'admin-stock', label: 'Stock Management', path: '/admin/stock', icon: Warehouse },
+  {
+    id: 'admin-requests',
+    label: 'Parts Requests',
+    path: '/admin/parts-requests',
+    icon: ClipboardList,
+    badgeKey: 'pending_parts_requests',
+  },
+  { id: 'admin-orders', label: 'Orders', path: '/admin/orders', icon: ShoppingCart },
+  { id: 'admin-reports', label: 'Reports', path: '/admin/reports', icon: FileSpreadsheet },
+  {
+    id: 'admin-communication',
+    label: 'Communication',
+    icon: MessageCircle,
+    children: [
+      { label: 'Direct Messages', path: '/admin/chat/direct', icon: MessageSquare },
+      { label: 'Group Chat', path: '/admin/chat/group', icon: Users },
     ],
   },
   {
-    label: 'Technicians & Suppliers',
-    items: [
-      { label: 'Technician Management', path: '/admin/technicians', icon: Users, phase: 1, moduleKey: 'technicians' },
-      {
-        label: 'Technician Verification',
-        path: '/admin/technician-verifications',
-        icon: UserCheck,
-        phase: 1,
-        moduleKey: 'technician-verifications',
-        badgeKey: 'pending_verifications',
-      },
-      { label: 'Supplier Management', path: '/admin/suppliers', icon: Store, phase: 1, moduleKey: 'vendors' },
-      {
-        label: 'Supplier Verification',
-        path: '/admin/supplier-verifications',
-        icon: ShieldCheck,
-        phase: 1,
-        moduleKey: 'vendor-verifications',
-      },
-    ],
+    id: 'admin-notifications',
+    label: 'Notifications',
+    path: '/admin/notifications',
+    icon: Bell,
+    badgeKey: 'unread_notifications',
   },
-  {
-    label: 'SPHERE PARTS',
-    items: [
-      { label: 'Parts Catalogue', path: '/admin/sphere-parts', icon: Wrench, phase: 1, moduleKey: 'parts' },
-      { label: 'Categories', path: '/admin/categories', icon: Layers, phase: 1 },
-      { label: 'Subcategories', path: '/admin/subcategories', icon: FolderTree, phase: 1 },
-    ],
-  },
-  {
-    label: 'Stock Management',
-    items: [
-      { label: 'Our Stock', path: '/admin/warehouse-inventory', icon: Warehouse, phase: 1, moduleKey: 'warehouse-inventory' },
-      { label: 'Supplier Stock', path: '/admin/supplier-stock', icon: Boxes, phase: 1, moduleKey: 'vendor-stock' },
-    ],
-  },
-  {
-    label: 'Requests & Orders',
-    items: [
-      {
-        label: 'Parts Requests',
-        path: '/admin/parts-requests',
-        icon: ClipboardList,
-        phase: 1,
-        moduleKey: 'parts-requests',
-        badgeKey: 'pending_parts_requests',
-      },
-      { label: 'Orders', path: '/admin/orders', icon: ShoppingCart, phase: 1, moduleKey: 'orders' },
-      { label: 'Supplier Procurement', path: '/admin/procurement', icon: Building2, phase: 1, moduleKey: 'procurement' },
-      { label: 'Supplier Purchases', path: '/admin/supplier-purchases', icon: Receipt, phase: 1, moduleKey: 'vendor-purchases' },
-      { label: 'Invoices', path: '/admin/invoices', icon: FileText, phase: 1, moduleKey: 'invoices' },
-    ],
-  },
-  {
-    label: 'Fulfilment & Claims',
-    items: [
-      { label: 'Packing Evidence', path: '/admin/packing-evidence', icon: Video, phase: 1, moduleKey: 'packing-evidence' },
-      { label: 'Courier & Shipments', path: '/admin/shipments', icon: Truck, phase: 1, moduleKey: 'shipments' },
-      { label: 'Delivery Evidence', path: '/admin/delivery-evidence', icon: PackageCheck, phase: 1, moduleKey: 'delivery-evidence' },
-      { label: 'Dispute Management', path: '/admin/disputes', icon: AlertTriangle, phase: 1, moduleKey: 'disputes' },
-    ],
-  },
-  {
-    label: 'System',
-    items: [
-      { label: 'Audit Logs', path: '/admin/audit-logs', icon: Activity, phase: 1 },
-      { label: 'My Profile', path: '/admin/profile', icon: UserCheck, phase: 1 },
-      { label: 'Theme Settings', path: '/admin/settings', icon: Palette, phase: 1 },
-    ],
-  },
+  { id: 'admin-audit', label: 'Audit Logs', path: '/admin/audit-logs', icon: Activity },
+  { id: 'admin-settings', label: 'Settings', path: '/admin/settings', icon: Settings },
+  { id: 'admin-profile', label: 'My Profile', path: '/admin/profile', icon: UserCheck },
 ];
 
-export const TECHNICIAN_NAVIGATION: NavGroup[] = [
+export const TECHNICIAN_NAVIGATION: NavItem[] = [
+  { id: 'tech-dashboard', label: 'Dashboard', path: '/technician/dashboard', icon: LayoutDashboard },
+  { id: 'tech-our-spare-parts', label: 'Our Spare Parts', path: '/technician/our-spare-parts', icon: Wrench },
+  { id: 'tech-requests', label: 'My Parts Requests', path: '/technician/parts-requests', icon: ClipboardList },
+  { id: 'tech-quotations', label: 'My Quotations', path: '/technician/quotations', icon: FileText },
+  { id: 'tech-orders', label: 'My Orders', path: '/technician/orders', icon: ShoppingCart },
   {
-    label: 'Workspace',
-    items: [
-      { label: 'Technician Dashboard', path: '/technician/dashboard', icon: LayoutDashboard, phase: 1 },
-      { label: 'My Profile', path: '/technician/profile', icon: UserCheck, phase: 1 },
+    id: 'tech-communication',
+    label: 'Communication',
+    icon: MessageCircle,
+    children: [
+      { label: 'Direct Messages', path: '/technician/chat/direct', icon: MessageSquare },
+      { label: 'Group Chat', path: '/technician/chat/group', icon: Users },
     ],
   },
   {
-    label: 'Verification & Requests',
-    items: [
-      { label: 'My Verification', path: '/technician/verification', icon: ClipboardCheck, phase: 1, moduleKey: 'technician-verification' },
-      { label: 'Parts Requests', path: '/technician/parts-requests', icon: ClipboardList, phase: 1, moduleKey: 'technician-requests' },
-    ],
+    id: 'tech-notifications',
+    label: 'Notifications',
+    path: '/technician/notifications',
+    icon: Bell,
+    badgeKey: 'unread_notifications',
   },
-  {
-    label: 'Orders & Delivery',
-    items: [
-      { label: 'My Orders', path: '/technician/orders', icon: ShoppingCart, phase: 1, moduleKey: 'technician-orders' },
-      { label: 'Invoices & Payments', path: '/technician/payments', icon: CreditCard, phase: 1, moduleKey: 'technician-payments' },
-      { label: 'Deliveries & Unboxing', path: '/technician/deliveries', icon: PackageCheck, phase: 1, moduleKey: 'technician-deliveries' },
-      { label: 'Discrepancy Claims', path: '/technician/disputes', icon: AlertTriangle, phase: 1, moduleKey: 'technician-disputes' },
-    ],
-  },
+  { id: 'tech-profile', label: 'My Profile', path: '/technician/profile', icon: UserCheck },
 ];

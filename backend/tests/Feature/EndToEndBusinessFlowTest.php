@@ -269,110 +269,91 @@ class EndToEndBusinessFlowTest extends TestCase
         ])->assertOk();
 
         $orderId = (int) $acceptRes->json('data.order.id');
-        $proformaId = (int) $acceptRes->json('data.proforma_invoice.id');
-        $this->assertSame('PROFORMA', $acceptRes->json('data.proforma_invoice.invoice_type'));
-        $this->assertSame('UNPAID', $acceptRes->json('data.proforma_invoice.payment_status'));
+        $singleInvoiceId = (int) $acceptRes->json('data.invoice.id');
+        $this->assertSame('ORDER', $acceptRes->json('data.invoice.invoice_type'));
+        $this->assertSame('PENDING', $acceptRes->json('data.invoice.payment_status'));
+        $this->assertSame('CONFIRMED', $acceptRes->json('data.order.status'));
+        $this->assertSame('PENDING', $acceptRes->json('data.order.payment_status'));
 
         // Duplicate accept blocked (422)
         $this->asToken($techToken)->postJson("/api/v1/technician/quotations/{$quoteId}/respond", [
             'action' => 'ACCEPT',
         ])->assertStatus(422);
 
-        // Technician can download Proforma PDF
-        $this->asToken($techToken)->get("/api/v1/invoices/{$proformaId}/pdf")->assertOk();
+        // Technician can download single Order Invoice PDF
+        $this->asToken($techToken)->get("/api/v1/invoices/{$singleInvoiceId}/pdf")->assertOk();
 
-        // 16. Technician submits offline payment (NOT auto-verified!)
-        // Disabled cash method must be rejected
-        Setting::query()->where('key', 'payment_cash_enabled')->update(['value' => 'false']);
-        $this->asToken($techToken)->postJson("/api/v1/technician/orders/{$orderId}/payments", [
-            'payment_method' => 'CASH',
-            'transaction_reference' => 'CASH-001',
-            'payment_date' => now()->toDateString(),
-            'amount' => 5220,
+        // 16. Shipment blocked before packing evidence uploaded
+        $this->asToken($adminToken)->postJson("/api/v1/admin/orders/{$orderId}/dispatch", [
+            'courier_company' => 'BlueDart Express',
+            'tracking_number' => 'BD9988776655',
         ])->assertStatus(422);
 
-        $payRes = $this->asToken($techToken)->postJson("/api/v1/technician/orders/{$orderId}/payments", [
-            'payment_method' => 'UPI',
-            'transaction_reference' => 'UPI-UTR-44556677',
-            'payment_date' => now()->toDateString(),
-            'amount' => 5220,
-        ])->assertStatus(201);
-        $paymentId = (int) $payRes->json('data.id');
-        $this->assertSame('SUBMITTED', $payRes->json('data.status'));
-
-        // Duplicate payment reference rejected (409)
-        $this->asToken($techToken)->postJson("/api/v1/technician/orders/{$orderId}/payments", [
-            'payment_method' => 'UPI',
-            'transaction_reference' => 'UPI-UTR-44556677',
-            'payment_date' => now()->toDateString(),
-            'amount' => 5220,
-        ])->assertStatus(409);
-
-        // Technician cannot verify own payment (403)
-        $this->asToken($techToken)->postJson("/api/v1/admin/payments/{$paymentId}/verify", [
-            'decision' => 'VERIFIED',
-            'bank_statement_reference' => 'FAKE',
-        ])->assertStatus(403);
-
-        // 17-18. Admin independently verifies payment -> Final Tax Invoice generated!
-        $verifyRes = $this->asToken($adminToken)->postJson("/api/v1/admin/payments/{$paymentId}/verify", [
-            'decision' => 'VERIFIED',
-            'bank_statement_reference' => 'HDFC-STMT-20261223-99',
-        ])->assertOk();
-
-        $finalInvoiceId = (int) $verifyRes->json('data.final_invoice.id');
-        $this->assertSame('FINAL', $verifyRes->json('data.final_invoice.invoice_type'));
-        $this->assertSame('PAID', $verifyRes->json('data.final_invoice.payment_status'));
-
-        // Duplicate payment verification blocked (422)
-        $this->asToken($adminToken)->postJson("/api/v1/admin/payments/{$paymentId}/verify", [
-            'decision' => 'VERIFIED',
-            'bank_statement_reference' => 'DUPLICATE',
-        ])->assertStatus(422);
-
-        $this->asToken($techToken)->get("/api/v1/invoices/{$finalInvoiceId}/pdf")->assertOk();
-
-        // 19. Admin uploads packing evidence & dispatches order (deducts reserved warehouse stock!)
+        // 17. Admin uploads PACKING_VIDEO & marks SHIPPED (deducts reserved warehouse stock!)
+        $tmpMp4 = tempnam(sys_get_temp_dir(), 'psv') . '.mp4';
+        file_put_contents($tmpMp4, "\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom\x00\x00\x00\x08free\x00\x00\x00\x10mdatTESTVIDEODATA!");
         $this->asToken($adminToken)->post("/api/v1/admin/orders/{$orderId}/packing-evidence", [
-            'evidence_type' => 'ACTUAL_PART_PHOTO',
+            'evidence_type' => 'PACKING_VIDEO',
             'part_verified' => 1,
             'part_number_verified' => 1,
             'quantity_verified' => 1,
             'condition_verified' => 1,
-            'file' => UploadedFile::fake()->image('packed.jpg', 400, 400),
+            'file' => new UploadedFile($tmpMp4, 'packed.mp4', 'video/mp4', null, true),
         ])->assertStatus(201);
 
         $this->asToken($adminToken)->postJson("/api/v1/admin/orders/{$orderId}/dispatch", [
             'courier_company' => 'BlueDart Express',
             'tracking_number' => 'BD9988776655',
-            'dispatch_date' => now()->toDateString(),
+            'dispatch_date' => now()->subDay()->toDateString(),
         ])->assertStatus(201);
 
         // After dispatch, warehouse stock reduced from 2 -> 0
         $dashAfterDisp = $this->asToken($adminToken)->getJson('/api/v1/admin/dashboard')->assertOk();
         $this->assertSame(0, $dashAfterDisp->json('data.kpis.total_warehouse_stock'));
 
-        // 20-21. Cannot confirm delivery without unboxing evidence -> upload evidence -> confirm -> COMPLETED!
+        // 18. Cannot confirm delivery without unboxing video / review -> upload -> confirm -> DELIVERED!
         $this->asToken($techToken)->postJson("/api/v1/technician/orders/{$orderId}/confirm-delivery", [
-            'quantity_ok' => true,
-            'condition_ok' => true,
+            'review' => 'Looks good so far',
         ])->assertStatus(422);
 
         $this->asToken($techToken)->post("/api/v1/technician/orders/{$orderId}/delivery-evidence", [
-            'evidence_type' => 'RECEIVED_PART_PHOTO',
-            'file' => UploadedFile::fake()->image('received.jpg', 400, 400),
+            'evidence_type' => 'UNBOXING_VIDEO',
+            'file' => new UploadedFile($tmpMp4, 'unboxing.mp4', 'video/mp4', null, true),
         ])->assertStatus(201);
+        @unlink($tmpMp4);
 
         $this->asToken($techToken)->postJson("/api/v1/technician/orders/{$orderId}/confirm-delivery", [
-            'quantity_ok' => true,
-            'condition_ok' => true,
-            'notes' => 'All parts received in perfect condition.',
+            'review' => 'All parts received in perfect condition.',
         ])->assertOk()
-            ->assertJsonPath('data.status', 'COMPLETED');
+            ->assertJsonPath('data.status', 'DELIVERED');
 
-        // 22. Admin views reports & CSV export + audit history
+        // 19. Technician CANNOT confirm payment or close order (403)
+        $this->asToken($techToken)->postJson("/api/v1/admin/orders/{$orderId}/confirm-payment")->assertStatus(403);
+        $this->asToken($techToken)->postJson("/api/v1/admin/orders/{$orderId}/complete")->assertStatus(403);
+
+        // 20. Cannot close order while payment is PENDING (422)
+        $this->asToken($adminToken)->postJson("/api/v1/admin/orders/{$orderId}/complete")->assertStatus(422);
+
+        // 21. Admin confirms payment -> SUCCESS -> updates same single invoice -> Admin closes order -> COMPLETED!
+        $this->asToken($adminToken)->postJson("/api/v1/admin/orders/{$orderId}/confirm-payment")
+            ->assertOk()
+            ->assertJsonPath('data.order.payment_status', 'SUCCESS')
+            ->assertJsonPath('data.invoice.payment_status', 'SUCCESS');
+
+        // Duplicate payment confirmation blocked (422)
+        $this->asToken($adminToken)->postJson("/api/v1/admin/orders/{$orderId}/confirm-payment")->assertStatus(422);
+
+        $this->asToken($adminToken)->postJson("/api/v1/admin/orders/{$orderId}/complete")
+            ->assertOk()
+            ->assertJsonPath('data.order.status', 'COMPLETED');
+
+        // Updated single Invoice PDF downloads cleanly
+        $this->asToken($techToken)->get("/api/v1/invoices/{$singleInvoiceId}/pdf")->assertOk();
+
+        // 22. Admin views reports & CSV + PDF export + audit history
         $this->asToken($adminToken)->getJson('/api/v1/admin/reports/orders')->assertOk();
-        $this->asToken($adminToken)->get('/api/v1/admin/reports/invoices?export=csv')->assertOk();
+        $this->asToken($adminToken)->get('/api/v1/admin/reports/orders?export=csv')->assertOk();
+        $this->asToken($adminToken)->get('/api/v1/admin/reports/orders?export=pdf')->assertOk();
         $this->asToken($adminToken)->getJson('/api/v1/admin/audit-logs')->assertOk();
 
         // Dispute workflow test on completed order
