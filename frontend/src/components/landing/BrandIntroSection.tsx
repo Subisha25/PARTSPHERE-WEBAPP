@@ -1,86 +1,192 @@
-import { useRef } from 'react';
-import { motion, useScroll, useTransform } from 'framer-motion';
-import { CheckCircle2 } from 'lucide-react';
-import { Reveal, SectionEyebrow } from './MotionPrimitives';
+import { useEffect, useRef } from 'react';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { Boxes, ClipboardList, Layers, ShieldCheck } from 'lucide-react';
+import { BlueprintGrid } from './IndustrialBackdrop';
+import { SectionEyebrow } from './MotionPrimitives';
 
+gsap.registerPlugin(ScrollTrigger);
+
+const STORY_LINES = [
+  'Modern maintenance stops when one critical spare part is missing.',
+  'Sphere Parts replaces scattered phone calls and unverified spreadsheets.',
+  'Every category, subcategory, and part lives inside one searchable system.',
+  'Approved technicians submit structured requests with photos and quantities.',
+  'Super Admin verifies suppliers, isolates stock ledgers, and tracks fulfilment.',
+];
+
+const PILLARS = [
+  { icon: Layers, title: 'Category Hierarchy', desc: 'Vehicles, appliances, electronics & machinery in one tree.' },
+  { icon: Boxes, title: 'Dual Stock Ledgers', desc: 'Our Stock & Supplier Stock strictly separated.' },
+  { icon: ClipboardList, title: 'Multi-Item Requests', desc: 'Catalogue pickers or custom manual entries with photos.' },
+  { icon: ShieldCheck, title: 'Verified Control', desc: 'Technician approvals & physical supplier checks.' },
+];
+
+/**
+ * Sticky scroll-storytelling About section:
+ * - Pinned desktop split-screen.
+ * - Left narrative reveals progressively LINE BY LINE scrubbed directly to scroll.
+ * - Right side ALWAYS displays rich, parallax-moving HD industrial imagery (zero empty area!).
+ */
 export function BrandIntroSection() {
-  const ref = useRef<HTMLElement>(null);
-  const { scrollYProgress } = useScroll({
-    target: ref,
-    offset: ['start end', 'end start'],
-  });
-  const imageY = useTransform(scrollYProgress, [0, 1], ['-6%', '6%']);
+  const sectionRef = useRef<HTMLElement>(null);
+  const lineRefs = useRef<Array<HTMLParagraphElement | null>>([]);
+  const primaryImgRef = useRef<HTMLImageElement>(null);
+  const insetCardRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return undefined;
+
+    const mm = gsap.matchMedia();
+
+    mm.add('(min-width: 1024px) and (prefers-reduced-motion: no-preference)', () => {
+      const lines = lineRefs.current.filter(Boolean) as HTMLParagraphElement[];
+      if (lines.length === 0) return undefined;
+
+      // Start line 0 crisp & ready, subsequent lines softly veiled (never invisible empty blank!)
+      gsap.set(lines, { opacity: (i: number) => (i === 0 ? 1 : 0.16), y: (i: number) => (i === 0 ? 0 : 18) });
+      if (primaryImgRef.current) gsap.set(primaryImgRef.current, { yPercent: -6, scale: 1.12 });
+      if (insetCardRef.current) gsap.set(insetCardRef.current, { y: 36 });
+
+      const tl = gsap.timeline({
+        scrollTrigger: {
+          trigger: section,
+          start: 'top top',
+          end: '+=1450',
+          pin: true,
+          scrub: 0.65,
+          anticipatePin: 1,
+          invalidateOnRefresh: true,
+        },
+      });
+
+      // Slow progressive line-by-line reveal with gentle natural transition of prior lines
+      lines.forEach((line, i) => {
+        if (i === 0) return;
+        const startAt = (i - 1) * 0.55 + 0.18;
+        tl.to(lines[i - 1], { opacity: 0.58, y: -2, duration: 0.45, ease: 'power1.out' }, startAt);
+        tl.to(line, { opacity: 1, y: 0, duration: 0.55, ease: 'power2.out' }, startAt);
+      });
+
+      // Separate parallax motion on primary warehouse image & floating inspection card
+      if (primaryImgRef.current) {
+        tl.to(primaryImgRef.current, { yPercent: 6, scale: 1.15, ease: 'none', duration: lines.length * 0.55 }, 0);
+      }
+      if (insetCardRef.current) {
+        tl.to(insetCardRef.current, { y: -32, ease: 'none', duration: lines.length * 0.55 }, 0);
+      }
+
+      return () => {
+        tl.kill();
+      };
+    });
+
+    mm.add('(max-width: 1023px), (prefers-reduced-motion: reduce)', () => {
+      const lines = lineRefs.current.filter(Boolean) as HTMLParagraphElement[];
+      gsap.set(lines, { opacity: 1, y: 0 });
+    });
+
+    return () => mm.revert();
+  }, []);
 
   return (
     <section
       id="intro"
-      ref={ref}
-      className="bg-[#F4F7F5] py-24 sm:py-32 relative overflow-hidden"
+      ref={sectionRef}
+      className="relative bg-[#F4F7F5] text-[#243447] py-16 sm:py-20 lg:py-0 lg:min-h-screen flex items-center overflow-hidden border-t border-[#E2EAE6]"
     >
-      <div className="max-w-[1320px] mx-auto px-5 sm:px-8 grid lg:grid-cols-12 gap-12 lg:gap-16 items-center">
-        <div className="lg:col-span-6 space-y-6">
-          <Reveal>
-            <SectionEyebrow>About PARTSPHERE</SectionEyebrow>
-          </Reveal>
+      <BlueprintGrid dark={false} />
 
-          <Reveal delay={0.08}>
-            <h2 className="font-display text-3xl sm:text-4xl lg:text-[44px] font-bold text-[#102A35] leading-[1.1] tracking-[-0.025em]">
+      <div className="relative z-10 max-w-[1380px] mx-auto px-5 sm:px-8 w-full">
+        <div className="grid lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+          {/* LEFT: Editorial Heading + Scrubbed Line-by-Line Story Reveal */}
+          <div className="lg:col-span-6 space-y-6">
+            <SectionEyebrow>About Sphere Parts</SectionEyebrow>
+
+            <h2 className="font-display text-3xl sm:text-4xl lg:text-[46px] font-bold text-[#102A35] leading-[1.06] tracking-[-0.03em]">
               More Than Spare Parts.
-              <span className="block text-[#147D72] mt-1">
-                A Smarter Supply Experience.
-              </span>
+              <span className="block text-[#147D72] mt-1">A Smarter Supply System.</span>
             </h2>
-          </Reveal>
 
-          <Reveal delay={0.16}>
-            <p className="text-[15px] sm:text-base text-[#243447]/85 leading-relaxed">
-              PARTSPHERE is a centralized automotive spare-parts sourcing and management platform designed to connect verified technicians with trusted suppliers through structured verification, compatibility checks, transparent quotations and tracked delivery.
-            </p>
-          </Reveal>
-
-          <Reveal delay={0.22}>
-            <div className="grid sm:grid-cols-2 gap-3.5 pt-2">
-              {[
-                'Verified technician onboarding',
-                'Vehicle compatibility confirmation',
-                'Transparent GST-ready quotations',
-                'Packing-to-unboxing evidence trail',
-              ].map((point) => (
-                <div
-                  key={point}
-                  className="flex items-center gap-2.5 rounded-xl bg-white border border-[#E2EAE6] px-4 py-3 text-xs font-medium text-[#102A35]"
+            {/* Progressive Line-by-Line Narrative */}
+            <div className="space-y-3 border-l-2 border-[#147D72]/35 pl-5 py-1">
+              {STORY_LINES.map((line, i) => (
+                <p
+                  key={line}
+                  ref={(el) => {
+                    lineRefs.current[i] = el;
+                  }}
+                  className="text-[15px] sm:text-[17px] font-medium text-[#102A35] leading-snug will-change-transform"
                 >
-                  <CheckCircle2 className="h-4 w-4 text-[#147D72] shrink-0" />
-                  <span>{point}</span>
-                </div>
+                  {line}
+                </p>
               ))}
             </div>
-          </Reveal>
-        </div>
 
-        <div className="lg:col-span-6">
-          <Reveal delay={0.14}>
-            <div className="relative rounded-2xl overflow-hidden border border-[#E2EAE6] shadow-[0_24px_60px_-20px_rgba(16,42,53,0.22)] aspect-[4/3] bg-[#102A35]">
-              <motion.img
-                style={{ y: imageY, scale: 1.12 }}
-                src="/assets/workshop-inspection.jpg"
-                alt="Automotive specialist inspecting a precision brake rotor with a stainless steel caliper"
-                loading="lazy"
+            <div className="grid grid-cols-2 gap-3.5 pt-2">
+              {PILLARS.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <div
+                    key={item.title}
+                    className="rounded-xl bg-white/80 border border-[#DCE5E0] p-3.5 shadow-[0_2px_10px_-6px_rgba(16,42,53,0.12)]"
+                  >
+                    <div className="flex items-center gap-2 text-[#147D72] mb-1">
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <h3 className="text-xs sm:text-[13px] font-bold text-[#102A35]">{item.title}</h3>
+                    </div>
+                    <p className="text-[11px] sm:text-xs text-[#5A6B7C] leading-relaxed">{item.desc}</p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* RIGHT: Always-Visible HD Warehouse + Layered Inspection Inset (Parallax) */}
+          <div className="lg:col-span-6 relative">
+            <div className="relative rounded-2xl overflow-hidden border border-[#CBD8D2] bg-[#102A35] shadow-[0_24px_54px_-22px_rgba(16,42,53,0.38)] aspect-[4/3]">
+              <img
+                ref={primaryImgRef}
+                src="/assets/warehouse-parts.jpg"
+                alt="Organized multi-industry spare-parts warehouse shelves"
                 className="w-full h-full object-cover will-change-transform"
               />
-              <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#102A35]/85 to-transparent" />
-              <div className="absolute bottom-5 left-5 right-5 flex items-center justify-between text-white">
-                <div>
-                  <p className="text-[11px] uppercase tracking-[0.14em] text-[#D9B77E] font-semibold">
-                    Engineering Discipline
-                  </p>
-                  <p className="text-sm font-medium mt-0.5">
-                    Physical inspection before every quotation
-                  </p>
-                </div>
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 bg-gradient-to-t from-[#08161C]/80 via-[#08161C]/15 to-transparent pointer-events-none"
+              />
+              <div className="absolute top-4 left-4 inline-flex items-center gap-2 rounded-full bg-[#08161C]/80 backdrop-blur-md border border-white/15 px-3 py-1 text-[10px] font-mono uppercase tracking-[0.14em] text-[#D9B77E]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#35B7A1]" />
+                Multi-Industry Warehouse Operations
+              </div>
+              <div className="absolute bottom-5 left-5 right-5 text-white">
+                <p className="text-sm sm:text-base font-semibold">
+                  Centralized Catalogue • Excel Bulk Import • Tracked Stock
+                </p>
               </div>
             </div>
-          </Reveal>
+
+            {/* Layered Secondary Inspection Visual with Independent Parallax */}
+            <div
+              ref={insetCardRef}
+              className="hidden sm:flex items-center gap-3 absolute -bottom-7 -left-6 max-w-[300px] rounded-xl overflow-hidden border border-[#CBD8D2] bg-white p-2.5 shadow-xl will-change-transform"
+            >
+              <img
+                src="/assets/workshop-inspection.jpg"
+                alt="Spare part quality inspection"
+                className="h-16 w-20 rounded-lg object-cover shrink-0"
+              />
+              <div className="pr-1">
+                <p className="text-[10px] font-mono uppercase tracking-[0.12em] text-[#147D72] font-semibold">
+                  Admin-Controlled
+                </p>
+                <p className="text-xs font-bold text-[#102A35] leading-snug mt-0.5">
+                  Verified Technicians &amp; Physical Supplier Checks
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </section>

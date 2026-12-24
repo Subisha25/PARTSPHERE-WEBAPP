@@ -12,10 +12,11 @@ class PartsRequest extends Model
     use SoftDeletes;
 
     protected $fillable = [
-        'request_number', 'technician_profile_id', 'vehicle_brand_id',
-        'vehicle_model_id', 'vehicle_variant_id', 'vehicle_brand_name',
-        'vehicle_model_name', 'manufacturing_year', 'variant_name',
-        'engine_number', 'chassis_number', 'urgency', 'delivery_address',
+        'request_number', 'technician_profile_id', 'equipment_name', 'category_name', 'subcategory_name',
+        'brand', 'model_type', 'vehicle_brand_id', 'vehicle_model_id',
+        'vehicle_variant_id', 'vehicle_brand_name', 'vehicle_model_name',
+        'manufacturing_year', 'variant_name', 'engine_number', 'chassis_number',
+        'urgency', 'expected_budget', 'remarks', 'delivery_address',
         'contact_name', 'contact_mobile', 'status', 'admin_notes',
         'assigned_to', 'reviewed_at',
     ];
@@ -24,6 +25,7 @@ class PartsRequest extends Model
     {
         return [
             'manufacturing_year' => 'integer',
+            'expected_budget' => 'decimal:2',
             'reviewed_at' => 'datetime',
         ];
     }

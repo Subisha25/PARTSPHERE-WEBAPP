@@ -7,10 +7,63 @@ use App\Http\Requests\Admin\UpdateSettingsRequest;
 use App\Models\Setting;
 use App\Services\AuditLogger;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class AdminSettingController extends Controller
 {
+    public function theme(): JsonResponse
+    {
+        $rows = Setting::query()
+            ->whereIn('key', ['theme_primary_color', 'theme_accent_color'])
+            ->pluck('value', 'key');
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Theme settings loaded.',
+            'data' => [
+                'primary_color' => $rows['theme_primary_color'] ?? '#102A35',
+                'accent_color' => $rows['theme_accent_color'] ?? '#147D72',
+            ],
+        ]);
+    }
+
+    public function updateTheme(Request $request): JsonResponse
+    {
+        $v = $request->validate([
+            'primary_color' => ['required', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'accent_color' => ['required', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+        ], [
+            'primary_color.regex' => 'Enter a valid 6-digit hex colour (e.g. #102A35).',
+            'accent_color.regex' => 'Enter a valid 6-digit hex colour (e.g. #147D72).',
+        ]);
+
+        foreach (['theme_primary_color' => ['val' => $v['primary_color'], 'label' => 'Primary Colour'], 'theme_accent_color' => ['val' => $v['accent_color'], 'label' => 'Accent Colour']] as $key => $cfg) {
+            Setting::query()->updateOrCreate(
+                ['key' => $key],
+                [
+                    'group' => 'appearance',
+                    'value' => $cfg['val'],
+                    'type' => 'string',
+                    'label' => $cfg['label'],
+                    'is_public' => true,
+                    'updated_by' => $request->user()->id,
+                ],
+            );
+        }
+
+        AuditLogger::log('THEME_UPDATED', 'settings', "Updated theme colours: primary={$v['primary_color']}, accent={$v['accent_color']}.", $request->user(), Setting::class, null, null, $request);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Theme saved and applied.',
+            'data' => [
+                'primary_color' => $v['primary_color'],
+                'accent_color' => $v['accent_color'],
+            ],
+        ]);
+    }
+
     public function index(): JsonResponse
     {
         $settings = Setting::query()->orderBy('group')->orderBy('id')->get();

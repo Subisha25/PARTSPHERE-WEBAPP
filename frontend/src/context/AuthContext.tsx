@@ -26,6 +26,7 @@ interface AuthContextValue {
   isLoading: boolean;
   login: (payload: LoginPayload) => Promise<AuthUser>;
   establishSession: (token: string, authUser: AuthUser) => void;
+  updateUser: (patch: Partial<AuthUser>) => void;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
@@ -101,6 +102,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(authUser);
   }, []);
 
+  const updateUser = useCallback((patch: Partial<AuthUser>) => {
+    setUser((prev) => (prev ? { ...prev, ...patch } : prev));
+  }, []);
+
   const logout = useCallback(async () => {
     try {
       if (getStoredToken()) {
@@ -121,6 +126,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isLoading,
         login,
         establishSession,
+        updateUser,
         logout,
         refreshUser,
       }}

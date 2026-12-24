@@ -82,7 +82,11 @@ class AdminDashboardController extends Controller
                     'total_vendors' => DB::table('vendors')->whereNull('deleted_at')->count(),
                     'verified_vendors' => DB::table('vendors')->whereNull('deleted_at')->where('status', 'VERIFIED')->count(),
                     'total_parts' => DB::table('parts')->whereNull('deleted_at')->count(),
-                    'low_stock_items' => DB::table('warehouse_stock')->whereRaw('(quantity_on_hand - quantity_reserved - quantity_damaged) <= reorder_level')->count(),
+                    'active_parts' => DB::table('parts')->whereNull('deleted_at')->where('is_active', true)->where('stock_status', '!=', 'OUT_OF_STOCK')->count(),
+                    'out_of_stock_parts' => DB::table('parts')->whereNull('deleted_at')->where('stock_status', 'OUT_OF_STOCK')->count(),
+                    'low_stock_items' => DB::table('parts')->whereNull('deleted_at')->where('stock_status', 'LOW_STOCK')->count(),
+                    'our_stock_parts' => DB::table('parts')->whereNull('deleted_at')->where('part_source', 'OUR_STOCK')->count(),
+                    'supplier_stock_parts' => DB::table('parts')->whereNull('deleted_at')->where('part_source', 'SUPPLIER_STOCK')->count(),
                     'pending_parts_requests' => DB::table('parts_requests')
                         ->whereNull('deleted_at')
                         ->whereIn('status', ['SUBMITTED', 'UNDER_REVIEW', 'NEED_MORE_INFO', 'SOURCING'])

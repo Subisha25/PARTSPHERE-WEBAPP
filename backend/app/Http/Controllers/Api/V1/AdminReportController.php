@@ -59,7 +59,7 @@ class AdminReportController extends Controller
                 DB::table('parts_requests')
                     ->join('technician_profiles', 'technician_profiles.id', '=', 'parts_requests.technician_profile_id')
                     ->whereNull('parts_requests.deleted_at')
-                    ->select('parts_requests.request_number', 'technician_profiles.workshop_name', 'parts_requests.vehicle_brand_name', 'parts_requests.vehicle_model_name', 'parts_requests.urgency', 'parts_requests.status', 'parts_requests.created_at'),
+                    ->select('parts_requests.request_number', 'technician_profiles.workshop_name', 'parts_requests.equipment_name', 'parts_requests.category_name', 'parts_requests.subcategory_name', 'parts_requests.vehicle_brand_name', 'parts_requests.vehicle_model_name', 'parts_requests.urgency', 'parts_requests.status', 'parts_requests.created_at'),
                 'parts_requests.created_at',
             )->limit(500)->get(),
 

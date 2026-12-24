@@ -20,6 +20,9 @@ class TechnicianProfile extends Model
         'district',
         'state',
         'pincode',
+        'latitude',
+        'longitude',
+        'selected_address',
         'years_of_experience',
         'business_details',
         'gstin',
@@ -36,6 +39,8 @@ class TechnicianProfile extends Model
         return [
             'verification_status' => VerificationStatus::class,
             'years_of_experience' => 'integer',
+            'latitude' => 'decimal:7',
+            'longitude' => 'decimal:7',
             'submitted_at' => 'datetime',
             'verified_at' => 'datetime',
         ];

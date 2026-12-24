@@ -2,24 +2,19 @@ import type { LucideIcon } from 'lucide-react';
 import {
   Activity,
   AlertTriangle,
-  Archive,
-  BadgeCheck,
-  Bell,
   Boxes,
   Building2,
-  Car,
   ClipboardCheck,
   ClipboardList,
   CreditCard,
   FileSpreadsheet,
   FileText,
+  FolderTree,
   Layers,
   LayoutDashboard,
-  Link2,
   PackageCheck,
   Palette,
   Receipt,
-  Settings,
   ShieldCheck,
   ShoppingCart,
   Store,
@@ -51,17 +46,10 @@ export const ADMIN_NAVIGATION: NavGroup[] = [
     items: [
       { label: 'Admin Dashboard', path: '/admin/dashboard', icon: LayoutDashboard, phase: 1 },
       { label: 'Reports', path: '/admin/reports', icon: FileSpreadsheet, phase: 1, moduleKey: 'reports' },
-      {
-        label: 'Notifications',
-        path: '/notifications',
-        icon: Bell,
-        phase: 1,
-        badgeKey: 'unread_notifications',
-      },
     ],
   },
   {
-    label: 'Technicians & Vendors',
+    label: 'Technicians & Suppliers',
     items: [
       { label: 'Technician Management', path: '/admin/technicians', icon: Users, phase: 1, moduleKey: 'technicians' },
       {
@@ -72,10 +60,10 @@ export const ADMIN_NAVIGATION: NavGroup[] = [
         moduleKey: 'technician-verifications',
         badgeKey: 'pending_verifications',
       },
-      { label: 'Vendor Management', path: '/admin/vendors', icon: Store, phase: 1, moduleKey: 'vendors' },
+      { label: 'Supplier Management', path: '/admin/suppliers', icon: Store, phase: 1, moduleKey: 'vendors' },
       {
-        label: 'Vendor Verification',
-        path: '/admin/vendor-verifications',
+        label: 'Supplier Verification',
+        path: '/admin/supplier-verifications',
         icon: ShieldCheck,
         phase: 1,
         moduleKey: 'vendor-verifications',
@@ -83,24 +71,22 @@ export const ADMIN_NAVIGATION: NavGroup[] = [
     ],
   },
   {
-    label: 'Catalogue & Compatibility',
+    label: 'SPHERE PARTS',
     items: [
-      { label: 'Parts Catalogue', path: '/admin/parts', icon: Wrench, phase: 1, moduleKey: 'parts' },
-      { label: 'Vehicle Brands', path: '/admin/vehicle-brands', icon: Car, phase: 1, moduleKey: 'vehicle-brands' },
-      { label: 'Vehicle Models', path: '/admin/vehicle-models', icon: Layers, phase: 1, moduleKey: 'vehicle-models' },
-      { label: 'Years / Variants', path: '/admin/vehicle-variants', icon: Archive, phase: 1, moduleKey: 'vehicle-variants' },
-      { label: 'Part Compatibility', path: '/admin/compatibilities', icon: Link2, phase: 1, moduleKey: 'compatibilities' },
+      { label: 'Parts Catalogue', path: '/admin/sphere-parts', icon: Wrench, phase: 1, moduleKey: 'parts' },
+      { label: 'Categories', path: '/admin/categories', icon: Layers, phase: 1 },
+      { label: 'Subcategories', path: '/admin/subcategories', icon: FolderTree, phase: 1 },
     ],
   },
   {
-    label: 'Dual Inventory',
+    label: 'Stock Management',
     items: [
-      { label: 'Warehouse Inventory', path: '/admin/warehouse-inventory', icon: Warehouse, phase: 1, moduleKey: 'warehouse-inventory' },
-      { label: 'Vendor Stock', path: '/admin/vendor-stock', icon: Boxes, phase: 1, moduleKey: 'vendor-stock' },
+      { label: 'Our Stock', path: '/admin/warehouse-inventory', icon: Warehouse, phase: 1, moduleKey: 'warehouse-inventory' },
+      { label: 'Supplier Stock', path: '/admin/supplier-stock', icon: Boxes, phase: 1, moduleKey: 'vendor-stock' },
     ],
   },
   {
-    label: 'Requests, Quotes & Orders',
+    label: 'Requests & Orders',
     items: [
       {
         label: 'Parts Requests',
@@ -110,29 +96,14 @@ export const ADMIN_NAVIGATION: NavGroup[] = [
         moduleKey: 'parts-requests',
         badgeKey: 'pending_parts_requests',
       },
-      { label: 'Quotations', path: '/admin/quotations', icon: FileText, phase: 1, moduleKey: 'quotations' },
-      { label: 'Order Management', path: '/admin/orders', icon: ShoppingCart, phase: 1, moduleKey: 'orders' },
-      { label: 'Vendor Procurement', path: '/admin/procurement', icon: Building2, phase: 1, moduleKey: 'procurement' },
-      { label: 'Vendor Purchases', path: '/admin/vendor-purchases', icon: Receipt, phase: 1, moduleKey: 'vendor-purchases' },
+      { label: 'Orders', path: '/admin/orders', icon: ShoppingCart, phase: 1, moduleKey: 'orders' },
+      { label: 'Supplier Procurement', path: '/admin/procurement', icon: Building2, phase: 1, moduleKey: 'procurement' },
+      { label: 'Supplier Purchases', path: '/admin/supplier-purchases', icon: Receipt, phase: 1, moduleKey: 'vendor-purchases' },
+      { label: 'Invoices', path: '/admin/invoices', icon: FileText, phase: 1, moduleKey: 'invoices' },
     ],
   },
   {
-    label: 'Payments & Invoices',
-    items: [
-      {
-        label: 'Payment Verification',
-        path: '/admin/payments',
-        icon: CreditCard,
-        phase: 1,
-        moduleKey: 'payments',
-        badgeKey: 'pending_payments',
-      },
-      { label: 'Proforma Invoices', path: '/admin/proforma-invoices', icon: FileText, phase: 1, moduleKey: 'proforma-invoices' },
-      { label: 'Final Invoices', path: '/admin/final-invoices', icon: BadgeCheck, phase: 1, moduleKey: 'final-invoices' },
-    ],
-  },
-  {
-    label: 'Fulfilment & Evidence',
+    label: 'Fulfilment & Claims',
     items: [
       { label: 'Packing Evidence', path: '/admin/packing-evidence', icon: Video, phase: 1, moduleKey: 'packing-evidence' },
       { label: 'Courier & Shipments', path: '/admin/shipments', icon: Truck, phase: 1, moduleKey: 'shipments' },
@@ -141,12 +112,11 @@ export const ADMIN_NAVIGATION: NavGroup[] = [
     ],
   },
   {
-    label: 'System & Governance',
+    label: 'System',
     items: [
       { label: 'Audit Logs', path: '/admin/audit-logs', icon: Activity, phase: 1 },
       { label: 'My Profile', path: '/admin/profile', icon: UserCheck, phase: 1 },
-      { label: 'Settings', path: '/admin/settings', icon: Settings, phase: 1 },
-      { label: 'Design System', path: '/admin/design-system', icon: Palette, phase: 1 },
+      { label: 'Theme Settings', path: '/admin/settings', icon: Palette, phase: 1 },
     ],
   },
 ];
@@ -157,7 +127,6 @@ export const TECHNICIAN_NAVIGATION: NavGroup[] = [
     items: [
       { label: 'Technician Dashboard', path: '/technician/dashboard', icon: LayoutDashboard, phase: 1 },
       { label: 'My Profile', path: '/technician/profile', icon: UserCheck, phase: 1 },
-      { label: 'Notifications', path: '/notifications', icon: Bell, phase: 1, badgeKey: 'unread_notifications' },
     ],
   },
   {
@@ -165,7 +134,6 @@ export const TECHNICIAN_NAVIGATION: NavGroup[] = [
     items: [
       { label: 'My Verification', path: '/technician/verification', icon: ClipboardCheck, phase: 1, moduleKey: 'technician-verification' },
       { label: 'Parts Requests', path: '/technician/parts-requests', icon: ClipboardList, phase: 1, moduleKey: 'technician-requests' },
-      { label: 'Quotations', path: '/technician/quotations', icon: FileText, phase: 1, moduleKey: 'technician-quotations' },
     ],
   },
   {

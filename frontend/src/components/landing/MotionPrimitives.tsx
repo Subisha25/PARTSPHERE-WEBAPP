@@ -7,7 +7,7 @@ export function ScrollProgressBar() {
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, {
     stiffness: 180,
-    damping: 30,
+    damping: 32,
     restDelta: 0.001,
   });
 
@@ -23,20 +23,53 @@ export function ScrollProgressBar() {
 export function Reveal({
   children,
   delay = 0,
+  x = 0,
   y = 24,
   className,
 }: {
   children: ReactNode;
   delay?: number;
+  x?: number;
   y?: number;
   className?: string;
 }) {
   return (
     <motion.div
-      initial={{ opacity: 0, y }}
-      whileInView={{ opacity: 1, y: 0 }}
+      initial={{ opacity: 0, x, y }}
+      whileInView={{ opacity: 1, x: 0, y: 0 }}
+      viewport={{ once: true, amount: 0.16 }}
+      transition={{ duration: 0.7, delay, ease: EASE_PREMIUM }}
+      className={className}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+export function ClipReveal({
+  children,
+  delay = 0,
+  direction = 'up',
+  className,
+}: {
+  children: ReactNode;
+  delay?: number;
+  direction?: 'up' | 'left' | 'right';
+  className?: string;
+}) {
+  const hiddenClip =
+    direction === 'left'
+      ? 'inset(0 100% 0 0)'
+      : direction === 'right'
+        ? 'inset(0 0 0 100%)'
+        : 'inset(100% 0 0 0)';
+
+  return (
+    <motion.div
+      initial={{ clipPath: hiddenClip, opacity: 0.6 }}
+      whileInView={{ clipPath: 'inset(0% 0% 0% 0%)', opacity: 1 }}
       viewport={{ once: true, amount: 0.18 }}
-      transition={{ duration: 0.65, delay, ease: EASE_PREMIUM }}
+      transition={{ duration: 0.9, delay, ease: EASE_PREMIUM }}
       className={className}
     >
       {children}
@@ -53,7 +86,7 @@ export function SectionEyebrow({
 }) {
   return (
     <div
-      className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] ${
+      className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] ${
         dark
           ? 'border-[#35B7A1]/35 bg-[#35B7A1]/10 text-[#35B7A1]'
           : 'border-[#147D72]/25 bg-[#E8F4F2] text-[#147D72]'
@@ -85,9 +118,10 @@ export function MagneticButton({
     const el = ref.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    const x = (e.clientX - (rect.left + rect.width / 2)) * 0.14;
-    const y = (e.clientY - (rect.top + rect.height / 2)) * 0.18;
-    setOffset({ x, y });
+    setOffset({
+      x: (e.clientX - (rect.left + rect.width / 2)) * 0.14,
+      y: (e.clientY - (rect.top + rect.height / 2)) * 0.18,
+    });
   };
 
   return (
@@ -103,5 +137,39 @@ export function MagneticButton({
     >
       {children}
     </motion.button>
+  );
+}
+
+export function TiltCard({
+  children,
+  className = '',
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
+
+  const handleMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const el = ref.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / rect.width - 0.5;
+    const py = (e.clientY - rect.top) / rect.height - 0.5;
+    setTilt({ rx: -py * 6, ry: px * 7 });
+  };
+
+  return (
+    <motion.div
+      ref={ref}
+      onMouseMove={handleMove}
+      onMouseLeave={() => setTilt({ rx: 0, ry: 0 })}
+      animate={{ rotateX: tilt.rx, rotateY: tilt.ry }}
+      transition={{ type: 'spring', stiffness: 220, damping: 20 }}
+      style={{ transformPerspective: 900, transformStyle: 'preserve-3d' }}
+      className={className}
+    >
+      {children}
+    </motion.div>
   );
 }

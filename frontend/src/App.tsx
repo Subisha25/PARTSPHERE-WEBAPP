@@ -1,9 +1,11 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './components/ui';
 import { ProtectedRoute } from './components/routing/ProtectedRoute';
 import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
+import { ActivateAccountPage } from './pages/ActivateAccountPage';
 import { TechnicianRegisterPage } from './pages/TechnicianRegisterPage';
 import { TechnicianVerificationPage } from './pages/TechnicianVerificationPage';
 import { TechnicianDashboardPage } from './pages/TechnicianDashboardPage';
@@ -15,12 +17,18 @@ import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { AdminTechniciansPage } from './pages/AdminTechniciansPage';
 import { AdminTechnicianDetailPage } from './pages/AdminTechnicianDetailPage';
 import { AdminVendorsPage } from './pages/AdminVendorsPage';
+import { AdminSupplierDetailPage } from './pages/AdminSupplierDetailPage';
 import { AdminCataloguePage } from './pages/AdminCataloguePage';
+import { AdminCategoriesPage } from './pages/AdminCategoriesPage';
+import { AdminSubcategoriesPage } from './pages/AdminSubcategoriesPage';
+import { SpherePartsPage } from './pages/SpherePartsPage';
+import { VendorRegisterPage } from './pages/VendorRegisterPage';
 import { AdminInventoryPage } from './pages/AdminInventoryPage';
 import { AdminRequestsPage } from './pages/AdminRequestsPage';
 import { AdminQuotationsPage } from './pages/AdminQuotationsPage';
 import { AdminProcurementPage } from './pages/AdminProcurementPage';
 import { AdminOrdersPage } from './pages/AdminOrdersPage';
+import { AdminOrderDetailPage } from './pages/AdminOrderDetailPage';
 import { AdminPaymentsPage } from './pages/AdminPaymentsPage';
 import { AdminInvoicesPage } from './pages/AdminInvoicesPage';
 import { AdminFulfilmentPage } from './pages/AdminFulfilmentPage';
@@ -28,26 +36,23 @@ import { AdminDisputesPage } from './pages/AdminDisputesPage';
 import { AdminReportsPage } from './pages/AdminReportsPage';
 import { AuditLogsPage } from './pages/AuditLogsPage';
 import { SettingsPage } from './pages/SettingsPage';
-import { NotificationsPage } from './pages/NotificationsPage';
-import { DesignSystemPage } from './pages/DesignSystemPage';
 import { ProfilePage } from './pages/ProfilePage';
 
 export default function App() {
   return (
     <BrowserRouter>
       <ToastProvider>
+        <ThemeProvider>
         <AuthProvider>
           <Routes>
             <Route path="/" element={<LandingPage />} />
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/activate-account" element={<ActivateAccountPage />} />
             <Route path="/register" element={<TechnicianRegisterPage />} />
+            <Route path="/vendor-register" element={<VendorRegisterPage />} />
+            <Route path="/supplier-register" element={<VendorRegisterPage />} />
 
-            {/* Shared authenticated routes */}
-            <Route element={<ProtectedRoute allowedRoles={['SUPER_ADMIN', 'TECHNICIAN']} />}>
-              <Route path="/notifications" element={<NotificationsPage />} />
-            </Route>
-
-            {/* Super Admin routes — ALL 28 modules live */}
+            {/* Super Admin routes */}
             <Route element={<ProtectedRoute allowedRoles={['SUPER_ADMIN']} />}>
               <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
               <Route path="/admin/reports" element={<AdminReportsPage />} />
@@ -58,33 +63,46 @@ export default function App() {
                   <AdminTechniciansPage
                     defaultFilter="PENDING_QUEUE"
                     title="Technician Verification Queue"
-                    description="Pending, under-review, and resubmitted technician dossiers awaiting Super Admin decision."
+                    description="Pending, under-review, and resubmitted technician applications awaiting Super Admin decision."
                   />
                 }
               />
               <Route path="/admin/technicians/:id" element={<AdminTechnicianDetailPage />} />
 
-              <Route path="/admin/vendors" element={<AdminVendorsPage />} />
-              <Route path="/admin/vendor-verifications" element={<AdminVendorsPage defaultStatus="UNDER_REVIEW" title="Vendor Physical Verification" />} />
+              {/* Supplier routes (plus legacy /vendor aliases) */}
+              <Route path="/admin/suppliers" element={<AdminVendorsPage title="Supplier Management" />} />
+              <Route path="/admin/suppliers/:id" element={<AdminSupplierDetailPage />} />
+              <Route path="/admin/supplier-verifications" element={<AdminVendorsPage defaultStatus="PENDING" title="Supplier Verification" />} />
+              <Route path="/admin/vendors" element={<Navigate to="/admin/suppliers" replace />} />
+              <Route path="/admin/vendors/:id" element={<AdminSupplierDetailPage />} />
+              <Route path="/admin/vendor-verifications" element={<Navigate to="/admin/supplier-verifications" replace />} />
 
-              <Route path="/admin/parts" element={<AdminCataloguePage defaultTab="parts" />} />
+              <Route path="/admin/parts" element={<SpherePartsPage />} />
+              <Route path="/admin/sphere-parts" element={<SpherePartsPage />} />
+              <Route path="/admin/categories" element={<AdminCategoriesPage />} />
+              <Route path="/admin/subcategories" element={<AdminSubcategoriesPage />} />
               <Route path="/admin/vehicle-brands" element={<AdminCataloguePage defaultTab="brands" />} />
               <Route path="/admin/vehicle-models" element={<AdminCataloguePage defaultTab="models" />} />
               <Route path="/admin/vehicle-variants" element={<AdminCataloguePage defaultTab="variants" />} />
               <Route path="/admin/compatibilities" element={<AdminCataloguePage defaultTab="compatibilities" />} />
 
               <Route path="/admin/warehouse-inventory" element={<AdminInventoryPage mode="warehouse" />} />
-              <Route path="/admin/vendor-stock" element={<AdminInventoryPage mode="vendor" />} />
+              <Route path="/admin/supplier-stock" element={<AdminInventoryPage mode="vendor" />} />
+              <Route path="/admin/vendor-stock" element={<Navigate to="/admin/supplier-stock" replace />} />
 
               <Route path="/admin/parts-requests" element={<AdminRequestsPage />} />
               <Route path="/admin/quotations" element={<AdminQuotationsPage />} />
               <Route path="/admin/orders" element={<AdminOrdersPage />} />
+              <Route path="/admin/orders/:id" element={<AdminOrderDetailPage />} />
               <Route path="/admin/procurement" element={<AdminProcurementPage />} />
-              <Route path="/admin/vendor-purchases" element={<AdminProcurementPage title="Vendor Purchases" />} />
+              <Route path="/admin/supplier-purchases" element={<AdminProcurementPage title="Supplier Purchases" />} />
+              <Route path="/admin/vendor-purchases" element={<Navigate to="/admin/supplier-purchases" replace />} />
 
-              <Route path="/admin/payments" element={<AdminPaymentsPage />} />
+              {/* Unified Invoices & kept backend payment route */}
+              <Route path="/admin/invoices" element={<AdminInvoicesPage invoiceType="ALL" />} />
               <Route path="/admin/proforma-invoices" element={<AdminInvoicesPage invoiceType="PROFORMA" />} />
               <Route path="/admin/final-invoices" element={<AdminInvoicesPage invoiceType="FINAL" />} />
+              <Route path="/admin/payments" element={<AdminPaymentsPage />} />
 
               <Route path="/admin/packing-evidence" element={<AdminFulfilmentPage mode="packing" />} />
               <Route path="/admin/shipments" element={<AdminFulfilmentPage mode="shipments" />} />
@@ -94,7 +112,6 @@ export default function App() {
               <Route path="/admin/audit-logs" element={<AuditLogsPage />} />
               <Route path="/admin/profile" element={<ProfilePage />} />
               <Route path="/admin/settings" element={<SettingsPage />} />
-              <Route path="/admin/design-system" element={<DesignSystemPage />} />
             </Route>
 
             {/* Technician routes */}
@@ -113,6 +130,7 @@ export default function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </AuthProvider>
+        </ThemeProvider>
       </ToastProvider>
     </BrowserRouter>
   );

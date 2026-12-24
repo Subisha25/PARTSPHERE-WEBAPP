@@ -222,7 +222,7 @@ export function LoginPage() {
 
               <div className="mt-6 pt-5 border-t border-[#E2EAE6] space-y-3">
                 <div className="flex items-center justify-between text-xs text-[#5A6B7C]">
-                  <span>New automotive workshop?</span>
+                  <span>New technician or workshop?</span>
                   <Link
                     to="/register"
                     className="font-semibold text-[#147D72] hover:text-[#0F665D] hover:underline"
@@ -230,8 +230,17 @@ export function LoginPage() {
                     Register as Technician
                   </Link>
                 </div>
-                <Alert variant="warning" title="No Vendor Login Access">
-                  External spare parts vendors are managed exclusively by Super Admin and do not receive login credentials.
+                <div className="flex items-center justify-between text-xs text-[#5A6B7C]">
+                  <span>Want to supply spare parts?</span>
+                  <Link
+                    to="/vendor-register"
+                    className="font-semibold text-[#102A35] hover:text-[#147D72] hover:underline"
+                  >
+                    Supplier Registration
+                  </Link>
+                </div>
+                <Alert variant="warning" title="No Supplier Login Access">
+                  External spare parts suppliers are managed exclusively by Super Admin and do not receive login credentials.
                 </Alert>
               </div>
             </motion.div>

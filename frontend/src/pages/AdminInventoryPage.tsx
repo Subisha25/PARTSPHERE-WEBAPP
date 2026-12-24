@@ -76,7 +76,7 @@ export function AdminInventoryPage({ mode }: { mode: 'warehouse' | 'vendor' }) {
     setSaving(true);
     try {
       await api.post('/admin/inventory/vendor', vsForm);
-      showToast('success', 'Vendor Stock Updated', 'Recorded strictly under VENDOR_AVAILABLE_STOCK.');
+      showToast('success', 'Supplier Stock Updated', 'Recorded strictly under SUPPLIER STOCK.');
       setVsOpen(false);
       await load();
     } catch (err) { setError(extractApiError(err)); } finally { setSaving(false); }
@@ -91,11 +91,11 @@ export function AdminInventoryPage({ mode }: { mode: 'warehouse' | 'vendor' }) {
               {tab === 'vendor' ? <Boxes className="h-5 w-5 text-[#147D72]" /> : <Warehouse className="h-5 w-5 text-[#147D72]" />}
               Dual Inventory Management
             </h1>
-            <p className="text-xs text-[#5A6B7C] mt-0.5">Warehouse stock and Vendor stock are strictly separated. Vendor stock enters warehouse only after PO receipt &amp; inspection.</p>
+            <p className="text-xs text-[#5A6B7C] mt-0.5">Our Stock and Supplier Stock are strictly separated. Supplier stock enters Our Stock only after PO receipt &amp; inspection.</p>
           </div>
           <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={() => setAdjustOpen(true)}>Adjust / Damaged</Button>
-            <Button variant="secondary" size="sm" onClick={() => setVsOpen(true)} leftIcon={<Plus className="h-3.5 w-3.5" />}>Map Vendor Stock</Button>
+            <Button variant="secondary" size="sm" onClick={() => setVsOpen(true)} leftIcon={<Plus className="h-3.5 w-3.5" />}>Map Supplier Stock</Button>
             <Button variant="primary" size="sm" onClick={() => setReceiveOpen(true)} leftIcon={<Plus className="h-3.5 w-3.5" />}>Receive Warehouse</Button>
           </div>
         </div>
@@ -120,10 +120,10 @@ export function AdminInventoryPage({ mode }: { mode: 'warehouse' | 'vendor' }) {
 
         {tab === 'vendor' && (
           <DataTable data={vendorStock} rowKey={(r) => r.id} emptyTitle="No vendor stock listed" columns={[
-            { key: 'vendor', header: 'Vendor', render: (r) => <div><p className="font-semibold text-[#102A35]">{r.vendor?.shop_name}</p><StatusBadge status={r.vendor?.status || 'IDENTIFIED'} /></div> },
+            { key: 'vendor', header: 'Supplier', render: (r) => <div><p className="font-semibold text-[#102A35]">{r.vendor?.shop_name}</p><StatusBadge status={r.vendor?.status || 'IDENTIFIED'} /></div> },
             { key: 'part', header: 'Part', render: (r) => <div className="text-xs"><p className="font-semibold">{r.part?.name}</p><p className="font-mono text-[#5A6B7C]">{r.part?.part_number}</p></div> },
-            { key: 'qty', header: 'Vendor Qty', render: (r) => <Badge variant="champagne">{r.available_quantity}</Badge> },
-            { key: 'price', header: 'Vendor Cost', render: (r) => <span className="font-mono text-xs">{formatCurrency(Number(r.purchase_price))}</span> },
+            { key: 'qty', header: 'Supplier Qty', render: (r) => <Badge variant="champagne">{r.available_quantity}</Badge> },
+            { key: 'price', header: 'Supplier Cost', render: (r) => <span className="font-mono text-xs">{formatCurrency(Number(r.purchase_price))}</span> },
             { key: 'status', header: 'Status', render: (r) => <StatusBadge status={r.stock_status} /> },
           ]} />
         )}
@@ -160,14 +160,14 @@ export function AdminInventoryPage({ mode }: { mode: 'warehouse' | 'vendor' }) {
         </div>
       </Modal>
 
-      <Modal open={vsOpen} onClose={() => setVsOpen(false)} title="List Vendor Available Stock" description="Kept strictly separate from warehouse stock." size="md" footer={<><Button variant="outline" onClick={() => setVsOpen(false)}>Cancel</Button><Button variant="secondary" isLoading={saving} onClick={submitVendorStock}>Save Vendor Stock</Button></>}>
+      <Modal open={vsOpen} onClose={() => setVsOpen(false)} title="List Supplier Available Stock" description="Kept strictly separate from Our Stock." size="md" footer={<><Button variant="outline" onClick={() => setVsOpen(false)}>Cancel</Button><Button variant="secondary" isLoading={saving} onClick={submitVendorStock}>Save Supplier Stock</Button></>}>
         <div className="grid sm:grid-cols-2 gap-3">
-          <Select label="Vendor" required placeholder="Select vendor" value={vsForm.vendor_id} onChange={(e) => setVsForm({ ...vsForm, vendor_id: e.target.value })} options={vendors.map((v) => ({ value: String(v.id), label: `${v.shop_name} (${v.status})` }))} />
-          <Select label="Part" required placeholder="Select part" value={vsForm.part_id} onChange={(e) => setVsForm({ ...vsForm, part_id: e.target.value })} options={parts.map((p) => ({ value: String(p.id), label: `${p.part_number} — ${p.name}` }))} />
+          <Select label="Supplier" required placeholder="Select supplier" value={vsForm.vendor_id} onChange={(e) => setVsForm({ ...vsForm, vendor_id: e.target.value })} options={vendors.map((v) => ({ value: String(v.id), label: `${v.shop_name} (${v.status})` }))} />
+          <Select label="Part" required placeholder="Select part" value={vsForm.part_id} onChange={(e) => setVsForm({ ...vsForm, part_id: e.target.value })} options={parts.map((p) => ({ value: String(p.id), label: `${p.part_number ? `${p.part_number} — ` : ''}${p.name}` }))} />
           <Input label="Available Quantity" type="number" required value={vsForm.available_quantity} onChange={(e) => setVsForm({ ...vsForm, available_quantity: e.target.value })} />
-          <Input label="Vendor Purchase Price (₹)" type="number" required value={vsForm.purchase_price} onChange={(e) => setVsForm({ ...vsForm, purchase_price: e.target.value })} />
+          <Input label="Supplier Purchase Price (₹)" type="number" required value={vsForm.purchase_price} onChange={(e) => setVsForm({ ...vsForm, purchase_price: e.target.value })} />
           <Select label="Status" value={vsForm.stock_status} onChange={(e) => setVsForm({ ...vsForm, stock_status: e.target.value })} options={[{ value: 'AVAILABLE', label: 'Available' }, { value: 'LOW', label: 'Low' }, { value: 'OUT_OF_STOCK', label: 'Out of Stock' }, { value: 'UNVERIFIED', label: 'Unverified' }]} />
-          <Input label="Compatible Vehicle" value={vsForm.compatible_vehicle} onChange={(e) => setVsForm({ ...vsForm, compatible_vehicle: e.target.value })} />
+          <Input label="Compatible Equipment" value={vsForm.compatible_vehicle} onChange={(e) => setVsForm({ ...vsForm, compatible_vehicle: e.target.value })} />
         </div>
       </Modal>
     </AppLayout>

@@ -119,6 +119,14 @@ class TechnicianVerificationController extends Controller
 
         $type = DocumentType::from($request->validated('document_type'));
         $captureSource = $request->validated('capture_source') ?: 'UPLOAD';
+
+        if ($type === DocumentType::LIVE_SELFIE && $captureSource !== 'CAMERA') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Live selfie must be captured directly using the live camera. File upload is not permitted for selfies.',
+                'errors' => ['file' => ['Capture your live selfie using the camera instead of uploading a file.']],
+            ], 422);
+        }
         $metadata = array_filter([
             'camera_label' => $request->validated('camera_label'),
             'facing_mode' => $request->validated('facing_mode'),

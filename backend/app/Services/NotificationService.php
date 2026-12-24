@@ -33,6 +33,10 @@ class NotificationService
         'DELIVERY_CONFIRMED',
         'DISPUTE_CREATED',
         'DISPUTE_UPDATED',
+        'VENDOR_APPLICATION_SUBMITTED',
+        'SUPPLIER_APPLICATION_SUBMITTED',
+        'SUPPLIER_VERIFIED',
+        'SUPPLIER_REJECTED',
     ];
 
     public static function notifyUser(
@@ -43,6 +47,7 @@ class NotificationService
         string $severity = 'info',
         ?string $actionUrl = null,
         ?array $metadata = null,
+        bool $sendEmail = true,
     ): AppNotification {
         // Prevent duplicate notifications from rapid retries within 30 seconds.
         $recentDuplicate = AppNotification::query()
@@ -57,6 +62,7 @@ class NotificationService
             return $recentDuplicate;
         }
 
+        $shouldEmail = $sendEmail && in_array($eventType, self::EMAIL_EVENTS, true);
         $notification = AppNotification::query()->create([
             'user_id' => $userId,
             'event_type' => $eventType,
@@ -65,10 +71,10 @@ class NotificationService
             'severity' => $severity,
             'action_url' => $actionUrl,
             'metadata' => $metadata,
-            'email_delivery_status' => in_array($eventType, self::EMAIL_EVENTS, true) ? 'PENDING' : 'SKIPPED',
+            'email_delivery_status' => $shouldEmail ? 'PENDING' : 'SKIPPED',
         ]);
 
-        if (in_array($eventType, self::EMAIL_EVENTS, true)) {
+        if ($shouldEmail) {
             self::dispatchEmailSafely($notification);
         }
 
@@ -159,6 +165,55 @@ class NotificationService
                 'email_delivery_status' => 'FAILED',
                 'email_error' => $safeError,
             ])->save();
+        }
+    }
+
+    /**
+     * Send a branded HTML email to an external email address (e.g. Supplier with no login account)
+     * or custom activation link without ever throwing or exposing secrets.
+     */
+    public static function sendBrandedEmailSafely(
+        string $toEmail,
+        string $recipientName,
+        string $eventTitle,
+        string $eventMessage,
+        string $eventType,
+        string $severity = 'info',
+        ?string $ctaUrl = null,
+        string $ctaLabel = 'Open PARTSPHERE',
+        array $details = [],
+    ): array {
+        if (trim($toEmail) === '') {
+            return ['status' => 'SKIPPED', 'error' => 'No email address provided.'];
+        }
+
+        try {
+            $mailer = (string) config('mail.default', 'log');
+            $mailable = new PartsphereNotificationMail(
+                recipientName: $recipientName,
+                eventTitle: $eventTitle,
+                eventMessage: $eventMessage,
+                eventType: $eventType,
+                severity: $severity,
+                referenceNumber: null,
+                details: array_merge(['Time' => now()->format('d M Y, h:i A')], $details),
+                ctaUrl: $ctaUrl,
+                ctaLabel: $ctaLabel,
+            );
+
+            Mail::to($toEmail)->send($mailable);
+            $status = in_array($mailer, ['log', 'array'], true) ? 'LOGGED' : 'SENT';
+
+            return ['status' => $status, 'error' => null];
+        } catch (Throwable $e) {
+            $safeError = Str::limit(preg_replace('/(password|secret|key)=\S+/i', '$1=[REDACTED]', $e->getMessage()) ?? 'Mail transport error.', 450);
+            Log::warning('PARTSPHERE direct email delivery failed', [
+                'event_type' => $eventType,
+                'mailer' => config('mail.default'),
+                'error' => $safeError,
+            ]);
+
+            return ['status' => 'FAILED', 'error' => $safeError];
         }
     }
 

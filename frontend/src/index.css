@@ -121,7 +121,99 @@
   }
   .animate-slow-spin,
   .animate-float-subtle,
-  .animate-fade-in {
+  .animate-fade-in,
+  .sp-char-track,
+  .sp-wave-float {
     animation: none !important;
+  }
+}
+
+/* Individual single-glyph character mask animation (ZERO duplicate glyphs) */
+.sp-char-mask {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  line-height: 1.08;
+  padding-bottom: 0.06em;
+}
+.sp-char-single {
+  display: inline-block;
+  will-change: transform, opacity;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), color 0.35s ease;
+}
+.sp-char-mask:hover .sp-char-single {
+  transform: translateY(-0.08em);
+}
+
+/* Subtle continuous out-of-phase floating wave motion for workflow cards */
+@keyframes spCardFloatA {
+  0%, 100% { transform: translateY(0px) rotate(-0.5deg); }
+  50% { transform: translateY(-9px) rotate(0.45deg); }
+}
+@keyframes spCardFloatB {
+  0%, 100% { transform: translateY(-4px) rotate(0.55deg); }
+  50% { transform: translateY(6px) rotate(-0.45deg); }
+}
+@keyframes spCardFloatC {
+  0%, 100% { transform: translateY(2px) rotate(-0.35deg); }
+  50% { transform: translateY(-10px) rotate(0.6deg); }
+}
+.sp-float-a { animation: spCardFloatA 5.8s ease-in-out infinite; }
+.sp-float-b { animation: spCardFloatB 6.6s ease-in-out infinite; }
+.sp-float-c { animation: spCardFloatC 7.2s ease-in-out infinite; }
+
+@keyframes spKenBurns {
+  0% { transform: scale(1.04) translate3d(0%, 0%, 0); }
+  50% { transform: scale(1.13) translate3d(-1.8%, -1.2%, 0); }
+  100% { transform: scale(1.04) translate3d(0%, 0%, 0); }
+}
+.sp-kenburns {
+  animation: spKenBurns 26s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes spKenBurnsReverse {
+  0% { transform: scale(1.12) translate3d(-1.5%, 1%, 0); }
+  50% { transform: scale(1.04) translate3d(1.5%, -1%, 0); }
+  100% { transform: scale(1.12) translate3d(-1.5%, 1%, 0); }
+}
+.sp-kenburns-rev {
+  animation: spKenBurnsReverse 30s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* Slow ambient drift for About/CTA industrial textures */
+@keyframes spDriftSlow {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1.03); }
+  50% { transform: translate3d(1.2%, -1.4%, 0) scale(1.07); }
+}
+.sp-drift-slow {
+  animation: spDriftSlow 18s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sp-float-a,
+  .sp-float-b,
+  .sp-float-c,
+  .sp-kenburns,
+  .sp-kenburns-rev,
+  .sp-drift-slow {
+    animation: none !important;
+  }
+}
+
+/* OWO expanding horizontal panels smooth flex transition */
+.sp-owo-panel {
+  flex: 1 1 0%;
+  transition: flex 0.65s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.4s ease;
+  will-change: flex;
+}
+.sp-owo-panel[data-active="true"] {
+  flex: 3.4 1 0%;
+}
+@media (max-width: 1023px) {
+  .sp-owo-panel,
+  .sp-owo-panel[data-active="true"] {
+    flex: none;
   }
 }

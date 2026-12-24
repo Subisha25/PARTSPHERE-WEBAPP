@@ -14,8 +14,15 @@ class SmsOtpService
     public const PURPOSE_TECHNICIAN_REGISTRATION = 'TECHNICIAN_REGISTRATION';
 
     /**
+     * Local dev OTP mode: ONLY active when APP_ENV=local AND OTP_VERIFICATION_ENABLED=false.
+     */
+    public function isLocalDevOtpMode(): bool
+    {
+        return app()->environment('local') && ! (bool) config('services.otp.enabled', false);
+    }
+
+    /**
      * Determine whether mobile OTP verification is active for technician registration.
-     * In production, OTP cannot be silently bypassed without explicit OTP_ALLOW_BYPASS_IN_PRODUCTION=true.
      */
     public function getRegistrationPolicy(): array
     {
@@ -28,6 +35,7 @@ class SmsOtpService
                 'otp_required' => true,
                 'registration_allowed' => true,
                 'mobile_verification_mode' => 'REQUIRED',
+                'dev_otp_visible' => false,
                 'message' => 'Mobile OTP verification is required before registration.',
             ];
         }
@@ -37,7 +45,18 @@ class SmsOtpService
                 'otp_required' => true,
                 'registration_allowed' => false,
                 'mobile_verification_mode' => 'BLOCKED_CONFIG_REQUIRED',
+                'dev_otp_visible' => false,
                 'message' => 'Public registration is paused in production until OTP verification is enabled or explicitly configured.',
+            ];
+        }
+
+        if ($this->isLocalDevOtpMode()) {
+            return [
+                'otp_required' => true,
+                'registration_allowed' => true,
+                'mobile_verification_mode' => 'LOCAL_DEV_OTP',
+                'dev_otp_visible' => true,
+                'message' => 'Local development OTP mode is active. Generated OTP will be displayed right here on screen for testing.',
             ];
         }
 
@@ -45,6 +64,7 @@ class SmsOtpService
             'otp_required' => false,
             'registration_allowed' => true,
             'mobile_verification_mode' => 'DEFERRED',
+            'dev_otp_visible' => false,
             'message' => 'Mobile OTP verification will be enabled soon. You can continue your registration for now.',
         ];
     }
@@ -68,20 +88,21 @@ class SmsOtpService
     }
 
     /**
-     * Generate, hash, persist, and dispatch an OTP via the configured driver.
-     *
-     * @return array{ok: bool, status: int, message: string, data?: array<string, mixed>}
+     * Generate, hash, persist, and dispatch an OTP.
+     * In local dev mode (APP_ENV=local & OTP_VERIFICATION_ENABLED=false), returns dev_otp in response ONLY.
      */
     public function sendOtp(string $rawMobile, string $purpose = self::PURPOSE_TECHNICIAN_REGISTRATION, ?string $ipAddress = null): array
     {
         $mobile = $this->normalizeMobile($rawMobile);
-        $driver = (string) config('services.otp.driver', 'disabled');
+        $localDevMode = $this->isLocalDevOtpMode();
+        $driver = $localDevMode ? 'local_dev_ui' : (string) config('services.otp.driver', 'disabled');
         $allowLocalTest = (bool) config('services.otp.allow_local_test', false);
         $expiryMinutes = max(1, (int) config('services.otp.expiry_minutes', 5));
         $maxAttempts = max(1, (int) config('services.otp.max_attempts', 5));
-        $cooldownSeconds = max(10, (int) config('services.otp.resend_cooldown_seconds', 60));
+        $cooldownSeconds = $localDevMode
+            ? 15
+            : max(10, (int) config('services.otp.resend_cooldown_seconds', 60));
 
-        // Refuse local_test unconditionally in production environments.
         if ($driver === 'local_test' && (! $allowLocalTest || app()->isProduction())) {
             return [
                 'ok' => false,
@@ -106,8 +127,7 @@ class SmsOtpService
             ->first();
 
         if ($latest && $latest->resend_available_at->isFuture()) {
-            $waitSeconds = (int) now()->diffInSeconds($latest->resend_available_at, false);
-            $waitSeconds = max(1, $waitSeconds);
+            $waitSeconds = max(1, (int) now()->diffInSeconds($latest->resend_available_at, false));
 
             return [
                 'ok' => false,
@@ -117,7 +137,7 @@ class SmsOtpService
             ];
         }
 
-        // Invalidate any older unverified OTPs for the same mobile & purpose so only latest works.
+        // Invalidate any older unverified OTPs so ONLY the latest OTP is valid.
         OtpVerification::query()
             ->where('mobile', $mobile)
             ->where('purpose', $purpose)
@@ -147,6 +167,9 @@ class SmsOtpService
                 $this->dispatchViaHttpGateway($mobile, $plainOtp, $expiryMinutes);
                 $record->forceFill(['delivery_status' => 'SENT'])->save();
                 $channelMessage = 'OTP sent via SMS to your mobile number.';
+            } elseif ($driver === 'local_dev_ui') {
+                $record->forceFill(['delivery_status' => 'DEV_LOCAL_ONLY'])->save();
+                $channelMessage = 'Temporary OTP generated for local development testing.';
             } elseif ($driver === 'local_test') {
                 $this->writeLocalTestOtp($mobile, $plainOtp, $expiresAt->toIso8601String());
                 $record->forceFill(['delivery_status' => 'DEV_LOCAL_ONLY'])->save();
@@ -154,7 +177,7 @@ class SmsOtpService
             } else {
                 throw new RuntimeException("Unsupported OTP driver [{$driver}].");
             }
-        } catch (Throwable $e) {
+        } catch (Throwable) {
             $record->forceFill(['delivery_status' => 'FAILED', 'expires_at' => now()])->save();
 
             return [
@@ -164,27 +187,28 @@ class SmsOtpService
             ];
         }
 
-        // Plain OTP is NEVER returned in API responses.
+        $responseData = [
+            'mobile' => $mobile,
+            'masked_mobile' => $this->maskMobile($mobile),
+            'delivery_channel' => $localDevMode ? 'local_dev_ui' : ($driver === 'local_test' ? 'local_test_log' : 'sms'),
+            'expires_in_seconds' => $expiryMinutes * 60,
+            'resend_cooldown_seconds' => $cooldownSeconds,
+            'max_attempts' => $maxAttempts,
+        ];
+
+        // Strictly expose dev_otp ONLY in local development with OTP_VERIFICATION_ENABLED=false.
+        if ($localDevMode) {
+            $responseData['dev_otp'] = $plainOtp;
+        }
+
         return [
             'ok' => true,
             'status' => 200,
             'message' => $channelMessage,
-            'data' => [
-                'mobile' => $mobile,
-                'masked_mobile' => $this->maskMobile($mobile),
-                'delivery_channel' => $driver === 'local_test' ? 'local_test_log' : 'sms',
-                'expires_in_seconds' => $expiryMinutes * 60,
-                'resend_cooldown_seconds' => $cooldownSeconds,
-                'max_attempts' => $maxAttempts,
-            ],
+            'data' => $responseData,
         ];
     }
 
-    /**
-     * Verify a submitted OTP code against the latest active hashed record.
-     *
-     * @return array{ok: bool, status: int, message: string, data?: array<string, mixed>}
-     */
     public function verifyOtp(string $rawMobile, string $otp, string $purpose = self::PURPOSE_TECHNICIAN_REGISTRATION): array
     {
         $mobile = $this->normalizeMobile($rawMobile);
@@ -257,9 +281,6 @@ class SmsOtpService
         ];
     }
 
-    /**
-     * Validate and atomically consume the one-time OTP verification token during registration.
-     */
     public function consumeRegistrationToken(string $rawMobile, string $plainToken, string $purpose = self::PURPOSE_TECHNICIAN_REGISTRATION): ?OtpVerification
     {
         $mobile = $this->normalizeMobile($rawMobile);

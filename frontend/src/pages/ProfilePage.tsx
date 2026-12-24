@@ -60,7 +60,7 @@ interface SecurityData {
 }
 
 export function ProfilePage() {
-  const { refreshUser } = useAuth();
+  const { updateUser, refreshUser } = useAuth();
   const { showToast } = useToast();
   const photoInputRef = useRef<HTMLInputElement>(null);
 
@@ -69,6 +69,9 @@ export function ProfilePage() {
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [profileErrors, setProfileErrors] = useState<Record<string, string>>({});
+  const [pwErrors, setPwErrors] = useState<Record<string, string>>({});
+  const [profileSuccess, setProfileSuccess] = useState<string | null>(null);
 
   const [form, setForm] = useState({ name: '', email: '', mobile: '', current_password: '' });
   const [savingProfile, setSavingProfile] = useState(false);
@@ -130,21 +133,71 @@ export function ProfilePage() {
     (form.email.trim().toLowerCase() !== profile.email.toLowerCase() ||
       form.mobile.trim() !== (profile.mobile ?? ''));
 
+  const extractFieldErrors = (err: unknown): Record<string, string> => {
+    const out: Record<string, string> = {};
+    if (typeof err === 'object' && err !== null && 'response' in err) {
+      const errors = (err as { response?: { data?: { errors?: Record<string, string[]> } } }).response?.data?.errors;
+      if (errors) {
+        for (const [k, vals] of Object.entries(errors)) {
+          if (vals?.[0]) out[k] = vals[0];
+        }
+      }
+    }
+    return out;
+  };
+
   const handleSaveProfile = async () => {
+    const clientErrors: Record<string, string> = {};
+    const trimmedName = form.name.trim();
+    const trimmedEmail = form.email.trim().toLowerCase();
+    const trimmedMobile = form.mobile.trim();
+
+    if (trimmedName.length < 2) clientErrors.name = 'Full name must be at least 2 characters.';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) clientErrors.email = 'Enter a valid email address.';
+    if (trimmedMobile.length < 8) clientErrors.mobile = 'Enter a valid mobile number (at least 8 digits).';
+    if (sensitiveChanged && !form.current_password) {
+      clientErrors.current_password = 'Enter your current password to confirm email or mobile changes.';
+    }
+
+    if (Object.keys(clientErrors).length > 0) {
+      setProfileErrors(clientErrors);
+      setProfileSuccess(null);
+      return;
+    }
+
     setSavingProfile(true);
     setError(null);
+    setProfileErrors({});
+    setProfileSuccess(null);
     try {
       const res = await api.put<ApiResponse<ProfileData>>('/profile', {
-        name: form.name,
-        email: form.email,
-        mobile: form.mobile,
+        name: trimmedName,
+        email: trimmedEmail,
+        mobile: trimmedMobile,
         current_password: sensitiveChanged ? form.current_password : undefined,
       });
-      setProfile(res.data.data);
-      setForm((prev) => ({ ...prev, current_password: '' }));
-      await refreshUser();
-      showToast('success', 'Profile Updated', 'Your database account details have been saved.');
+      const updated = res.data.data;
+      setProfile(updated);
+      setForm({
+        name: updated.name,
+        email: updated.email,
+        mobile: updated.mobile ?? '',
+        current_password: '',
+      });
+      // Immediately reflect updated name/email/mobile across header, sidebar, and dashboard
+      updateUser({
+        name: updated.name,
+        email: updated.email,
+        mobile: updated.mobile,
+        has_profile_photo: updated.has_profile_photo,
+        must_change_password: updated.must_change_password,
+      });
+      void refreshUser();
+      setProfileSuccess(`Profile saved. Active account email: ${updated.email}`);
+      showToast('success', 'Profile Updated', `Saved to database (${updated.email}).`);
     } catch (err) {
+      const fields = extractFieldErrors(err);
+      setProfileErrors(fields);
       setError(extractApiError(err, 'Unable to update profile.'));
     } finally {
       setSavingProfile(false);
@@ -183,17 +236,31 @@ export function ProfilePage() {
   };
 
   const handleChangePassword = async () => {
+    const clientErrors: Record<string, string> = {};
+    if (!pwForm.current_password) clientErrors.current_password = 'Enter your current password.';
+    if (pwForm.new_password.length < 8) clientErrors.new_password = 'Password must be at least 8 characters.';
+    if (pwForm.new_password !== pwForm.new_password_confirmation) {
+      clientErrors.new_password_confirmation = 'Passwords do not match.';
+    }
+    if (Object.keys(clientErrors).length > 0) {
+      setPwErrors(clientErrors);
+      return;
+    }
+
     setSavingPassword(true);
     setError(null);
+    setPwErrors({});
     try {
       const res = await api.post<ApiResponse<ProfileData>>('/profile/change-password', pwForm);
       setProfile(res.data.data);
       setPwForm({ current_password: '', new_password: '', new_password_confirmation: '' });
+      updateUser({ must_change_password: res.data.data.must_change_password });
       await refreshUser();
       const sRes = await api.get<ApiResponse<SecurityData>>('/profile/security');
       setSecurity(sRes.data.data);
       showToast('success', 'Password Changed', 'All other active sessions were signed out.');
     } catch (err) {
+      setPwErrors(extractFieldErrors(err));
       setError(extractApiError(err, 'Password change failed.'));
     } finally {
       setSavingPassword(false);
@@ -322,11 +389,40 @@ export function ProfilePage() {
                   description="Email and mobile number changes require current password re-authentication."
                 />
                 <CardContent className="space-y-4">
+                  {profileSuccess && <Alert variant="success">{profileSuccess}</Alert>}
                   <div className="grid sm:grid-cols-2 gap-4">
-                    <Input label="Full Name" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-                    <Input label="Mobile Number" required value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} />
+                    <Input
+                      label="Full Name"
+                      required
+                      value={form.name}
+                      error={profileErrors.name}
+                      onChange={(e) => {
+                        setForm({ ...form, name: e.target.value });
+                        setProfileErrors((prev) => ({ ...prev, name: '' }));
+                      }}
+                    />
+                    <Input
+                      label="Mobile Number"
+                      required
+                      value={form.mobile}
+                      error={profileErrors.mobile}
+                      onChange={(e) => {
+                        setForm({ ...form, mobile: e.target.value });
+                        setProfileErrors((prev) => ({ ...prev, mobile: '' }));
+                      }}
+                    />
                     <div className="sm:col-span-2">
-                      <Input label="Email Address" type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+                      <Input
+                        label="Email Address"
+                        type="email"
+                        required
+                        value={form.email}
+                        error={profileErrors.email}
+                        onChange={(e) => {
+                          setForm({ ...form, email: e.target.value });
+                          setProfileErrors((prev) => ({ ...prev, email: '' }));
+                        }}
+                      />
                     </div>
                   </div>
                   {sensitiveChanged && (
@@ -335,7 +431,12 @@ export function ProfilePage() {
                       type="password"
                       required
                       value={form.current_password}
-                      onChange={(e) => setForm({ ...form, current_password: e.target.value })}
+                      error={profileErrors.current_password}
+                      hint="Changing your login email or mobile requires confirming your current password."
+                      onChange={(e) => {
+                        setForm({ ...form, current_password: e.target.value });
+                        setProfileErrors((prev) => ({ ...prev, current_password: '' }));
+                      }}
                     />
                   )}
                   <div className="flex justify-end">
@@ -353,27 +454,39 @@ export function ProfilePage() {
                 title="Change Password"
                 description="Minimum 8 characters with uppercase, lowercase, and numbers. Revokes all other active sessions."
               />
-              <CardContent className="grid sm:grid-cols-3 gap-4 items-end">
+              <CardContent className="grid sm:grid-cols-3 gap-4 items-start">
                 <Input
                   label="Current Password"
                   type="password"
                   required
                   value={pwForm.current_password}
-                  onChange={(e) => setPwForm({ ...pwForm, current_password: e.target.value })}
+                  error={pwErrors.current_password}
+                  onChange={(e) => {
+                    setPwForm({ ...pwForm, current_password: e.target.value });
+                    setPwErrors((prev) => ({ ...prev, current_password: '' }));
+                  }}
                 />
                 <Input
                   label="New Password"
                   type="password"
                   required
                   value={pwForm.new_password}
-                  onChange={(e) => setPwForm({ ...pwForm, new_password: e.target.value })}
+                  error={pwErrors.new_password}
+                  onChange={(e) => {
+                    setPwForm({ ...pwForm, new_password: e.target.value });
+                    setPwErrors((prev) => ({ ...prev, new_password: '' }));
+                  }}
                 />
                 <Input
                   label="Confirm New Password"
                   type="password"
                   required
                   value={pwForm.new_password_confirmation}
-                  onChange={(e) => setPwForm({ ...pwForm, new_password_confirmation: e.target.value })}
+                  error={pwErrors.new_password_confirmation}
+                  onChange={(e) => {
+                    setPwForm({ ...pwForm, new_password_confirmation: e.target.value });
+                    setPwErrors((prev) => ({ ...prev, new_password_confirmation: '' }));
+                  }}
                 />
                 <div className="sm:col-span-3 flex justify-end">
                   <Button

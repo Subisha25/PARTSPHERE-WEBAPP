@@ -1,282 +1,174 @@
 import { useEffect, useState } from 'react';
-import { Mail, Save, Send } from 'lucide-react';
+import { Palette, RotateCcw, Save } from 'lucide-react';
 import { api } from '../lib/api';
-import { extractApiError, formatStatusLabel } from '../lib/utils';
-import type { ApiResponse, SystemSetting } from '../types';
+import { extractApiError } from '../lib/utils';
+import { useTheme } from '../context/ThemeContext';
+import type { ApiResponse } from '../types';
 import { AppLayout } from '../components/layout/AppLayout';
-import {
-  Alert,
-  Badge,
-  Button,
-  Card,
-  CardContent,
-  CardHeader,
-  Input,
-  useToast,
-} from '../components/ui';
+import { Alert, Button, Card, CardContent, CardHeader, Input, useToast } from '../components/ui';
 
-interface MailStatus {
-  mailer: string;
-  smtp_configured: boolean;
-  host: string | null;
-  port: number | null;
-  encryption: string;
-  username_set: boolean;
-  password_set: boolean;
-  from_address: string;
-  from_name: string;
-  queue_enabled: boolean;
-  missing_settings: string[];
-}
+const PRESETS = [
+  { name: 'Midnight Petrol & Emerald (Default)', primary: '#102A35', accent: '#147D72' },
+  { name: 'Slate Navy & Teal', primary: '#16263B', accent: '#0D9488' },
+  { name: 'Deep Charcoal & Amber', primary: '#1E242B', accent: '#B45309' },
+  { name: 'Forest Green & Mint', primary: '#122E27', accent: '#10B981' },
+];
 
 export function SettingsPage() {
+  const { theme, applyTheme } = useTheme();
   const { showToast } = useToast();
-  const [settings, setSettings] = useState<SystemSetting[]>([]);
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [mailStatus, setMailStatus] = useState<MailStatus | null>(null);
-  const [testEmail, setTestEmail] = useState('');
-  const [sendingTest, setSendingTest] = useState(false);
-  const [testResult, setTestResult] = useState<{ tone: 'success' | 'info' | 'danger'; message: string } | null>(null);
-  const [loading, setLoading] = useState(true);
+
+  const [primaryColor, setPrimaryColor] = useState(theme.primary_color);
+  const [accentColor, setAccentColor] = useState(theme.accent_color);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const loadSettings = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [settingsRes, mailRes] = await Promise.all([
-        api.get<ApiResponse<SystemSetting[]>>('/admin/settings'),
-        api.get<ApiResponse<MailStatus>>('/admin/mail/status'),
-      ]);
-      setSettings(settingsRes.data.data);
-      setMailStatus(mailRes.data.data);
-      const initial: Record<string, string> = {};
-      for (const item of settingsRes.data.data) {
-        initial[item.key] = item.value ?? '';
-      }
-      setDrafts(initial);
-    } catch (err) {
-      setError(extractApiError(err, 'Failed to load platform settings.'));
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    void loadSettings();
-  }, []);
+    setPrimaryColor(theme.primary_color);
+    setAccentColor(theme.accent_color);
+  }, [theme.primary_color, theme.accent_color]);
 
   const handleSave = async () => {
+    if (!/^#[0-9A-Fa-f]{6}$/.test(primaryColor) || !/^#[0-9A-Fa-f]{6}$/.test(accentColor)) {
+      const msg = 'Enter valid 6-digit hex colours (e.g. #102A35).';
+      setError(msg);
+      showToast('error', 'Invalid Colour', msg);
+      return;
+    }
+
     setSaving(true);
     setError(null);
     try {
-      const payload = settings.map((item) => ({
-        key: item.key,
-        value: drafts[item.key] ?? '',
-      }));
-      const response = await api.put<ApiResponse<SystemSetting[]>>('/admin/settings', {
-        settings: payload,
+      const res = await api.put<ApiResponse<{ primary_color: string; accent_color: string }>>('/admin/theme', {
+        primary_color: primaryColor,
+        accent_color: accentColor,
       });
-      setSettings(response.data.data);
-      showToast('success', 'Settings saved', 'Platform configuration has been updated and logged.');
+      applyTheme(res.data.data);
+      showToast('success', 'Theme Saved', 'Your custom theme colours are now applied across the application.');
     } catch (err) {
-      setError(extractApiError(err, 'Failed to save platform settings.'));
+      const msg = extractApiError(err, 'Could not save theme.');
+      setError(msg);
+      showToast('error', 'Save Failed', msg);
     } finally {
       setSaving(false);
     }
   };
 
-  const handleSendTestEmail = async () => {
-    setSendingTest(true);
-    setTestResult(null);
-    try {
-      const res = await api.post<ApiResponse<{ real_smtp_delivery: boolean }>>('/admin/mail/test', {
-        recipient_email: testEmail.trim(),
-      });
-      setTestResult({
-        tone: res.data.data.real_smtp_delivery ? 'success' : 'info',
-        message: res.data.message,
-      });
-      showToast('success', 'Test Email Processed', res.data.message);
-    } catch (err) {
-      const msg = extractApiError(err, 'Failed to send test email.');
-      setTestResult({ tone: 'danger', message: msg });
-    } finally {
-      setSendingTest(false);
-    }
-  };
-
-  const groups = settings.reduce<Record<string, SystemSetting[]>>((acc, item) => {
-    if (!acc[item.group]) acc[item.group] = [];
-    acc[item.group].push(item);
-    return acc;
-  }, {});
-
   return (
     <AppLayout>
-      <div className="space-y-5 animate-fade-in">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div className="space-y-5 max-w-3xl animate-fade-in">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-xl font-bold text-[#102A35]">System Settings</h1>
+            <h1 className="text-xl font-bold text-[#102A35] flex items-center gap-2">
+              <Palette className="h-5 w-5 text-[#147D72]" />
+              Theme Settings
+            </h1>
             <p className="text-xs text-[#5A6B7C] mt-0.5">
-              Configure company profile, GST defaults, invoice prefixes, offline payments, and outbound SMTP diagnostics.
+              Customize primary and accent brand colours applied consistently across PARTSPHERE.
             </p>
           </div>
-          <Button
-            variant="secondary"
-            onClick={handleSave}
-            isLoading={saving}
-            disabled={loading || settings.length === 0}
-            leftIcon={<Save className="h-4 w-4" />}
-          >
-            Save Changes
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setPrimaryColor('#102A35');
+                setAccentColor('#147D72');
+              }}
+              leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
+            >
+              Reset Default
+            </Button>
+            <Button variant="secondary" size="sm" isLoading={saving} onClick={handleSave} leftIcon={<Save className="h-3.5 w-3.5" />}>
+              Save Theme
+            </Button>
+          </div>
         </div>
 
         {error && <Alert variant="danger">{error}</Alert>}
 
-        {/* SMTP Status & Test Email Card */}
-        {mailStatus && (
-          <Card>
-            <CardHeader
-              title="Email & SMTP Configuration Status"
-              description="Credentials are managed exclusively via backend/.env and are never exposed in the browser."
-              action={
-                <Badge variant={mailStatus.smtp_configured ? 'emerald' : 'champagne'} dot>
-                  {mailStatus.smtp_configured ? 'SMTP Configured' : `Driver: ${mailStatus.mailer}`}
-                </Badge>
-              }
-            />
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                {[
-                  { label: 'MAIL_MAILER', value: mailStatus.mailer },
-                  { label: 'MAIL_HOST', value: mailStatus.host || '—' },
-                  { label: 'MAIL_PORT', value: mailStatus.port ? String(mailStatus.port) : '—' },
-                  { label: 'MAIL_ENCRYPTION', value: mailStatus.encryption },
-                  { label: 'MAIL_USERNAME', value: mailStatus.username_set ? 'Configured' : 'Not Set' },
-                  { label: 'MAIL_PASSWORD', value: mailStatus.password_set ? 'Configured' : 'Not Set' },
-                  { label: 'MAIL_FROM_ADDRESS', value: mailStatus.from_address || '—' },
-                  { label: 'Queue Mode', value: mailStatus.queue_enabled ? 'Async Queue' : 'Sync Fallback' },
-                ].map((item) => (
-                  <div key={item.label} className="rounded-lg border border-[#E2EAE6] bg-[#F4F7F5]/50 p-2.5">
-                    <p className="text-[10px] font-mono text-[#8292A1]">{item.label}</p>
-                    <p className="text-xs font-semibold text-[#102A35] mt-0.5 truncate">{item.value}</p>
-                  </div>
+        <Card>
+          <CardHeader title="Brand Colours" description="Pick colours directly or enter hex values." />
+          <CardContent className="space-y-6">
+            <div className="grid sm:grid-cols-2 gap-5">
+              <div className="space-y-2">
+                <label className="text-xs font-medium text-[#243447] block">Primary Colour</label>
+                <div className="flex items-center gap-3">
+                  <input
+                    type="color"
+                    value={primaryColor}
+                    onChange={(e) => setPrimaryColor(e.target.value)}
+                    className="h-10 w-12 rounded-lg border border-[#CBD8D2] cursor-pointer p-0.5"
+                    aria-label="Primary colour picker"
+                  />
+                  <Input value={primaryColor} onChange={(e) => setPrimaryColor(e.target.value)} className="font-mono" />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-xs font-medium text-[#243447] block">Accent Colour</label>
+                <div className="flex items-center gap-3">
+                  <input
+                    type="color"
+                    value={accentColor}
+                    onChange={(e) => setAccentColor(e.target.value)}
+                    className="h-10 w-12 rounded-lg border border-[#CBD8D2] cursor-pointer p-0.5"
+                    aria-label="Accent colour picker"
+                  />
+                  <Input value={accentColor} onChange={(e) => setAccentColor(e.target.value)} className="font-mono" />
+                </div>
+              </div>
+            </div>
+
+            {/* Quick Presets */}
+            <div className="space-y-2">
+              <p className="text-xs font-medium text-[#243447]">Quick Presets</p>
+              <div className="grid sm:grid-cols-2 gap-2.5">
+                {PRESETS.map((p) => (
+                  <button
+                    key={p.name}
+                    type="button"
+                    onClick={() => {
+                      setPrimaryColor(p.primary);
+                      setAccentColor(p.accent);
+                    }}
+                    className="flex items-center gap-3 rounded-xl border border-[#E2EAE6] bg-[#F4F7F5]/60 hover:bg-white p-3 text-left transition-colors cursor-pointer"
+                  >
+                    <div className="flex shrink-0">
+                      <span className="h-6 w-6 rounded-l-md" style={{ backgroundColor: p.primary }} />
+                      <span className="h-6 w-6 rounded-r-md" style={{ backgroundColor: p.accent }} />
+                    </div>
+                    <span className="text-xs font-medium text-[#102A35]">{p.name}</span>
+                  </button>
                 ))}
               </div>
+            </div>
 
-              {mailStatus.missing_settings.length > 0 && (
-                <Alert variant="warning" title="Live SMTP Settings Required for Inbox Delivery">
-                  Configure these keys in <code>backend/.env</code>: {mailStatus.missing_settings.join(', ')}.
-                </Alert>
-              )}
-
-              {testResult && <Alert variant={testResult.tone}>{testResult.message}</Alert>}
-
-              <div className="flex flex-col sm:flex-row gap-2.5 sm:items-end pt-2 border-t border-[#E2EAE6]">
-                <div className="flex-1 max-w-sm">
-                  <Input
-                    label="Send Test Email"
-                    type="email"
-                    placeholder="recipient@example.com"
-                    leftIcon={<Mail className="h-4 w-4" />}
-                    value={testEmail}
-                    onChange={(e) => setTestEmail(e.target.value)}
-                  />
+            {/* Live Preview */}
+            <div className="space-y-2 pt-3 border-t border-[#E2EAE6]">
+              <p className="text-xs font-medium text-[#243447]">Live Preview</p>
+              <div className="rounded-xl border border-[#CBD8D2] overflow-hidden">
+                <div className="px-4 py-3 text-white flex items-center justify-between" style={{ backgroundColor: primaryColor }}>
+                  <span className="text-sm font-bold tracking-wide">PARTSPHERE</span>
+                  <span className="text-[11px] px-2.5 py-1 rounded-full font-semibold" style={{ backgroundColor: accentColor }}>
+                    Active Theme
+                  </span>
                 </div>
-                <Button
-                  variant="primary"
-                  isLoading={sendingTest}
-                  disabled={!testEmail.trim()}
-                  onClick={handleSendTestEmail}
-                  leftIcon={<Send className="h-4 w-4" />}
-                >
-                  Send Test Email
-                </Button>
+                <div className="p-4 bg-[#F4F7F5] flex flex-wrap items-center gap-3">
+                  <button type="button" className="px-4 py-2 rounded-lg text-xs font-semibold text-white" style={{ backgroundColor: primaryColor }}>
+                    Primary Button
+                  </button>
+                  <button type="button" className="px-4 py-2 rounded-lg text-xs font-semibold text-white" style={{ backgroundColor: accentColor }}>
+                    Accent Button
+                  </button>
+                  <span className="text-xs font-medium" style={{ color: accentColor }}>
+                    Accent Link &amp; Badge Preview
+                  </span>
+                </div>
               </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {loading ? (
-          <Card>
-            <CardContent className="space-y-4">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <div key={i} className="h-10 rounded-lg bg-[#E2EAE6]/60 animate-pulse" />
-              ))}
-            </CardContent>
-          </Card>
-        ) : (
-          <div className="grid gap-5">
-            {Object.entries(groups).map(([groupName, items]) => (
-              <Card key={groupName}>
-                <CardHeader
-                  title={formatStatusLabel(groupName)}
-                  description={`Manage ${groupName.replace(/_/g, ' ')} parameters stored in MySQL.`}
-                />
-                <CardContent className="grid sm:grid-cols-2 gap-4">
-                  {items.map((item) =>
-                    item.type === 'boolean' ? (
-                      <div
-                        key={item.key}
-                        className="flex items-start justify-between gap-4 rounded-lg border border-[#E2EAE6] bg-[#F4F7F5]/50 p-3.5"
-                      >
-                        <div>
-                          <p className="text-xs font-semibold text-[#102A35]">{item.label}</p>
-                          {item.description && (
-                            <p className="text-[11px] text-[#5A6B7C] mt-0.5">
-                              {item.description}
-                            </p>
-                          )}
-                        </div>
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={drafts[item.key] === 'true' || drafts[item.key] === '1'}
-                          onClick={() =>
-                            setDrafts((prev) => ({
-                              ...prev,
-                              [item.key]:
-                                prev[item.key] === 'true' || prev[item.key] === '1'
-                                  ? 'false'
-                                  : 'true',
-                            }))
-                          }
-                          className={`relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 border-transparent transition-colors cursor-pointer ${
-                            drafts[item.key] === 'true' || drafts[item.key] === '1'
-                              ? 'bg-[#147D72]'
-                              : 'bg-[#CBD8D2]'
-                          }`}
-                        >
-                          <span
-                            className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
-                              drafts[item.key] === 'true' || drafts[item.key] === '1'
-                                ? 'translate-x-5'
-                                : 'translate-x-0'
-                            }`}
-                          />
-                        </button>
-                      </div>
-                    ) : (
-                      <Input
-                        key={item.key}
-                        label={item.label}
-                        hint={item.description ?? undefined}
-                        type={item.type === 'integer' || item.type === 'decimal' ? 'number' : 'text'}
-                        value={drafts[item.key] ?? ''}
-                        onChange={(e) =>
-                          setDrafts((prev) => ({ ...prev, [item.key]: e.target.value }))
-                        }
-                      />
-                    ),
-                  )}
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        )}
+            </div>
+          </CardContent>
+        </Card>
       </div>
     </AppLayout>
   );

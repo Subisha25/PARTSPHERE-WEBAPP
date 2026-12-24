@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { FileDown, Package, RefreshCw, ShoppingCart, Truck } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Eye, FileDown, Package, RefreshCw, ShoppingCart, Truck } from 'lucide-react';
 import { api } from '../lib/api';
 import { extractApiError, formatCurrency, formatDateTime } from '../lib/utils';
 import type { ApiResponse } from '../types';
@@ -89,7 +90,7 @@ export function AdminOrdersPage() {
         </div>
         {error && <Alert variant="danger">{error}</Alert>}
         <DataTable data={rows} rowKey={(r) => r.id} loading={loading} emptyTitle="No orders yet" columns={[
-          { key: 'num', header: 'Order', render: (r) => <div><p className="font-mono text-xs font-semibold text-[#102A35]">{r.order_number}</p><p className="text-xs text-[#5A6B7C]">{r.technician_profile?.workshop_name}</p></div> },
+          { key: 'num', header: 'Order', render: (r) => <div><Link to={`/admin/orders/${r.id}`} className="font-mono text-xs font-semibold text-[#102A35] hover:text-[#147D72] hover:underline">{r.order_number}</Link><p className="text-xs text-[#5A6B7C]">{r.technician_profile?.workshop_name}</p></div> },
           { key: 'amt', header: 'Total', render: (r) => <span className="font-mono text-xs font-semibold">{formatCurrency(Number(r.grand_total))}</span> },
           { key: 'inv', header: 'Invoices', render: (r) => (
             <div className="flex flex-wrap gap-1">
@@ -101,13 +102,18 @@ export function AdminOrdersPage() {
           { key: 'ship', header: 'Shipment', render: (r) => r.shipment ? <div className="text-xs"><p className="font-medium">{r.shipment.courier_company}</p><p className="font-mono text-[#5A6B7C]">{r.shipment.tracking_number}</p></div> : '—' },
           { key: 'status', header: 'Status', render: (r) => <StatusBadge status={r.status} /> },
           { key: 'dt', header: 'Created', render: (r) => <span className="font-mono text-xs">{formatDateTime(r.created_at)}</span> },
-          { key: 'act', header: '', className: 'text-right', render: (r) => (
-            ['PAYMENT_VERIFIED', 'PACKING', 'READY_FOR_DISPATCH'].includes(r.status) ? (
-              <div className="flex justify-end gap-1.5">
-                <Button variant="outline" size="sm" onClick={() => setPackOrder(r)} leftIcon={<Package className="h-3.5 w-3.5" />}>Pack</Button>
-                <Button variant="secondary" size="sm" onClick={() => setDispOrder(r)} leftIcon={<Truck className="h-3.5 w-3.5" />}>Dispatch</Button>
-              </div>
-            ) : null
+          { key: 'act', header: 'Actions', className: 'text-right', render: (r) => (
+            <div className="flex justify-end gap-1.5">
+              <Link to={`/admin/orders/${r.id}`}>
+                <Button variant="ghost" size="sm" leftIcon={<Eye className="h-3.5 w-3.5" />}>Details</Button>
+              </Link>
+              {['PAYMENT_VERIFIED', 'PACKING', 'READY_FOR_DISPATCH'].includes(r.status) && (
+                <>
+                  <Button variant="outline" size="sm" onClick={() => setPackOrder(r)} leftIcon={<Package className="h-3.5 w-3.5" />}>Pack</Button>
+                  <Button variant="secondary" size="sm" onClick={() => setDispOrder(r)} leftIcon={<Truck className="h-3.5 w-3.5" />}>Dispatch</Button>
+                </>
+              )}
+            </div>
           )},
         ]} />
       </div>

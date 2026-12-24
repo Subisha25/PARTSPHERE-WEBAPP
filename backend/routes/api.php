@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AccountActivationController;
 use App\Http\Controllers\Api\V1\AdminAuditLogController;
 use App\Http\Controllers\Api\V1\AdminCatalogueController;
 use App\Http\Controllers\Api\V1\AdminDashboardController;
@@ -13,15 +14,19 @@ use App\Http\Controllers\Api\V1\AdminSettingController;
 use App\Http\Controllers\Api\V1\AdminTechnicianController;
 use App\Http\Controllers\Api\V1\AdminVendorController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\FulfilmentAndDisputeController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\OrderPaymentInvoiceController;
 use App\Http\Controllers\Api\V1\OtpController;
+use App\Http\Controllers\Api\V1\PartsBulkImportController;
 use App\Http\Controllers\Api\V1\ProfileAndSecurityController;
+use App\Http\Controllers\Api\V1\SpherePartsController;
 use App\Http\Controllers\Api\V1\TechnicianDashboardController;
 use App\Http\Controllers\Api\V1\TechnicianRegistrationController;
 use App\Http\Controllers\Api\V1\TechnicianRequestController;
 use App\Http\Controllers\Api\V1\TechnicianVerificationController;
+use App\Http\Controllers\Api\V1\VendorRegistrationController;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
@@ -51,16 +56,32 @@ Route::prefix('v1')->group(function () {
         ], $dbConnected ? 200 : 503);
     });
 
+    // Environment-aware rate limits: generous in local dev testing, stricter in production.
+    $isLocal = app()->environment('local');
+    $registerLimit = $isLocal ? 'throttle:60,1' : 'throttle:10,1';
+    $otpSendLimit = $isLocal ? 'throttle:30,1' : 'throttle:5,1';
+    $otpVerifyLimit = $isLocal ? 'throttle:40,1' : 'throttle:10,1';
+
+    // Public Supplier Registration (creates NO login account!)
+    Route::post('/vendors/register', [VendorRegistrationController::class, 'register'])->middleware($registerLimit);
+    Route::post('/suppliers/register', [VendorRegistrationController::class, 'register'])->middleware($registerLimit);
+
+    // Public Categories Tree (read-only), Theme & Account Activation
+    Route::get('/theme', [AdminSettingController::class, 'theme']);
+    Route::get('/categories/tree', [CategoryController::class, 'tree']);
+    Route::get('/auth/activation/{token}', [AccountActivationController::class, 'show'])->middleware('throttle:30,1');
+    Route::post('/auth/activate', [AccountActivationController::class, 'activate'])->middleware($registerLimit);
+
     // Public OTP & Registration
-    Route::prefix('otp')->group(function () {
-        Route::post('/send', [OtpController::class, 'send'])->middleware('throttle:5,1');
-        Route::post('/verify', [OtpController::class, 'verify'])->middleware('throttle:10,1');
+    Route::prefix('otp')->group(function () use ($otpSendLimit, $otpVerifyLimit) {
+        Route::post('/send', [OtpController::class, 'send'])->middleware($otpSendLimit);
+        Route::post('/verify', [OtpController::class, 'verify'])->middleware($otpVerifyLimit);
     });
 
-    Route::prefix('auth')->group(function () {
+    Route::prefix('auth')->group(function () use ($registerLimit) {
         Route::get('/registration-config', [TechnicianRegistrationController::class, 'registrationConfig']);
-        Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
-        Route::post('/register-technician', [TechnicianRegistrationController::class, 'register'])->middleware('throttle:5,1');
+        Route::post('/login', [AuthController::class, 'login'])->middleware($registerLimit);
+        Route::post('/register-technician', [TechnicianRegistrationController::class, 'register'])->middleware($registerLimit);
 
         Route::middleware(['auth:sanctum', 'active'])->group(function () {
             Route::get('/me', [AuthController::class, 'me']);
@@ -104,12 +125,15 @@ Route::prefix('v1')->group(function () {
             Route::get('/audit-logs', [AdminAuditLogController::class, 'index']);
             Route::get('/settings', [AdminSettingController::class, 'index']);
             Route::put('/settings', [AdminSettingController::class, 'update']);
+            Route::get('/theme', [AdminSettingController::class, 'theme']);
+            Route::put('/theme', [AdminSettingController::class, 'updateTheme']);
             Route::get('/mail/status', [AdminEmailController::class, 'status']);
             Route::post('/mail/test', [AdminEmailController::class, 'sendTest'])->middleware('throttle:5,1');
             Route::get('/module-status/{module}', [AdminModuleStatusController::class, 'show']);
 
             // Phase 2: Technicians
             Route::get('/technicians', [AdminTechnicianController::class, 'index']);
+            Route::post('/technicians', [AdminTechnicianController::class, 'store']);
             Route::get('/technicians/pending', [AdminTechnicianController::class, 'pending']);
             Route::get('/technicians/{profile}', [AdminTechnicianController::class, 'show'])->whereNumber('profile');
             Route::get('/technicians/{profile}/documents/{document}/file', [AdminTechnicianController::class, 'streamDocument'])->whereNumber(['profile', 'document']);
@@ -122,11 +146,36 @@ Route::prefix('v1')->group(function () {
             Route::get('/vendors/{vendor}', [AdminVendorController::class, 'show'])->whereNumber('vendor');
             Route::put('/vendors/{vendor}', [AdminVendorController::class, 'update'])->whereNumber('vendor');
             Route::post('/vendors/{vendor}/status', [AdminVendorController::class, 'updateStatus'])->whereNumber('vendor');
+            Route::post('/vendors/{vendor}/verify-details', [AdminVendorController::class, 'verifyWithDetails'])->whereNumber('vendor');
             Route::post('/vendors/{vendor}/visits', [AdminVendorController::class, 'storeVisit'])->whereNumber('vendor');
             Route::post('/vendors/{vendor}/documents', [AdminVendorController::class, 'uploadDocument'])->whereNumber('vendor');
             Route::get('/vendors/{vendor}/documents/{document}/file', [AdminVendorController::class, 'streamDocument'])->whereNumber(['vendor', 'document']);
 
-            // Phase 3: Catalogue & Vehicle Compatibility
+            // Universal Categories & Subcategories
+            Route::get('/category-tree', [CategoryController::class, 'tree']);
+            Route::get('/categories-main', [CategoryController::class, 'listCategories']);
+            Route::post('/categories-main', [CategoryController::class, 'storeCategory']);
+            Route::get('/subcategories', [CategoryController::class, 'listSubcategories']);
+            Route::post('/subcategories', [CategoryController::class, 'storeSubcategory']);
+            Route::put('/categories/{category}', [CategoryController::class, 'update'])->whereNumber('category');
+            Route::post('/categories/{category}/toggle', [CategoryController::class, 'toggleActive'])->whereNumber('category');
+
+            // Excel Bulk Import for Parts
+            Route::get('/sphere-parts/import/template', [PartsBulkImportController::class, 'downloadTemplate']);
+            Route::post('/sphere-parts/import/preview', [PartsBulkImportController::class, 'preview']);
+            Route::post('/sphere-parts/import/confirm', [PartsBulkImportController::class, 'confirm']);
+
+            // Universal SPHERE PARTS Module
+            Route::get('/sphere-parts', [SpherePartsController::class, 'index']);
+            Route::post('/sphere-parts', [SpherePartsController::class, 'store']);
+            Route::get('/sphere-parts/{part}', [SpherePartsController::class, 'show'])->whereNumber('part');
+            Route::put('/sphere-parts/{part}', [SpherePartsController::class, 'update'])->whereNumber('part');
+            Route::post('/sphere-parts/{part}/stock', [SpherePartsController::class, 'adjustStock'])->whereNumber('part');
+            Route::post('/sphere-parts/{part}/images', [SpherePartsController::class, 'addImages'])->whereNumber('part');
+            Route::delete('/sphere-parts/{part}/images/{imageId}', [SpherePartsController::class, 'removeImage'])->whereNumber('part');
+            Route::get('/sphere-parts/{part}/images/{imageId}', [SpherePartsController::class, 'streamImage'])->whereNumber('part');
+
+            // Phase 3: Legacy Catalogue & Vehicle Compatibility (preserved for existing records)
             Route::get('/categories', [AdminCatalogueController::class, 'categories']);
             Route::post('/categories', [AdminCatalogueController::class, 'storeCategory']);
             Route::get('/vehicle-brands', [AdminCatalogueController::class, 'vehicleBrands']);
@@ -168,6 +217,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/procurement/{purchaseOrder}/inspect', [AdminProcurementController::class, 'receiveAndInspect'])->whereNumber('purchaseOrder');
 
             Route::get('/orders', [OrderPaymentInvoiceController::class, 'adminOrders']);
+            Route::get('/orders/{order}', [OrderPaymentInvoiceController::class, 'showAdminOrder'])->whereNumber('order');
             Route::get('/payments', [OrderPaymentInvoiceController::class, 'adminPayments']);
             Route::post('/payments/{payment}/verify', [OrderPaymentInvoiceController::class, 'verifyPayment'])->whereNumber('payment');
             Route::get('/invoices', [OrderPaymentInvoiceController::class, 'adminInvoices']);
@@ -195,6 +245,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/documents/{document}/file', [TechnicianVerificationController::class, 'downloadOwnDocument'])->whereNumber('document');
             Route::post('/verification/submit', [TechnicianVerificationController::class, 'submit']);
             Route::get('/reference-data', [TechnicianRequestController::class, 'referenceData']);
+            Route::get('/catalogue/active', [SpherePartsController::class, 'activeCatalogue']);
 
             // Strictly VERIFIED technicians only!
             Route::middleware('verified.technician')->group(function () {

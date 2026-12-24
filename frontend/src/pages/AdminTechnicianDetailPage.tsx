@@ -34,6 +34,32 @@ import {
   useToast,
 } from '../components/ui';
 
+function InlineTechDocThumb({ profileId, docId, mimeType, label }: { profileId: number; docId: number; mimeType: string; label: string }) {
+  const [url, setUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    let obj: string | null = null;
+    api.get<Blob>(`/admin/technicians/${profileId}/documents/${docId}/file`, { responseType: 'blob' })
+      .then((res) => {
+        if (!active) return;
+        obj = URL.createObjectURL(res.data);
+        setUrl(obj);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+      if (obj) URL.revokeObjectURL(obj);
+    };
+  }, [profileId, docId]);
+
+  if (!url) return null;
+  if (mimeType === 'application/pdf') {
+    return <iframe src={url} title={label} className="mt-2.5 w-full max-w-sm h-48 rounded-lg border border-[#CBD8D2] bg-white" />;
+  }
+  return <img src={url} alt={label} className="mt-2.5 h-32 w-auto max-w-[220px] rounded-lg object-cover border border-[#CBD8D2] bg-white" />;
+}
+
 export function AdminTechnicianDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { showToast } = useToast();
@@ -318,6 +344,12 @@ export function AdminTechnicianDetailPage() {
                           <p className="text-[11px] font-mono text-[#5A6B7C] mt-1 truncate">
                             {item.document.original_name} • {(item.document.file_size / 1024).toFixed(0)} KB • SHA-256: {item.document.sha256_hash?.slice(0, 12) || 'n/a'}...
                           </p>
+                          <InlineTechDocThumb
+                            profileId={detail.id}
+                            docId={item.document.id}
+                            mimeType={item.document.mime_type}
+                            label={item.label}
+                          />
                           {item.document.review_notes && (
                             <p className="text-xs text-[#8A611C] mt-1">
                               Review note: {item.document.review_notes}

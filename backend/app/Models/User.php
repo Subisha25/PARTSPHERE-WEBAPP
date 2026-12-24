@@ -29,12 +29,16 @@ class User extends Authenticatable
         'profile_photo_path',
         'must_change_password',
         'password_changed_at',
+        'activation_token_hash',
+        'activation_token_expires_at',
+        'activated_at',
     ];
 
     protected $hidden = [
         'password',
         'remember_token',
         'profile_photo_path',
+        'activation_token_hash',
     ];
 
     protected function casts(): array
@@ -44,6 +48,8 @@ class User extends Authenticatable
             'mobile_verified_at' => 'datetime',
             'last_login_at' => 'datetime',
             'password_changed_at' => 'datetime',
+            'activation_token_expires_at' => 'datetime',
+            'activated_at' => 'datetime',
             'is_active' => 'boolean',
             'must_change_password' => 'boolean',
             'password' => 'hashed',
