@@ -143,33 +143,51 @@ export function MagneticButton({
 export function TiltCard({
   children,
   className = '',
+  glare = false,
 }: {
   children: ReactNode;
   className?: string;
+  glare?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
+  const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 50, active: false });
 
   const handleMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const el = ref.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    const px = (e.clientX - rect.left) / rect.width - 0.5;
-    const py = (e.clientY - rect.top) / rect.height - 0.5;
-    setTilt({ rx: -py * 6, ry: px * 7 });
+    const nx = (e.clientX - rect.left) / rect.width;
+    const ny = (e.clientY - rect.top) / rect.height;
+    setTilt({
+      rx: -(ny - 0.5) * 6.5,
+      ry: (nx - 0.5) * 7.5,
+      gx: nx * 100,
+      gy: ny * 100,
+      active: true,
+    });
   };
 
   return (
     <motion.div
       ref={ref}
       onMouseMove={handleMove}
-      onMouseLeave={() => setTilt({ rx: 0, ry: 0 })}
+      onMouseLeave={() => setTilt((prev) => ({ ...prev, rx: 0, ry: 0, active: false }))}
       animate={{ rotateX: tilt.rx, rotateY: tilt.ry }}
-      transition={{ type: 'spring', stiffness: 220, damping: 20 }}
-      style={{ transformPerspective: 900, transformStyle: 'preserve-3d' }}
-      className={className}
+      transition={{ type: 'spring', stiffness: 220, damping: 22 }}
+      style={{ transformPerspective: 1000, transformStyle: 'preserve-3d' }}
+      className={`relative ${className}`}
     >
       {children}
+      {glare && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 rounded-[inherit] transition-opacity duration-300"
+          style={{
+            opacity: tilt.active ? 1 : 0,
+            background: `radial-gradient(420px circle at ${tilt.gx}% ${tilt.gy}%, rgba(53, 183, 161, 0.16), rgba(217, 183, 126, 0.06) 36%, transparent 65%)`,
+          }}
+        />
+      )}
     </motion.div>
   );
 }

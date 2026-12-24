@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ChevronLeft, ChevronRight, ShieldCheck } from 'lucide-react';
+import { WireframeBearing } from './IndustrialBackdrop';
 import { SectionEyebrow } from './MotionPrimitives';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -47,55 +48,59 @@ export function PlatformReliabilitySection() {
     const divider = dividerRef.current;
     if (!section || !numEl || !divider) return undefined;
 
-    const mm = gsap.matchMedia();
+    const ctx = gsap.context(() => {
+      const mm = gsap.matchMedia();
 
-    mm.add('(min-width: 1025px) and (prefers-reduced-motion: no-preference)', () => {
-      const slides = slideRefs.current.filter(Boolean) as HTMLDivElement[];
-      if (slides.length < 2) return undefined;
+      mm.add('(min-width: 1025px) and (prefers-reduced-motion: no-preference)', () => {
+        const slides = slideRefs.current.filter(Boolean) as HTMLDivElement[];
+        if (slides.length < 2) return undefined;
 
-      gsap.set(divider, { scaleY: 0, transformOrigin: 'top center' });
-      slides.forEach((s, i) => {
-        gsap.set(s, { yPercent: i === 0 ? 0 : 40, opacity: i === 0 ? 1 : 0 });
-      });
+        gsap.set(divider, { scaleY: 0, transformOrigin: 'top center' });
+        slides.forEach((s, i) => {
+          gsap.set(s, { yPercent: i === 0 ? 0 : 40, opacity: i === 0 ? 1 : 0 });
+        });
 
-      const tl = gsap.timeline({
-        scrollTrigger: {
-          trigger: section,
-          start: 'top top',
-          end: '+=1700',
-          pin: true,
-          scrub: 0.7,
-          anticipatePin: 1,
-          invalidateOnRefresh: true,
-          onUpdate: (self) => {
-            const p = self.progress;
-            const countProgress = Math.min(1, p / 0.25);
-            numEl.textContent = `${Math.round(countProgress * 6)}`;
-            const idx = Math.min(
-              slides.length - 1,
-              Math.floor(Math.max(0, (p - 0.1) / 0.85) * slides.length),
-            );
-            setActiveIndex(idx);
+        const tl = gsap.timeline({
+          scrollTrigger: {
+            trigger: section,
+            start: 'top top',
+            end: '+=1700',
+            pin: true,
+            scrub: 0.7,
+            anticipatePin: 1,
+            invalidateOnRefresh: true,
+            onUpdate: (self) => {
+              const p = self.progress;
+              const countProgress = Math.min(1, p / 0.25);
+              numEl.textContent = `${Math.round(countProgress * 6)}`;
+              const idx = Math.min(
+                slides.length - 1,
+                Math.floor(Math.max(0, (p - 0.1) / 0.85) * slides.length),
+              );
+              setActiveIndex(idx);
+            },
           },
-        },
+        });
+        stRef.current = tl.scrollTrigger ?? null;
+
+        tl.to(divider, { scaleY: 1, duration: 0.4 }, 0);
+        slides.forEach((_, i) => {
+          if (i === slides.length - 1) return;
+          const start = 0.28 + i * 0.55;
+          tl.to(slides[i], { yPercent: -35, opacity: 0, duration: 0.45, ease: 'power2.inOut' }, start);
+          tl.to(slides[i + 1], { yPercent: 0, opacity: 1, duration: 0.45, ease: 'power2.inOut' }, start + 0.08);
+        });
+
+        return () => {
+          tl.kill();
+          stRef.current = null;
+        };
       });
-      stRef.current = tl.scrollTrigger ?? null;
 
-      tl.to(divider, { scaleY: 1, duration: 0.4 }, 0);
-      slides.forEach((_, i) => {
-        if (i === slides.length - 1) return;
-        const start = 0.28 + i * 0.55;
-        tl.to(slides[i], { yPercent: -35, opacity: 0, duration: 0.45, ease: 'power2.inOut' }, start);
-        tl.to(slides[i + 1], { yPercent: 0, opacity: 1, duration: 0.45, ease: 'power2.inOut' }, start + 0.08);
-      });
+      return () => mm.revert();
+    }, section);
 
-      return () => {
-        tl.kill();
-        stRef.current = null;
-      };
-    });
-
-    return () => mm.revert();
+    return () => ctx.revert();
   }, []);
 
   const jumpTo = useCallback((idx: number) => {
@@ -118,7 +123,8 @@ export function PlatformReliabilitySection() {
       ref={sectionRef}
       className="relative bg-white text-[#243447] py-16 sm:py-20 lg:py-0 lg:min-h-screen flex items-center overflow-hidden border-t border-[#E2EAE6]"
     >
-      <div className="max-w-[1360px] mx-auto px-5 sm:px-8 w-full">
+      <WireframeBearing className="hidden lg:block absolute -right-24 -bottom-24 w-[420px] h-[420px]" />
+      <div className="relative z-10 max-w-[1360px] mx-auto px-5 sm:px-8 w-full">
         <div className="grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           {/* Fixed Left Counter Anchor */}
           <div className="lg:col-span-5 flex flex-col items-start space-y-4">

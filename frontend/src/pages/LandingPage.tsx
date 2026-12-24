@@ -3,6 +3,7 @@ import { MotionConfig } from 'framer-motion';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ScrollProgressBar } from '../components/landing/MotionPrimitives';
+import { CustomCursor } from '../components/landing/CustomCursor';
 import { LandingNavbar } from '../components/landing/LandingNavbar';
 import { HeroSection } from '../components/landing/HeroSection';
 import { BrandIntroSection } from '../components/landing/BrandIntroSection';
@@ -35,6 +36,7 @@ export function LandingPage() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="min-h-screen bg-[#0B1E26] text-[#243447] overflow-x-clip">
+        <CustomCursor />
         <ScrollProgressBar />
         <LandingNavbar />
         <main>

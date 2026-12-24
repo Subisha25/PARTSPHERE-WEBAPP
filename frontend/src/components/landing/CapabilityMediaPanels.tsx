@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowUpRight } from 'lucide-react';
-import { EASE_PREMIUM, SectionEyebrow } from './MotionPrimitives';
+import { EASE_PREMIUM, SectionEyebrow, TiltCard } from './MotionPrimitives';
 
 interface ShowcasePanel {
   id: string;
@@ -81,16 +81,16 @@ export function CapabilityMediaPanels() {
           {SHOWCASE_PANELS.map((panel, idx) => {
             const active = hoveredId === panel.id;
             return (
-              <motion.article
-                key={panel.id}
-                initial={{ opacity: 0, y: 28 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.16 }}
-                transition={{ duration: 0.65, delay: idx * 0.08, ease: EASE_PREMIUM }}
-                onMouseEnter={() => setHoveredId(panel.id)}
-                onMouseLeave={() => setHoveredId(null)}
-                className="group relative rounded-2xl overflow-hidden border border-[#CBD8D2] bg-[#0B1E26] aspect-[16/10] cursor-pointer shadow-[0_14px_34px_-20px_rgba(16,42,53,0.45)]"
-              >
+              <TiltCard key={panel.id} glare className="rounded-2xl">
+                <motion.article
+                  initial={{ opacity: 0, y: 28 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.16 }}
+                  transition={{ duration: 0.65, delay: idx * 0.08, ease: EASE_PREMIUM }}
+                  onMouseEnter={() => setHoveredId(panel.id)}
+                  onMouseLeave={() => setHoveredId(null)}
+                  className="group relative rounded-2xl overflow-hidden border border-[#CBD8D2] bg-[#0B1E26] aspect-[16/10] cursor-pointer shadow-[0_14px_34px_-20px_rgba(16,42,53,0.45)]"
+                >
                 <img
                   src={panel.poster}
                   alt={panel.title}
@@ -147,8 +147,9 @@ export function CapabilityMediaPanels() {
                       </span>
                     ))}
                   </div>
-                </div>
-              </motion.article>
+                  </div>
+                </motion.article>
+              </TiltCard>
             );
           })}
         </div>

@@ -1,10 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useMotionValue, useScroll, useSpring, useTransform } from 'framer-motion';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowDown, ArrowRight, Compass, Store } from 'lucide-react';
 import { BlueprintGrid, MechanicalGearTrain } from './IndustrialBackdrop';
 import { EASE_PREMIUM, MagneticButton } from './MotionPrimitives';
 import { SplitCharLine } from './SplitCharLine';
+
+gsap.registerPlugin(ScrollTrigger);
+
+const IndustrialHeroScene3D = lazy(() => import('./IndustrialHeroScene3D'));
 
 const INDUSTRY_TAGS = [
   'Automotive',
@@ -32,6 +38,33 @@ export function HeroSection() {
   const navigate = useNavigate();
   const sectionRef = useRef<HTMLElement>(null);
   const [sceneIdx, setSceneIdx] = useState(0);
+  const [webglReady, setWebglReady] = useState(true);
+  const scrollProgressRef = useRef(0);
+  const mouseRef = useRef({ x: 0, y: 0 });
+
+  const handleWebglUnavailable = useCallback(() => {
+    setWebglReady(false);
+  }, []);
+
+  // GSAP ScrollTrigger drives the Three.js camera flight & exploded CAD assembly (zero React re-renders)
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return undefined;
+
+    const ctx = gsap.context(() => {
+      ScrollTrigger.create({
+        trigger: section,
+        start: 'top top',
+        end: 'bottom top',
+        scrub: true,
+        onUpdate: (self) => {
+          scrollProgressRef.current = self.progress;
+        },
+      });
+    }, section);
+
+    return () => ctx.revert();
+  }, []);
 
   useEffect(() => {
     if (HERO_VIDEO_URL) return undefined;
@@ -63,8 +96,19 @@ export function HeroSection() {
   const handleMouseMove = (e: React.MouseEvent<HTMLElement>) => {
     const rect = sectionRef.current?.getBoundingClientRect();
     if (!rect) return;
-    mx.set(((e.clientX - rect.left) / rect.width - 0.5) * 2);
-    my.set(((e.clientY - rect.top) / rect.height - 0.5) * 2);
+    const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+    const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+    mx.set(nx);
+    my.set(ny);
+    mouseRef.current.x = nx;
+    mouseRef.current.y = ny;
+  };
+
+  const handleMouseLeave = () => {
+    mx.set(0);
+    my.set(0);
+    mouseRef.current.x = 0;
+    mouseRef.current.y = 0;
   };
 
   return (
@@ -72,9 +116,10 @@ export function HeroSection() {
       id="home"
       ref={sectionRef}
       onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
       className="relative min-h-[100svh] flex items-center bg-[#08161C] text-white overflow-hidden pt-24 pb-16"
     >
-      {/* Full-Cover Looping Industrial Video Slot OR Seamless Multi-Scene Ken Burns HD Reel */}
+      {/* Full-Cover Real Industrial Reel (softly layered beneath live 3D, or primary fallback if WebGL is unavailable) */}
       <motion.div
         style={{ y: bgY, scale: bgScale }}
         className="absolute inset-0 will-change-transform"
@@ -97,7 +142,7 @@ export function HeroSection() {
               src={REEL_SCENES[sceneIdx].src}
               alt={REEL_SCENES[sceneIdx].alt}
               initial={{ opacity: 0 }}
-              animate={{ opacity: 0.44 }}
+              animate={{ opacity: webglReady ? 0.24 : 0.44 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 1.6, ease: 'easeInOut' }}
               className={`absolute inset-0 w-full h-full object-cover object-center ${
@@ -111,23 +156,61 @@ export function HeroSection() {
       {/* Cinematic Atmospheric Lighting & Readability Overlay */}
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-gradient-to-br from-[#07141A]/92 via-[#0D252F]/70 to-[#07141A]/88 pointer-events-none"
+        className="absolute inset-0 bg-gradient-to-br from-[#061116]/94 via-[#0B2029]/72 to-[#061116]/86 pointer-events-none"
       />
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-[radial-gradient(ellipse_at_72%_40%,rgba(53,183,161,0.14)_0%,transparent_58%)] pointer-events-none"
+        className="absolute inset-0 bg-[radial-gradient(ellipse_at_72%_46%,rgba(53,183,161,0.22)_0%,rgba(20,125,114,0.08)_34%,transparent_64%)] pointer-events-none"
       />
       <BlueprintGrid dark />
 
-      {/* Layered Moving Mechanical Gear Assembly */}
-      <motion.div
-        style={{ y: gearY, x: gearMouseX }}
-        className="hidden md:block absolute -right-28 top-1/2 -translate-y-1/2 w-[560px] lg:w-[760px] h-[520px] pointer-events-none"
-      >
-        <motion.div style={{ y: gearMouseY }} className="w-full h-full">
-          <MechanicalGearTrain opacity={0.2} />
+      {/* Subtle Layered SVG Gear Train (primary fallback when WebGL is unavailable) */}
+      {!webglReady && (
+        <motion.div
+          style={{ y: gearY, x: gearMouseX }}
+          className="hidden md:block absolute -right-28 top-1/2 -translate-y-1/2 w-[560px] lg:w-[760px] h-[520px] pointer-events-none"
+        >
+          <motion.div style={{ y: gearMouseY }} className="w-full h-full">
+            <MechanicalGearTrain opacity={0.22} />
+          </motion.div>
         </motion.div>
-      </motion.div>
+      )}
+
+      {/* Live Interactive Three.js Exploded Mechanical Assembly */}
+      {webglReady && (
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 z-[2] pointer-events-none opacity-45 sm:opacity-75 lg:opacity-100"
+        >
+          <Suspense fallback={null}>
+            <IndustrialHeroScene3D
+              scrollProgressRef={scrollProgressRef}
+              mouseRef={mouseRef}
+              onUnavailable={handleWebglUnavailable}
+            />
+          </Suspense>
+        </div>
+      )}
+
+      {/* Extra left-side readability scrim on mobile/tablet so headline stays razor-sharp over 3D */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 z-[3] bg-gradient-to-r from-[#061116]/82 via-[#061116]/40 to-transparent lg:from-[#061116]/72 lg:via-[#061116]/24 lg:to-transparent pointer-events-none"
+      />
+
+      {/* Active Theory–inspired CAD telemetry corner tag (desktop only) */}
+      {webglReady && (
+        <motion.div
+          initial={{ opacity: 0, y: -8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.7, delay: 0.9, ease: EASE_PREMIUM }}
+          aria-hidden="true"
+          className="hidden xl:flex items-center gap-2.5 absolute top-24 right-8 z-10 rounded-full border border-white/12 bg-[#08161C]/65 backdrop-blur-md px-3.5 py-1.5 text-[10px] font-mono uppercase tracking-[0.16em] text-[#A9BCB5] pointer-events-none"
+        >
+          <span className="h-1.5 w-1.5 rounded-full bg-[#35B7A1] animate-pulse" />
+          <span>Interactive 3D • Exploded Assembly</span>
+        </motion.div>
+      )}
 
       {/* Foreground Editorial Content */}
       <motion.div
@@ -233,7 +316,7 @@ export function HeroSection() {
         animate={{ opacity: 1 }}
         transition={{ delay: 1.05 }}
         aria-label="Scroll to About Sphere Parts"
-        className="absolute bottom-6 left-1/2 -translate-x-1/2 hidden sm:flex flex-col items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.2em] text-[#9FB3AA] hover:text-[#35B7A1] transition-colors"
+        className="absolute bottom-6 left-1/2 -translate-x-1/2 z-10 hidden sm:flex flex-col items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.2em] text-[#9FB3AA] hover:text-[#35B7A1] transition-colors"
       >
         <span>Scroll</span>
         <motion.span animate={{ y: [0, 5, 0] }} transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}>
