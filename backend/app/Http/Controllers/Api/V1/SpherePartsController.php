@@ -591,6 +591,226 @@ class SpherePartsController extends Controller
         ]);
     }
 
+    /**
+     * Exact case-insensitive filename-to-part_name matcher (NO partial/fuzzy matching).
+     */
+    private function matchPartByFilename(string $rawFilename, array $partsByLowerName): array
+    {
+        $safeBase = basename(str_replace('\\', '/', $rawFilename));
+        $stem = trim((string) pathinfo($safeBase, PATHINFO_FILENAME));
+        if ($stem === '' || str_contains($rawFilename, '..')) {
+            return [
+                'filename' => $safeBase,
+                'lookup_name' => $stem,
+                'status' => 'NOT_MATCHED',
+                'part_id' => null,
+                'matched_part_name' => null,
+                'reason' => 'No matching part found for this image.',
+            ];
+        }
+
+        $key = mb_strtolower($stem);
+        $matches = $partsByLowerName[$key] ?? [];
+
+        if (count($matches) === 0) {
+            return [
+                'filename' => $safeBase,
+                'lookup_name' => $stem,
+                'status' => 'NOT_MATCHED',
+                'part_id' => null,
+                'matched_part_name' => null,
+                'reason' => 'No matching part found for this image.',
+            ];
+        }
+
+        if (count($matches) > 1) {
+            return [
+                'filename' => $safeBase,
+                'lookup_name' => $stem,
+                'status' => 'AMBIGUOUS',
+                'part_id' => null,
+                'matched_part_name' => null,
+                'reason' => 'Ambiguous match: '.count($matches).' parts share the exact name "'.$matches[0]->name.'".',
+            ];
+        }
+
+        /** @var Part $matched */
+        $matched = $matches[0];
+
+        return [
+            'filename' => $safeBase,
+            'lookup_name' => $stem,
+            'status' => 'MATCHED',
+            'part_id' => $matched->id,
+            'matched_part_name' => $matched->name,
+            'reason' => null,
+        ];
+    }
+
+    private function buildPartsNameIndex(): array
+    {
+        $index = [];
+        foreach (Part::query()->select(['id', 'name', 'images', 'primary_photo_path'])->get() as $part) {
+            $key = mb_strtolower(trim($part->name));
+            $index[$key][] = $part;
+        }
+
+        return $index;
+    }
+
+    public function bulkPreviewImages(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'filenames' => ['required', 'array', 'min:1', 'max:100'],
+            'filenames.*' => ['required', 'string', 'max:255'],
+        ]);
+
+        $index = $this->buildPartsNameIndex();
+        $rows = [];
+        $matchedCount = 0;
+        $unmatchedCount = 0;
+        $ambiguousCount = 0;
+
+        foreach ($validated['filenames'] as $filename) {
+            $m = $this->matchPartByFilename($filename, $index);
+            if ($m['status'] === 'MATCHED') {
+                $matchedCount++;
+            } elseif ($m['status'] === 'AMBIGUOUS') {
+                $ambiguousCount++;
+            } else {
+                $unmatchedCount++;
+            }
+            $rows[] = $m;
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => "Preview ready: {$matchedCount} matched, {$unmatchedCount} unmatched, {$ambiguousCount} ambiguous.",
+            'data' => [
+                'total_selected' => count($rows),
+                'matched_count' => $matchedCount,
+                'unmatched_count' => $unmatchedCount,
+                'ambiguous_count' => $ambiguousCount,
+                'rows' => $rows,
+            ],
+        ]);
+    }
+
+    public function bulkUploadImages(Request $request): JsonResponse
+    {
+        $request->validate([
+            'images' => ['required', 'array', 'min:1', 'max:100'],
+        ]);
+
+        $files = $request->file('images') ?? [];
+        $index = $this->buildPartsNameIndex();
+        $allowedExts = ['jpg', 'jpeg', 'png', 'webp'];
+        $allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
+        $maxBytes = 5 * 1024 * 1024;
+
+        $uploaded = [];
+        $unmatched = [];
+        $ambiguous = [];
+        $failed = [];
+
+        foreach ($files as $file) {
+            if (! $file || ! $file->isValid()) {
+                $failed[] = ['filename' => $file?->getClientOriginalName() ?: 'unknown', 'reason' => 'File upload failed or corrupted.'];
+
+                continue;
+            }
+
+            $origName = basename(str_replace('\\', '/', $file->getClientOriginalName()));
+            $ext = strtolower($file->getClientOriginalExtension());
+            $mime = strtolower((string) $file->getMimeType());
+
+            if (! in_array($ext, $allowedExts, true) || ! in_array($mime, $allowedMimes, true)) {
+                $failed[] = ['filename' => $origName, 'reason' => 'Unsupported file type. Only JPG, JPEG, PNG, and WEBP images are allowed.'];
+
+                continue;
+            }
+
+            if ($file->getSize() > $maxBytes) {
+                $failed[] = ['filename' => $origName, 'reason' => 'File exceeds maximum allowed size of 5 MB.'];
+
+                continue;
+            }
+
+            $match = $this->matchPartByFilename($origName, $index);
+            if ($match['status'] === 'NOT_MATCHED') {
+                $unmatched[] = ['filename' => $origName, 'reason' => $match['reason']];
+
+                continue;
+            }
+            if ($match['status'] === 'AMBIGUOUS') {
+                $ambiguous[] = ['filename' => $origName, 'reason' => $match['reason']];
+
+                continue;
+            }
+
+            try {
+                DB::transaction(function () use ($match, $file, $origName, &$uploaded) {
+                    $part = Part::query()->whereKey($match['part_id'])->lockForUpdate()->firstOrFail();
+                    $saved = $this->mediaService->store($file, 'sphere-parts', 'image');
+                    $images = is_array($part->images) ? $part->images : [];
+                    $images[] = [
+                        'id' => Str::uuid()->toString(),
+                        'file_path' => $saved['file_path'],
+                        'original_name' => $origName,
+                        'mime_type' => $saved['mime_type'],
+                        'file_size' => $saved['file_size'],
+                        'is_primary' => count($images) === 0,
+                    ];
+
+                    $part->forceFill([
+                        'images' => $images,
+                        'primary_photo_path' => $part->primary_photo_path ?: $saved['file_path'],
+                    ])->save();
+
+                    $uploaded[] = [
+                        'filename' => $origName,
+                        'part_id' => $part->id,
+                        'part_name' => $part->name,
+                    ];
+                });
+            } catch (InvalidArgumentException $e) {
+                $failed[] = ['filename' => $origName, 'reason' => $e->getMessage()];
+            } catch (\Throwable) {
+                $failed[] = ['filename' => $origName, 'reason' => 'Failed to save image securely.'];
+            }
+        }
+
+        AuditLogger::log(
+            'PARTS_BULK_IMAGES_UPLOADED',
+            'catalogue',
+            'Bulk image upload completed: '.count($uploaded).' uploaded, '.count($unmatched).' unmatched, '.count($ambiguous).' ambiguous, '.count($failed).' failed.',
+            $request->user(),
+            null,
+            null,
+            [
+                'total_selected' => count($files),
+                'uploaded_count' => count($uploaded),
+                'unmatched_count' => count($unmatched),
+                'ambiguous_count' => count($ambiguous),
+                'failed_count' => count($failed),
+            ],
+            $request,
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Uploaded '.count($uploaded).' of '.count($files).' image(s).',
+            'data' => [
+                'total_selected' => count($files),
+                'uploaded_count' => count($uploaded),
+                'uploaded' => $uploaded,
+                'unmatched' => $unmatched,
+                'ambiguous' => $ambiguous,
+                'failed' => $failed,
+            ],
+        ]);
+    }
+
     public function streamImage(Part $part, string $imageId): StreamedResponse
     {
         $img = collect($part->images ?? [])->firstWhere('id', $imageId);

@@ -215,6 +215,22 @@ export function SpherePartsPage() {
   const [importResult, setImportResult] = useState<{ imported_count: number; failed_count: number; failed_rows: Array<{ row_number: number; part_name: string; errors: string[] }> } | null>(null);
   const [importing, setImporting] = useState(false);
 
+  // Separate Bulk Image Upload modal
+  const bulkImgInputRef = useRef<HTMLInputElement>(null);
+  const [bulkImgOpen, setBulkImgOpen] = useState(false);
+  const [bulkImgFiles, setBulkImgFiles] = useState<Array<{ id: string; file: File; preview: string; localError?: string }>>([]);
+  const [bulkImgPreview, setBulkImgPreview] = useState<Array<{ filename: string; status: 'MATCHED' | 'NOT_MATCHED' | 'AMBIGUOUS'; part_id: number | null; matched_part_name: string | null; reason: string | null }>>([]);
+  const [bulkImgResult, setBulkImgResult] = useState<{
+    total_selected: number;
+    uploaded_count: number;
+    uploaded: Array<{ filename: string; part_id: number; part_name: string }>;
+    unmatched: Array<{ filename: string; reason: string }>;
+    ambiguous: Array<{ filename: string; reason: string }>;
+    failed: Array<{ filename: string; reason: string }>;
+  } | null>(null);
+  const [bulkImgBusy, setBulkImgBusy] = useState(false);
+  const [bulkImgError, setBulkImgError] = useState<string | null>(null);
+
   const loadRefs = async () => {
     try {
       const [cRes, sRes] = await Promise.all([
@@ -501,15 +517,150 @@ export function SpherePartsPage() {
       const res = await api.post<ApiResponse<NonNullable<typeof importResult>>>('/admin/sphere-parts/import/confirm', {
         rows: importPreview.rows,
       });
-      setImportResult(res.data.data);
-      setImportPreview(null);
-      showToast('success', 'Import Complete', `${res.data.data.imported_count} imported, ${res.data.data.failed_count} failed.`);
+      const result = res.data.data;
       await load(1);
       void loadRefs();
+      if (result.imported_count > 0 && result.failed_count === 0) {
+        // Auto-close modal ONLY after backend confirms complete successful import
+        setImportOpen(false);
+        setImportPreview(null);
+        setImportResult(null);
+        showToast('success', 'Import Complete', `${result.imported_count} part(s) imported successfully.`);
+      } else {
+        setImportResult(result);
+        setImportPreview(null);
+        showToast(
+          result.imported_count > 0 ? 'info' : 'error',
+          'Import Finished With Issues',
+          `${result.imported_count} imported, ${result.failed_count} failed. Review errors below.`,
+        );
+      }
     } catch (err) {
       setError(extractApiError(err, 'Bulk import failed.'));
     } finally {
       setImporting(false);
+    }
+  };
+
+  const clearBulkImgFiles = () => {
+    bulkImgFiles.forEach((item) => URL.revokeObjectURL(item.preview));
+    setBulkImgFiles([]);
+    setBulkImgPreview([]);
+    setBulkImgError(null);
+  };
+
+  const openBulkImgModal = () => {
+    clearBulkImgFiles();
+    setBulkImgResult(null);
+    setBulkImgOpen(true);
+  };
+
+  const closeBulkImgModal = () => {
+    if (bulkImgBusy) return;
+    clearBulkImgFiles();
+    setBulkImgOpen(false);
+  };
+
+  const runBulkImgPreview = async (items: Array<{ id: string; file: File; preview: string; localError?: string }>) => {
+    const validNamed = items.filter((it) => !it.localError).map((it) => it.file.name);
+    if (validNamed.length === 0) {
+      setBulkImgPreview([]);
+      return;
+    }
+    setBulkImgBusy(true);
+    setBulkImgError(null);
+    try {
+      const res = await api.post<ApiResponse<{ rows: typeof bulkImgPreview }>>('/admin/sphere-parts/bulk-images/preview', {
+        filenames: validNamed,
+      });
+      setBulkImgPreview(res.data.data.rows ?? []);
+    } catch (err) {
+      setBulkImgError(extractApiError(err, 'Could not match image filenames with parts.'));
+    } finally {
+      setBulkImgBusy(false);
+    }
+  };
+
+  const handleBulkImgSelect = (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    setBulkImgResult(null);
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+    const allowedExts = ['jpg', 'jpeg', 'png', 'webp'];
+    const maxBytes = 5 * 1024 * 1024;
+    const added = Array.from(fileList).map((file) => {
+      const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
+      let localError: string | undefined;
+      if (!allowedExts.includes(ext) || !allowedTypes.includes(file.type)) {
+        localError = 'Unsupported file type (JPG, JPEG, PNG, WEBP only).';
+      } else if (file.size > maxBytes) {
+        localError = 'File exceeds 5 MB limit.';
+      }
+      return {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        file,
+        preview: localError ? '' : URL.createObjectURL(file),
+        localError,
+      };
+    });
+    const next = [...bulkImgFiles, ...added];
+    setBulkImgFiles(next);
+    void runBulkImgPreview(next);
+  };
+
+  const handleRemoveBulkImg = (id: string) => {
+    const target = bulkImgFiles.find((it) => it.id === id);
+    if (target?.preview) URL.revokeObjectURL(target.preview);
+    const next = bulkImgFiles.filter((it) => it.id !== id);
+    setBulkImgFiles(next);
+    void runBulkImgPreview(next);
+  };
+
+  const handleConfirmBulkImgUpload = async () => {
+    const matchedFilenames = new Set(bulkImgPreview.filter((r) => r.status === 'MATCHED').map((r) => r.filename));
+    const filesToSend = bulkImgFiles.filter((it) => !it.localError && matchedFilenames.has(it.file.name));
+    if (filesToSend.length === 0) {
+      setBulkImgError('No matched valid images to upload.');
+      return;
+    }
+    setBulkImgBusy(true);
+    setBulkImgError(null);
+    try {
+      const fd = new FormData();
+      filesToSend.forEach((it) => fd.append('images[]', it.file));
+      const res = await api.post<ApiResponse<NonNullable<typeof bulkImgResult>>>('/admin/sphere-parts/bulk-images/upload', fd, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      // Merge client-side rejected invalid files into failed summary so counts reflect all selected images
+      const localRejected = bulkImgFiles
+        .filter((it) => Boolean(it.localError))
+        .map((it) => ({ filename: it.file.name, reason: it.localError! }));
+      const serverData = res.data.data;
+      const mergedUnmatched = [
+        ...serverData.unmatched,
+        ...bulkImgPreview
+          .filter((r) => r.status === 'NOT_MATCHED' && !serverData.unmatched.some((u) => u.filename === r.filename))
+          .map((r) => ({ filename: r.filename, reason: r.reason || 'No matching part found for this image.' })),
+      ];
+      const mergedAmbiguous = [
+        ...serverData.ambiguous,
+        ...bulkImgPreview
+          .filter((r) => r.status === 'AMBIGUOUS' && !serverData.ambiguous.some((a) => a.filename === r.filename))
+          .map((r) => ({ filename: r.filename, reason: r.reason || 'Ambiguous match.' })),
+      ];
+      setBulkImgResult({
+        total_selected: bulkImgFiles.length,
+        uploaded_count: serverData.uploaded_count,
+        uploaded: serverData.uploaded,
+        unmatched: mergedUnmatched,
+        ambiguous: mergedAmbiguous,
+        failed: [...serverData.failed, ...localRejected],
+      });
+      showToast('success', 'Bulk Image Upload Complete', `${serverData.uploaded_count} image(s) uploaded.`);
+      await load(page);
+    } catch (err) {
+      setBulkImgError(extractApiError(err, 'Bulk image upload failed.'));
+    } finally {
+      setBulkImgBusy(false);
     }
   };
 
@@ -608,6 +759,7 @@ export function SpherePartsPage() {
             <p className="text-xs text-[#5A6B7C] mt-0.5">Simple universal parts catalogue with Category → Subcategory, Our Stock &amp; Supplier Stock, and Excel Bulk Import.</p>
           </div>
           <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={openBulkImgModal} leftIcon={<ImagePlus className="h-3.5 w-3.5 text-[#147D72]" />}>Bulk Image Upload</Button>
             <Button variant="outline" size="sm" onClick={() => { setImportOpen(true); setImportPreview(null); setImportResult(null); }} leftIcon={<FileSpreadsheet className="h-3.5 w-3.5 text-[#147D72]" />}>Bulk Import Excel</Button>
             <Button variant="outline" size="sm" onClick={() => void load(page)} leftIcon={<RefreshCw className="h-3.5 w-3.5" />}>Refresh</Button>
             <Button variant="primary" size="sm" onClick={openCreate} leftIcon={<PackagePlus className="h-3.5 w-3.5" />}>Add Part</Button>
@@ -970,6 +1122,182 @@ export function SpherePartsPage() {
             </div>
           </div>
         )}
+      </Modal>
+
+      {/* Separate Bulk Image Upload Modal (Exact Part Name Matching) */}
+      <Modal
+        open={bulkImgOpen}
+        onClose={closeBulkImgModal}
+        title="Bulk Image Upload"
+        description="Upload multiple JPG, JPEG, PNG, or WEBP images (max 5 MB each). Filenames (without extension) must exactly match existing Part Names (case-insensitive)."
+        size="xl"
+        footer={
+          bulkImgResult ? (
+            <Button variant="secondary" onClick={closeBulkImgModal}>Close</Button>
+          ) : (
+            <>
+              <Button variant="outline" onClick={closeBulkImgModal} disabled={bulkImgBusy}>Cancel</Button>
+              <Button
+                variant="secondary"
+                isLoading={bulkImgBusy}
+                disabled={bulkImgPreview.filter((r) => r.status === 'MATCHED').length === 0}
+                onClick={() => void handleConfirmBulkImgUpload()}
+              >
+                Upload Matched Images ({bulkImgPreview.filter((r) => r.status === 'MATCHED').length})
+              </Button>
+            </>
+          )
+        }
+      >
+        <div className="space-y-4">
+          {bulkImgError && <Alert variant="danger">{bulkImgError}</Alert>}
+
+          {bulkImgResult ? (
+            <div className="space-y-3 text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                <div className="rounded-lg border border-[#E2EAE6] bg-[#F4F7F5]/60 p-3 text-center"><p className="text-[10px] uppercase text-[#8292A1]">Selected</p><p className="text-lg font-bold font-mono text-[#102A35]">{bulkImgResult.total_selected}</p></div>
+                <div className="rounded-lg border border-[#147D72]/30 bg-[#E8F4F2]/60 p-3 text-center"><p className="text-[10px] uppercase text-[#147D72]">Uploaded</p><p className="text-lg font-bold font-mono text-[#147D72]">{bulkImgResult.uploaded_count}</p></div>
+                <div className="rounded-lg border border-[#D9B77E] bg-[#FBF6EC] p-3 text-center"><p className="text-[10px] uppercase text-[#8A611C]">Unmatched</p><p className="text-lg font-bold font-mono text-[#8A611C]">{bulkImgResult.unmatched.length}</p></div>
+                <div className="rounded-lg border border-[#D9B77E] bg-[#FBF6EC] p-3 text-center"><p className="text-[10px] uppercase text-[#8A611C]">Ambiguous</p><p className="text-lg font-bold font-mono text-[#8A611C]">{bulkImgResult.ambiguous.length}</p></div>
+                <div className="rounded-lg border border-[#FECDCA] bg-[#FEF3F2] p-3 text-center"><p className="text-[10px] uppercase text-[#B42318]">Failed</p><p className="text-lg font-bold font-mono text-[#B42318]">{bulkImgResult.failed.length}</p></div>
+              </div>
+              {bulkImgResult.uploaded.length > 0 && (
+                <Alert variant="success" title="Successfully Uploaded">
+                  <ul className="list-disc pl-4 space-y-0.5 mt-1">
+                    {bulkImgResult.uploaded.map((u, i) => <li key={i}>{u.filename} → <strong>{u.part_name}</strong></li>)}
+                  </ul>
+                </Alert>
+              )}
+              {bulkImgResult.unmatched.length > 0 && (
+                <Alert variant="warning" title="Unmatched Images">
+                  <ul className="list-disc pl-4 space-y-0.5 mt-1">
+                    {bulkImgResult.unmatched.map((u, i) => <li key={i}><strong>{u.filename}</strong>: {u.reason}</li>)}
+                  </ul>
+                </Alert>
+              )}
+              {bulkImgResult.ambiguous.length > 0 && (
+                <Alert variant="warning" title="Ambiguous Matches">
+                  <ul className="list-disc pl-4 space-y-0.5 mt-1">
+                    {bulkImgResult.ambiguous.map((a, i) => <li key={i}><strong>{a.filename}</strong>: {a.reason}</li>)}
+                  </ul>
+                </Alert>
+              )}
+              {bulkImgResult.failed.length > 0 && (
+                <Alert variant="danger" title="Failed Uploads">
+                  <ul className="list-disc pl-4 space-y-0.5 mt-1">
+                    {bulkImgResult.failed.map((f, i) => <li key={i}><strong>{f.filename}</strong>: {f.reason}</li>)}
+                  </ul>
+                </Alert>
+              )}
+            </div>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-[#147D72]/50 bg-[#F4F7F5]/55 p-4">
+                <div className="text-xs text-[#5A6B7C]">
+                  <p className="font-semibold text-[#102A35]">Select multiple part images</p>
+                  <p>Example: <span className="font-mono">Drain Pump.jpg</span> matches part <strong>Drain Pump</strong>.</p>
+                </div>
+                <input
+                  ref={bulkImgInputRef}
+                  type="file"
+                  multiple
+                  accept="image/jpeg,image/png,image/webp"
+                  className="sr-only"
+                  onChange={(e) => {
+                    handleBulkImgSelect(e.target.files);
+                    e.target.value = '';
+                  }}
+                />
+                <Button variant="outline" size="sm" onClick={() => bulkImgInputRef.current?.click()} leftIcon={<ImagePlus className="h-3.5 w-3.5" />}>
+                  Select Images
+                </Button>
+              </div>
+
+              {bulkImgFiles.length > 0 && (
+                <>
+                  <div className="flex flex-wrap gap-2">
+                    {bulkImgFiles.map((item) => (
+                      <div key={item.id} className={`relative rounded-lg border p-1.5 w-28 text-[10px] ${item.localError ? 'border-[#FECDCA] bg-[#FEF3F2]' : 'border-[#E2EAE6] bg-white'}`}>
+                        {item.preview ? (
+                          <img src={item.preview} alt={item.file.name} className="h-16 w-full object-cover rounded" />
+                        ) : (
+                          <div className="h-16 w-full rounded bg-[#FEE4E2] flex items-center justify-center text-[#B42318] font-semibold">Invalid</div>
+                        )}
+                        <p className="mt-1 truncate font-medium text-[#102A35]" title={item.file.name}>{item.file.name}</p>
+                        {item.localError && <p className="text-[#B42318] leading-tight">{item.localError}</p>}
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveBulkImg(item.id)}
+                          className="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full bg-[#B42318] text-white text-[10px] flex items-center justify-center cursor-pointer"
+                          title="Remove image"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+
+                  {bulkImgPreview.length > 0 && (
+                    <div className="overflow-x-auto rounded-xl border border-[#E2EAE6]">
+                      <table className="w-full text-xs">
+                        <thead className="bg-[#F4F7F5] text-[#5A6B7C] border-b border-[#E2EAE6]">
+                          <tr>
+                            <th className="text-left px-3 py-2">Image Filename</th>
+                            <th className="text-left px-3 py-2">Matched Part Name</th>
+                            <th className="text-left px-3 py-2">Match Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#E2EAE6]">
+                          {bulkImgPreview.map((r, i) => (
+                            <tr key={`${r.filename}-${i}`}>
+                              <td className="px-3 py-2 font-mono text-[#102A35]">{r.filename}</td>
+                              <td className="px-3 py-2 text-[#243447]">{r.matched_part_name || '—'}</td>
+                              <td className="px-3 py-2">
+                                {r.status === 'MATCHED' ? (
+                                  <Badge variant="emerald" dot>Matched</Badge>
+                                ) : r.status === 'AMBIGUOUS' ? (
+                                  <span className="inline-flex flex-col">
+                                    <Badge variant="champagne" dot>Ambiguous</Badge>
+                                    <span className="text-[10px] text-[#8A611C]">{r.reason}</span>
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex flex-col">
+                                    <Badge variant="danger" dot>Not Matched</Badge>
+                                    <span className="text-[10px] text-[#B42318]">{r.reason}</span>
+                                  </span>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+
+                  {bulkImgPreview.some((r) => r.status === 'NOT_MATCHED') && (
+                    <Alert variant="warning" title="Unmatched Images (will be skipped)">
+                      <ul className="list-disc pl-4 space-y-0.5 text-xs">
+                        {bulkImgPreview.filter((r) => r.status === 'NOT_MATCHED').map((r, i) => (
+                          <li key={i}><strong>{r.filename}</strong>: {r.reason}</li>
+                        ))}
+                      </ul>
+                    </Alert>
+                  )}
+
+                  {bulkImgPreview.some((r) => r.status === 'AMBIGUOUS') && (
+                    <Alert variant="warning" title="Ambiguous Matches (will be skipped)">
+                      <ul className="list-disc pl-4 space-y-0.5 text-xs">
+                        {bulkImgPreview.filter((r) => r.status === 'AMBIGUOUS').map((r, i) => (
+                          <li key={i}><strong>{r.filename}</strong>: {r.reason}</li>
+                        ))}
+                      </ul>
+                    </Alert>
+                  )}
+                </>
+              )}
+            </>
+          )}
+        </div>
       </Modal>
     </AppLayout>
   );

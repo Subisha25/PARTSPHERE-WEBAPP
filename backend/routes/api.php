@@ -198,10 +198,12 @@ Route::prefix('v1')->group(function () {
             Route::put('/categories/{category}', [CategoryController::class, 'update'])->whereNumber('category');
             Route::post('/categories/{category}/toggle', [CategoryController::class, 'toggleActive'])->whereNumber('category');
 
-            // Excel Bulk Import for Parts
+            // Excel Bulk Import & Bulk Image Upload for Parts
             Route::get('/sphere-parts/import/template', [PartsBulkImportController::class, 'downloadTemplate']);
             Route::post('/sphere-parts/import/preview', [PartsBulkImportController::class, 'preview']);
             Route::post('/sphere-parts/import/confirm', [PartsBulkImportController::class, 'confirm']);
+            Route::post('/sphere-parts/bulk-images/preview', [SpherePartsController::class, 'bulkPreviewImages']);
+            Route::post('/sphere-parts/bulk-images/upload', [SpherePartsController::class, 'bulkUploadImages']);
 
             // Universal SPHERE PARTS Module
             Route::get('/sphere-parts', [SpherePartsController::class, 'index']);
