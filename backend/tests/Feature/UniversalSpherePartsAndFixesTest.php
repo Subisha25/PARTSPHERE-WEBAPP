@@ -86,7 +86,6 @@ class UniversalSpherePartsAndFixesTest extends TestCase
             'unit' => 'Set',
             'selling_price' => 2450,
             'purchase_price' => 1800,
-            'min_stock_alert' => 3,
             'warranty_details' => '6 months manufacturing warranty',
             'storage_location' => 'Rack A1',
             'images' => [
@@ -245,13 +244,17 @@ class UniversalSpherePartsAndFixesTest extends TestCase
                 'email' => 'metro-vendor@example.com',
             ])->assertStatus(422)->assertJsonValidationErrors(['email']);
 
-        // Super Admin verifies with optional shop details & activates
-        $this->asToken($adminToken)->postJson("/api/v1/admin/vendors/{$vendorId}/verify-details", [
+        // Super Admin verifies with matching required business fields & activates
+        $this->asToken($adminToken)->post("/api/v1/admin/vendors/{$vendorId}/verify-details", [
             'decision' => 'VERIFIED',
-            'has_shop' => true,
+            'has_shop' => 1,
             'shop_name' => 'Metro Multi-Parts Supply',
+            'state' => 'Tamil Nadu',
+            'city' => 'Chennai',
             'address' => '18 Mount Road Industrial Estate',
-            'notes' => 'Shop inspected and verified.',
+            'pincode' => '600002',
+            'supplier_photo' => UploadedFile::fake()->image('supplier.jpg'),
+            'business_proof' => UploadedFile::fake()->image('proof.jpg'),
             'shop_photo' => UploadedFile::fake()->image('shop.jpg'),
         ])->assertOk()->assertJsonPath('data.status', 'VERIFIED');
 

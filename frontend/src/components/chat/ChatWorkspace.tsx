@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Check,
   CheckCheck,
@@ -31,6 +32,78 @@ function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function ChatOrderVideoEmbed({ kind, id }: { kind: 'PACKING_VIDEO' | 'UNBOXING_VIDEO'; id: number }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const endpoint = kind === 'PACKING_VIDEO' ? `/packing-evidence/${id}/file` : `/delivery-evidence/${id}/file`;
+
+  useEffect(() => {
+    let active = true;
+    let obj: string | null = null;
+    api.get<Blob>(endpoint, { responseType: 'blob' })
+      .then((res) => {
+        if (!active) return;
+        obj = URL.createObjectURL(res.data);
+        setUrl(obj);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+      if (obj) URL.revokeObjectURL(obj);
+    };
+  }, [endpoint]);
+
+  if (!url) {
+    return (
+      <div className="mt-1.5 rounded-lg border border-black/10 bg-black/5 px-3 py-2 text-[10px] opacity-80">
+        Loading {kind === 'PACKING_VIDEO' ? 'packing video' : 'unboxing video'}...
+      </div>
+    );
+  }
+  return (
+    <div className="mt-1.5 space-y-1 max-w-[260px]">
+      <video src={url} controls playsInline className="w-full max-h-44 rounded-lg border border-black/15 bg-black object-contain" />
+      <p className="text-[9px] opacity-75">{kind === 'PACKING_VIDEO' ? 'Authorized Packing Video' : 'Authorized Unboxing Video'}</p>
+    </div>
+  );
+}
+
+function renderChatBodyWithLinksAndVideo(body: string, isMine: boolean) {
+  const vidRegex = /\[\[(PACKING_VIDEO|UNBOXING_VIDEO):(\d+)\]\]/g;
+  const embeds: Array<{ kind: 'PACKING_VIDEO' | 'UNBOXING_VIDEO'; id: number }> = [];
+  const cleaned = body.replace(vidRegex, (_, kind: 'PACKING_VIDEO' | 'UNBOXING_VIDEO', idStr: string) => {
+    embeds.push({ kind, id: Number(idStr) });
+    return '';
+  }).trim();
+
+  const linkRegex = /(\/(?:technician|admin)\/orders\/\d+)/g;
+  const parts = cleaned.split(linkRegex);
+
+  return (
+    <>
+      {cleaned && (
+        <p className="text-xs leading-relaxed whitespace-pre-wrap break-words">
+          {parts.map((seg, i) =>
+            /^\/(?:technician|admin)\/orders\/\d+$/.test(seg) ? (
+              <Link
+                key={i}
+                to={seg}
+                className={cn('underline font-semibold', isMine ? 'text-[#35B7A1]' : 'text-[#147D72]')}
+              >
+                Open Order Details
+              </Link>
+            ) : (
+              <span key={i}>{seg}</span>
+            ),
+          )}
+        </p>
+      )}
+      {embeds.map((em) => (
+        <ChatOrderVideoEmbed key={`${em.kind}-${em.id}`} kind={em.kind} id={em.id} />
+      ))}
+    </>
+  );
 }
 
 function AuthorizedAttachment({ att }: { att: ChatAttachment }) {
@@ -192,13 +265,28 @@ export function ChatWorkspace({
           },
         ]);
         setActiveId(g.id);
+      } else if (isAdmin) {
+        // WhatsApp-style: load ALL active & verified technicians (with conversation preview/unread) + existing conversations
+        const [techRes, convRes] = await Promise.all([
+          api.get<ApiResponse<ChatUserSummary[]>>('/chat/technicians', {
+            params: { search: convSearch || undefined },
+          }),
+          api.get<ApiResponse<ChatConversation[]>>('/chat/conversations', {
+            params: { type: 'DIRECT' },
+          }),
+        ]);
+        setTechList(techRes.data.data);
+        setConversations(convRes.data.data);
+        if (convRes.data.data.length > 0) {
+          setActiveId((prev) => (prev && convRes.data.data.some((c) => c.id === prev) ? prev : convRes.data.data[0].id));
+        }
       } else {
         const res = await api.get<ApiResponse<ChatConversation[]>>('/chat/conversations', {
           params: { type: 'DIRECT', search: convSearch || undefined },
         });
         const list = res.data.data;
         setConversations(list);
-        if (!isAdmin && list.length === 0) {
+        if (list.length === 0) {
           // Auto-open technician's 1-to-1 thread with Super Admin
           const opened = await api.post<ApiResponse<{ id: number }>>('/chat/direct');
           const refreshed = await api.get<ApiResponse<ChatConversation[]>>('/chat/conversations', {
@@ -206,7 +294,7 @@ export function ChatWorkspace({
           });
           setConversations(refreshed.data.data);
           setActiveId(opened.data.data.id);
-        } else if (list.length > 0) {
+        } else {
           setActiveId((prev) => (prev && list.some((c) => c.id === prev) ? prev : list[0].id));
         }
       }
@@ -418,42 +506,63 @@ export function ChatWorkspace({
           </div>
 
           <div className="flex-1 overflow-y-auto divide-y divide-[#E2EAE6]/70">
-            {conversations.length === 0 ? (
+            {techList.length === 0 ? (
               <p className="p-5 text-xs text-center text-[#8292A1]">
-                No direct threads yet. Click &ldquo;New&rdquo; to message an approved Technician.
+                No active technicians match your search.
               </p>
             ) : (
-              conversations.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => setActiveId(c.id)}
-                  className={cn(
-                    'w-full text-left px-3.5 py-3 hover:bg-white transition-colors cursor-pointer',
-                    activeId === c.id && 'bg-white border-l-3 border-[#147D72]',
-                  )}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
+              techList.map((t) => {
+                const isActive = Boolean(t.conversation_id && activeId === t.conversation_id);
+                const initials = t.name
+                  .split(' ')
+                  .slice(0, 2)
+                  .map((p) => p[0])
+                  .join('')
+                  .toUpperCase();
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => void handleStartDirect(t.id)}
+                    className={cn(
+                      'w-full text-left px-3 py-2.5 hover:bg-white transition-colors cursor-pointer flex items-center gap-2.5',
+                      isActive && 'bg-white border-l-3 border-[#147D72]',
+                    )}
+                  >
+                    <div className="relative shrink-0">
+                      <div className="h-9 w-9 rounded-full bg-[#102A35] text-white text-[11px] font-bold flex items-center justify-center">
+                        {initials}
+                      </div>
                       <span
                         className={cn(
-                          'h-2 w-2 rounded-full shrink-0',
-                          c.other_user?.is_online ? 'bg-[#16A34A]' : 'bg-[#CBD8D2]',
+                          'h-2.5 w-2.5 rounded-full border-2 border-white absolute -bottom-0.5 -right-0.5',
+                          t.is_online ? 'bg-[#16A34A]' : 'bg-[#CBD8D2]',
                         )}
                       />
-                      <span className="text-xs font-semibold text-[#102A35] truncate">{c.title}</span>
                     </div>
-                    {c.unread_count > 0 && (
-                      <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-[#147D72] text-white">
-                        {c.unread_count}
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[11px] text-[#5A6B7C] truncate mt-1">
-                    {c.latest_message?.body || 'No messages yet'}
-                  </p>
-                </button>
-              ))
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="text-xs font-semibold text-[#102A35] truncate">{t.name}</span>
+                        {t.last_message_at && (
+                          <span className="text-[9px] text-[#8292A1] shrink-0">
+                            {new Date(t.last_message_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center justify-between gap-1.5 mt-0.5">
+                        <p className="text-[11px] text-[#5A6B7C] truncate">
+                          {t.latest_message?.body || t.workshop_name || t.mobile || t.email || 'Tap to chat'}
+                        </p>
+                        {(t.unread_count ?? 0) > 0 && (
+                          <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-[#147D72] text-white shrink-0">
+                            {t.unread_count}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })
             )}
           </div>
         </aside>
@@ -619,9 +728,7 @@ export function ChatWorkspace({
                           </div>
                         )}
 
-                        {m.body && (
-                          <p className="text-xs leading-relaxed whitespace-pre-wrap break-words">{m.body}</p>
-                        )}
+                        {m.body && renderChatBodyWithLinksAndVideo(m.body, m.is_mine)}
 
                         {m.attachments.map((att) => (
                           <AuthorizedAttachment key={att.id} att={att} />

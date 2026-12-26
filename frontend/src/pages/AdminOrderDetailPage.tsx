@@ -437,6 +437,7 @@ export function AdminOrderDetailPage() {
                           <VideoTrimCompressUploader
                             label="Packing Video"
                             buttonLabel={hasPackingVideo ? 'Replace Packing Video' : 'Select Packing Video (≤ 15s)'}
+                            hasSavedVideo={hasPackingVideo}
                             onReadyToUpload={(file, meta, onProg) => uploadProcessedPackingVideo(file, meta, onProg)}
                           />
 

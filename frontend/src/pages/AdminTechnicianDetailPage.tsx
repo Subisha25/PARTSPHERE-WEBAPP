@@ -84,6 +84,24 @@ export function AdminTechnicianDetailPage() {
   const [statusReason, setStatusReason] = useState('');
   const [adminNotes, setAdminNotes] = useState('');
   const [savingStatus, setSavingStatus] = useState(false);
+  const [retryingEmail, setRetryingEmail] = useState(false);
+
+  const handleRetryCredentials = async () => {
+    if (!detail || retryingEmail) return;
+    setRetryingEmail(true);
+    setError(null);
+    try {
+      const res = await api.post<ApiResponse<{ email_status: string }>>(`/admin/technicians/${detail.id}/resend-credentials`);
+      showToast('success', 'Approval Email Sent', res.data.message);
+      await loadDetail();
+    } catch (err) {
+      const msg = extractApiError(err, 'Failed to resend approval email.');
+      setError(msg);
+      showToast('error', 'Retry Failed', msg);
+    } finally {
+      setRetryingEmail(false);
+    }
+  };
 
   const loadDetail = async () => {
     if (!id) return;
@@ -203,6 +221,20 @@ export function AdminTechnicianDetailPage() {
         </div>
 
         {error && <Alert variant="danger">{error}</Alert>}
+
+        {detail?.approval_email_status === 'FAILED' && detail.can_retry_credentials && (
+          <Alert variant="warning" title="Approval Email Delivery Failed">
+            <div className="flex flex-wrap items-center justify-between gap-3 mt-1">
+              <span>
+                This technician is approved, but the approval email with temporary credentials failed to deliver
+                {detail.approval_email_error ? ` (${detail.approval_email_error})` : ''}.
+              </span>
+              <Button variant="secondary" size="sm" isLoading={retryingEmail} onClick={() => void handleRetryCredentials()}>
+                Retry Approval Email
+              </Button>
+            </div>
+          </Alert>
+        )}
 
         {detail && (
           <>
@@ -375,7 +407,13 @@ export function AdminTechnicianDetailPage() {
 
                     {item.document && (
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        <StatusBadge status={item.document.review_status} />
+                        <StatusBadge
+                          status={
+                            detail.verification_status === 'VERIFIED' && item.document.review_status === 'PENDING'
+                              ? 'APPROVED'
+                              : item.document.review_status
+                          }
+                        />
                         <Button
                           variant="outline"
                           size="sm"
@@ -390,17 +428,6 @@ export function AdminTechnicianDetailPage() {
                           leftIcon={<Eye className="h-3.5 w-3.5" />}
                         >
                           View
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => {
-                            setReviewingItem(item);
-                            setDocStatus(item.document!.review_status);
-                            setDocNotes(item.document!.review_notes || '');
-                          }}
-                        >
-                          Review
                         </Button>
                       </div>
                     )}

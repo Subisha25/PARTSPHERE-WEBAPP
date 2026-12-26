@@ -37,19 +37,12 @@ import {
 const detailsSchema = z.object({
   name: z.string().trim().min(2, 'Full name is required.'),
   email: z.string().trim().email('Enter a valid email address.'),
-  password: z
-    .string()
-    .min(8, 'Password must be at least 8 characters.')
-    .regex(/[A-Z]/, 'Include at least one uppercase letter.')
-    .regex(/[a-z]/, 'Include at least one lowercase letter.')
-    .regex(/[0-9]/, 'Include at least one number.'),
-  password_confirmation: z.string(),
   workshop_name: z.string().trim().min(2, 'Workshop name is required.'),
   workshop_address: z.string().trim().min(5, 'Full workshop address is required.'),
   city: z.string().trim().min(2, 'City is required.'),
   district: z.string().trim().min(2, 'District is required.'),
   state: z.string().trim().min(2, 'State is required.'),
-  pincode: z.string().trim().regex(/^[1-9]\d{5}$/, 'Enter a valid 6-digit pincode.'),
+  pincode: z.string().trim().regex(/^\d{6}$/, 'Enter a valid 6-digit Indian pincode.'),
   years_of_experience: z.coerce.number().int().min(0).max(70),
   gstin: z
     .string()
@@ -60,9 +53,6 @@ const detailsSchema = z.object({
       'Invalid 15-character GSTIN format.',
     ),
   business_details: z.string().trim().max(2000).optional(),
-}).refine((vals) => vals.password === vals.password_confirmation, {
-  message: 'Passwords do not match.',
-  path: ['password_confirmation'],
 });
 
 type DetailsFormInput = z.input<typeof detailsSchema>;
@@ -105,13 +95,6 @@ const REQUIRED_DOCS: Array<{
     type: 'IDENTITY_PROOF',
     label: 'Identity Proof',
     hint: 'Aadhaar / PAN / Driving Licence (JPG, PNG, WEBP, or PDF • Max 5 MB).',
-    allowsPdf: true,
-    cameraMode: 'environment',
-  },
-  {
-    type: 'ADDRESS_PROOF',
-    label: 'Address Proof',
-    hint: 'Utility bill / Lease / Registration doc (JPG, PNG, WEBP, or PDF • Max 5 MB).',
     allowsPdf: true,
     cameraMode: 'environment',
   },
@@ -291,7 +274,7 @@ export function TechnicianRegisterPage() {
       const profId = res.data.data.user.technician_profile?.id;
       if (profId) setApplicationRef(`TECH-${String(profId).padStart(5, '0')}`);
       setStep(3);
-      showToast('success', 'Details Saved', 'Now upload all 5 mandatory verification documents.');
+      showToast('success', 'Details Saved', 'Now upload all 4 mandatory verification documents.');
     } catch (err) {
       const msg = extractApiError(err, 'Registration failed. Review your details and retry.');
       setStepError(msg);
@@ -465,8 +448,10 @@ export function TechnicianRegisterPage() {
                   <Input
                     label="Mobile Number (10 digits)"
                     placeholder="e.g. 9876543210"
+                    inputMode="numeric"
+                    maxLength={10}
                     value={mobile}
-                    onChange={(e) => setMobile(e.target.value)}
+                    onChange={(e) => setMobile(e.target.value.replace(/\D+/g, '').slice(0, 10))}
                     leftIcon={<Smartphone className="h-4 w-4" />}
                     required
                   />
@@ -547,8 +532,6 @@ export function TechnicianRegisterPage() {
                 <div className="grid sm:grid-cols-2 gap-4">
                   <Input label="Full Name" required error={errors.name?.message} {...register('name')} />
                   <Input label="Email Address" type="email" required error={errors.email?.message} {...register('email')} />
-                  <Input label="Password" type="password" required error={errors.password?.message} hint="Min 8 chars with uppercase, lowercase, and number." {...register('password')} />
-                  <Input label="Confirm Password" type="password" required error={errors.password_confirmation?.message} {...register('password_confirmation')} />
                   <Input label="Workshop / Shop Name" required error={errors.workshop_name?.message} {...register('workshop_name')} />
                   <Input label="Years of Experience" type="number" required error={errors.years_of_experience?.message} {...register('years_of_experience')} />
                 </div>
@@ -573,7 +556,18 @@ export function TechnicianRegisterPage() {
                     options={INDIAN_STATES_AND_UTS.map((st) => ({ value: st, label: st }))}
                     onChange={(val) => setValue('state', val, { shouldValidate: true })}
                   />
-                  <Input label="Pincode" maxLength={6} required error={errors.pincode?.message} {...register('pincode')} />
+                  <Input
+                    label="Pincode"
+                    inputMode="numeric"
+                    maxLength={6}
+                    required
+                    error={errors.pincode?.message}
+                    {...register('pincode', {
+                      onChange: (e) => {
+                        e.target.value = e.target.value.replace(/\D+/g, '').slice(0, 6);
+                      },
+                    })}
+                  />
                 </div>
 
                 <div className="pt-2 border-t border-[#E2EAE6]">
@@ -615,21 +609,24 @@ export function TechnicianRegisterPage() {
           <Card>
             <CardHeader
               title="Step 3: Mandatory Verification Documents"
-              description="Upload all 5 documents securely to private storage. Identity proofs are never exposed publicly."
+              description="Upload all 4 documents securely to private storage. Identity proofs are never exposed publicly."
             />
             <CardContent className="space-y-4">
               {REQUIRED_DOCS.map((doc) => {
                 const uploaded = uploadedDocs[doc.type];
                 const isUploading = uploadingType === doc.type;
+                const isPhoto = doc.type === 'LIVE_SELFIE' || doc.type === 'WORKSHOP_FRONT';
                 return (
                   <div
                     key={doc.type}
-                    className="rounded-xl border border-[#E2EAE6] bg-[#F4F7F5]/45 p-4 space-y-3"
+                    className={`rounded-xl border p-4 space-y-3 ${
+                      uploaded ? 'border-[#147D72]/30 bg-white' : 'border-[#E2EAE6] bg-[#F4F7F5]/45'
+                    }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <p className="text-sm font-semibold text-[#102A35]">{doc.label}</p>
-                        <p className="text-xs text-[#5A6B7C]">{doc.hint}</p>
+                        {!uploaded && <p className="text-xs text-[#5A6B7C]">{doc.hint}</p>}
                       </div>
                       <div className="flex items-center gap-2">
                         {uploaded ? (
@@ -638,57 +635,87 @@ export function TechnicianRegisterPage() {
                             {uploaded.source === 'CAMERA' ? 'Captured' : 'Uploaded'}
                           </Badge>
                         ) : (
-                          <Badge variant="champagne" dot>Required</Badge>
+                          <>
+                            <Badge variant="champagne" dot>Required</Badge>
+                            <Button
+                              variant={doc.preferCamera ? 'secondary' : 'outline'}
+                              size="sm"
+                              disabled={isUploading}
+                              onClick={() => setCameraTarget(doc)}
+                              leftIcon={<Camera className="h-3.5 w-3.5" />}
+                            >
+                              Use Camera
+                            </Button>
+                          </>
                         )}
-                        <Button
-                          variant={doc.preferCamera ? 'secondary' : 'outline'}
-                          size="sm"
-                          disabled={isUploading}
-                          onClick={() => setCameraTarget(doc)}
-                          leftIcon={<Camera className="h-3.5 w-3.5" />}
-                        >
-                          Use Camera
-                        </Button>
                       </div>
                     </div>
 
                     {uploaded ? (
-                      <div className="flex flex-wrap items-center gap-3 rounded-lg border border-[#147D72]/25 bg-white p-2.5">
+                      <div className="flex flex-wrap items-center gap-3 rounded-lg border border-[#E2EAE6] bg-[#F4F7F5]/45 p-3">
                         {uploaded.previewUrl && uploaded.mimeType === 'application/pdf' ? (
-                          <iframe src={uploaded.previewUrl} title={uploaded.name} className="h-24 w-32 rounded border border-[#E2EAE6]" />
+                          <iframe src={uploaded.previewUrl} title={uploaded.name} className="h-24 w-32 rounded border border-[#E2EAE6] bg-white" />
                         ) : uploaded.previewUrl ? (
-                          <img src={uploaded.previewUrl} alt={doc.label} className="h-20 w-20 rounded-lg object-cover border border-[#CBD8D2]" />
+                          <img src={uploaded.previewUrl} alt={doc.label} className="h-20 w-20 rounded-lg object-cover border border-[#CBD8D2] bg-white" />
                         ) : null}
-                        <div className="min-w-0 flex-1 space-y-1">
+                        <div className="min-w-0 flex-1 space-y-1.5">
                           <p className="text-xs font-semibold text-[#102A35] truncate">{uploaded.name}</p>
                           <p className="text-[11px] text-[#147D72]">
-                            Saved privately via {uploaded.source === 'CAMERA' ? 'Live Camera' : 'File Upload'}
+                            Saved securely via {uploaded.source === 'CAMERA' ? 'Live Camera' : 'File Upload'}
                           </p>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setUploadedDocs((prev) => {
-                                const next = { ...prev };
-                                if (next[doc.type]?.previewUrl) URL.revokeObjectURL(next[doc.type]!.previewUrl!);
-                                delete next[doc.type];
-                                return next;
-                              });
-                            }}
-                            className="text-[11px] font-medium text-[#B42318] hover:underline cursor-pointer"
-                          >
-                            Remove &amp; Replace
-                          </button>
+                          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                            {doc.cameraOnly ? (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={isUploading}
+                                onClick={() => setCameraTarget(doc)}
+                                leftIcon={<Camera className="h-3.5 w-3.5" />}
+                              >
+                                Change Photo
+                              </Button>
+                            ) : (
+                              <>
+                                <label className="inline-flex items-center gap-1.5 rounded-lg border border-[#CBD8D2] bg-white px-3 py-1.5 text-xs font-medium text-[#102A35] hover:bg-[#F4F7F5] cursor-pointer">
+                                  <span>{isPhoto ? 'Change Photo' : 'Change Document'}</span>
+                                  <input
+                                    type="file"
+                                    className="hidden"
+                                    accept={
+                                      doc.allowsPdf
+                                        ? 'image/jpeg,image/png,image/webp,application/pdf'
+                                        : 'image/jpeg,image/png,image/webp'
+                                    }
+                                    onChange={(e) => {
+                                      const f = e.target.files?.[0];
+                                      if (f) void uploadSingleDocument(doc.type, f, 'UPLOAD');
+                                      e.currentTarget.value = '';
+                                    }}
+                                  />
+                                </label>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  disabled={isUploading}
+                                  onClick={() => setCameraTarget(doc)}
+                                  leftIcon={<Camera className="h-3.5 w-3.5" />}
+                                >
+                                  Retake with Camera
+                                </Button>
+                              </>
+                            )}
+                          </div>
                         </div>
                       </div>
                     ) : doc.cameraOnly ? (
                       <p className="text-xs text-[#5A6B7C]">
                         Click <strong>Use Camera</strong> above to take your live selfie. File upload is not permitted for this step.
                       </p>
-                    ) : null}
-
-                    {!doc.cameraOnly && (
+                    ) : (
                       <FileUpload
-                        label={uploaded ? 'Replace via file upload' : 'Or upload file from device'}
+                        label="Or upload file from device"
                         accept={
                           doc.allowsPdf
                             ? 'image/jpeg,image/png,image/webp,application/pdf'
@@ -738,7 +765,7 @@ export function TechnicianRegisterPage() {
                 </div>
               )}
               <p className="text-sm text-[#5A6B7C] max-w-lg mx-auto leading-relaxed">
-                Your Technician registration has been submitted successfully. Your application is currently pending Super Admin verification. You will receive an email notification once your application is reviewed.
+                Registration successful. Your account is waiting for Super Admin approval. You will receive an email with your login credentials once your application is reviewed and approved.
               </p>
               <div className="pt-2">
                 <Button variant="primary" size="lg" onClick={() => navigate('/login', { replace: true })}>

@@ -98,8 +98,8 @@ class EndToEndBusinessFlowTest extends TestCase
         // Unverified technician cannot submit parts requests
         $this->asToken($techToken)->postJson('/api/v1/technician/parts-requests', [])->assertStatus(403);
 
-        // 4. Technician uploads all 5 mandatory documents and submits
-        foreach (DocumentType::cases() as $docType) {
+        // 4. Technician uploads all 4 mandatory documents and submits
+        foreach (DocumentType::requiredCases() as $docType) {
             $this->asToken($techToken)->post('/api/v1/technician/documents', [
                 'document_type' => $docType->value,
                 'file' => UploadedFile::fake()->image(strtolower($docType->value).'.jpg', 300, 300),
@@ -121,6 +121,7 @@ class EndToEndBusinessFlowTest extends TestCase
             'address' => '77 Spare Parts Lane',
             'city' => 'Ahmedabad',
             'state' => 'Gujarat',
+            'pincode' => '380001',
         ])->assertStatus(201)->json('data.id');
 
         // Unverified vendor cannot be procured from

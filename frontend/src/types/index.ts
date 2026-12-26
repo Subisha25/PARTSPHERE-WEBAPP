@@ -70,7 +70,6 @@ export interface AdminDashboardData {
     total_parts?: number;
     active_parts?: number;
     out_of_stock_parts?: number;
-    low_stock_items?: number;
     our_stock_parts?: number;
     supplier_stock_parts?: number;
     pending_parts_requests: number;
@@ -301,6 +300,9 @@ export interface TechnicianDetail {
   business_details: string | null;
   gstin: string | null;
   verification_status: VerificationStatus;
+  approval_email_status?: string | null;
+  approval_email_error?: string | null;
+  can_retry_credentials?: boolean;
   allowed_next_statuses: VerificationStatus[];
   rejection_reason: string | null;
   admin_notes: string | null;

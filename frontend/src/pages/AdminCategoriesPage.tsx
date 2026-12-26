@@ -29,6 +29,8 @@ export function AdminCategoriesPage() {
   const [description, setDescription] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const [toggleTarget, setToggleTarget] = useState<CategoryRow | null>(null);
+  const [toggling, setToggling] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -103,13 +105,18 @@ export function AdminCategoriesPage() {
     }
   };
 
-  const handleToggle = async (cat: CategoryRow) => {
+  const confirmToggle = async () => {
+    if (!toggleTarget) return;
+    setToggling(true);
     try {
-      await api.post(`/admin/categories/${cat.id}/toggle`);
-      showToast('info', cat.is_active ? 'Category Deactivated' : 'Category Activated', cat.name);
+      await api.post(`/admin/categories/${toggleTarget.id}/toggle`);
+      showToast('info', toggleTarget.is_active ? 'Category Deactivated' : 'Category Activated', toggleTarget.name);
+      setToggleTarget(null);
       await load();
     } catch (err) {
       showToast('error', 'Action Failed', extractApiError(err));
+    } finally {
+      setToggling(false);
     }
   };
 
@@ -126,7 +133,7 @@ export function AdminCategoriesPage() {
       render: (r) => (
         <div className="flex justify-end gap-1">
           <Button variant="ghost" size="sm" onClick={() => openEdit(r)} title="Edit category" leftIcon={<Edit3 className="h-3.5 w-3.5" />} />
-          <Button variant="ghost" size="sm" onClick={() => void handleToggle(r)} title={r.is_active ? 'Deactivate' : 'Activate'} leftIcon={<Power className={`h-3.5 w-3.5 ${r.is_active ? 'text-[#B42318]' : 'text-[#147D72]'}`} />} />
+          <Button variant="ghost" size="sm" onClick={() => setToggleTarget(r)} title={r.is_active ? 'Deactivate' : 'Activate'} leftIcon={<Power className={`h-3.5 w-3.5 ${r.is_active ? 'text-[#B42318]' : 'text-[#147D72]'}`} />} />
         </div>
       ),
     },
@@ -166,6 +173,29 @@ export function AdminCategoriesPage() {
           <Input name="name" label="Category Name" required value={name} error={fieldErrors.name} onChange={(e) => { setName(e.target.value); setFieldErrors({}); }} />
           <Textarea name="description" label="Description (Optional)" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
         </div>
+      </Modal>
+
+      <Modal
+        open={Boolean(toggleTarget)}
+        onClose={() => setToggleTarget(null)}
+        title={toggleTarget?.is_active ? 'Deactivate Category?' : 'Activate Category?'}
+        size="sm"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setToggleTarget(null)}>Cancel</Button>
+            <Button variant={toggleTarget?.is_active ? 'danger' : 'secondary'} isLoading={toggling} onClick={() => void confirmToggle()}>
+              Confirm
+            </Button>
+          </>
+        }
+      >
+        {toggleTarget && (
+          <div className="text-xs text-[#243447] space-y-2">
+            <p><strong>Category:</strong> {toggleTarget.name}</p>
+            <p><strong>Current Status:</strong> {toggleTarget.is_active ? 'Active' : 'Inactive'}</p>
+            <p><strong>New Status:</strong> {toggleTarget.is_active ? 'Inactive' : 'Active'}</p>
+          </div>
+        )}
       </Modal>
     </AppLayout>
   );

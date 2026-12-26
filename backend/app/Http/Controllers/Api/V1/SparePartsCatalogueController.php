@@ -162,7 +162,7 @@ class SparePartsCatalogueController extends Controller
                 'description' => $part->description,
                 'condition_type' => $part->condition_type,
                 'warranty_details' => $part->warranty_details,
-                'availability' => $part->stock_status === 'LOW_STOCK' ? 'Limited Stock' : 'In Stock',
+                'availability' => $part->stock_status === 'OUT_OF_STOCK' ? 'Out of Stock' : 'In Stock',
                 'stock_status' => $part->stock_status,
                 'images' => $images,
             ];

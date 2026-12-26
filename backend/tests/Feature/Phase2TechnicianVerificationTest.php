@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\DocumentType;
 use App\Enums\UserRole;
 use App\Enums\VerificationStatus;
+use App\Mail\PartsphereNotificationMail;
 use App\Models\OtpVerification;
 use App\Models\TechnicianProfile;
 use App\Models\User;
@@ -12,6 +13,7 @@ use App\Services\SmsOtpService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -96,8 +98,6 @@ class Phase2TechnicianVerificationTest extends TestCase
             'mobile' => $mobile,
             'otp_verification_token' => $token,
             'email' => $email,
-            'password' => 'SecurePass@123',
-            'password_confirmation' => 'SecurePass@123',
             'workshop_name' => 'Kumar Auto Garage',
             'workshop_address' => '45 MG Road Industrial Area',
             'city' => 'Pune',
@@ -120,7 +120,7 @@ class Phase2TechnicianVerificationTest extends TestCase
     {
         $headers = ['Authorization' => "Bearer {$techToken}"];
 
-        foreach (DocumentType::cases() as $type) {
+        foreach (DocumentType::requiredCases() as $type) {
             $file = UploadedFile::fake()->image(strtolower($type->value).'.jpg', 400, 400);
             $this->withHeaders($headers)
                 ->post('/api/v1/technician/documents', [
@@ -315,13 +315,13 @@ class Phase2TechnicianVerificationTest extends TestCase
 
         $this->uploadAllFiveDocuments($tech['token']);
 
-        // Submit moves status to UNDER_REVIEW
+        // Submit moves initial completed registration to PENDING
         $this->asToken($tech['token'])
             ->postJson('/api/v1/technician/verification/submit')
             ->assertOk()
-            ->assertJsonPath('data.verification_status', 'UNDER_REVIEW');
+            ->assertJsonPath('data.verification_status', 'PENDING');
 
-        // Still blocked while UNDER_REVIEW
+        // Still blocked while PENDING
         $this->asToken($tech['token'])->getJson('/api/v1/technician/parts-requests/access-check')->assertStatus(403);
 
         // Admin views pending queue & details
@@ -410,5 +410,203 @@ class Phase2TechnicianVerificationTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'TECHNICIAN_SUSPENDED']);
         $this->assertDatabaseHas('audit_logs', ['action' => 'TECHNICIAN_REJECTED']);
         $this->assertDatabaseHas('audit_logs', ['action' => 'TECHNICIAN_MORE_INFO_REQUESTED']);
+    }
+
+    public function test_passwordless_registration_approval_emailed_password_change_and_rejection_flow(): void
+    {
+        Mail::fake();
+        config(['services.otp.enabled' => false]);
+        config(['partsphere.super_admin_email' => 'central-admin@example.com']);
+
+        $admin = $this->makeSuperAdmin();
+        $adminToken = $admin->createToken('admin-flow', ['admin:*'])->plainTextToken;
+
+        // 1. Register WITHOUT password or password_confirmation
+        $regRes = $this->postJson('/api/v1/auth/register-technician', [
+            'name' => 'Ravi Mechanic',
+            'mobile' => '9876501234',
+            'email' => 'ravi-nopw@example.com',
+            'workshop_name' => 'Ravi Motors',
+            'workshop_address' => '45 Station Road',
+            'city' => 'Madurai',
+            'district' => 'Madurai',
+            'state' => 'Tamil Nadu',
+            'pincode' => '625001',
+            'years_of_experience' => 7,
+        ])->assertStatus(201);
+
+        $techToken = (string) $regRes->json('data.token');
+        $profileId = (int) $regRes->json('data.user.technician_profile.id');
+        $techUserId = (int) $regRes->json('data.user.id');
+
+        // Confirm password is NOT exposed in API response
+        $this->assertArrayNotHasKey('password', $regRes->json('data.user'));
+
+        // 2. NO registration emails sent at Step 2 before final submission!
+        Mail::assertNothingSent();
+
+        // Incomplete draft technician must NOT appear in Super Admin technician list yet
+        $this->asToken($adminToken)->getJson('/api/v1/admin/technicians')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        // 3. Technician CANNOT log in while PENDING
+        $this->postJson('/api/v1/auth/login', [
+            'email' => 'ravi-nopw@example.com',
+            'password' => 'Anything@123',
+        ])->assertStatus(401);
+
+        // Upload 4 required documents and submit (Step 4)
+        $this->app['auth']->forgetGuards();
+        $this->uploadAllFiveDocuments($techToken);
+        $this->asToken($techToken)->postJson('/api/v1/technician/verification/submit')
+            ->assertOk()
+            ->assertJsonPath('data.verification_status', 'PENDING');
+
+        // Exactly ONE email to Super Admin and ONE to Technician after final submission
+        Mail::assertSent(PartsphereNotificationMail::class, 2);
+        Mail::assertSent(PartsphereNotificationMail::class, fn ($m) => $m->hasTo('central-admin@example.com'));
+        Mail::assertSent(PartsphereNotificationMail::class, function ($mail) {
+            return $mail->hasTo('ravi-nopw@example.com')
+                && ! isset($mail->details['Generated Password'])
+                && str_contains($mail->eventMessage, 'waiting for Super Admin approval');
+        });
+
+        // 4. Super Admin approves technician -> auto-generates password, syncs docs to APPROVED, must_change_password = false
+        Mail::fake();
+        $approveRes = $this->asToken($adminToken)
+            ->postJson("/api/v1/admin/technicians/{$profileId}/status", [
+                'status' => VerificationStatus::VERIFIED->value,
+            ])->assertOk();
+
+        // Never expose password in API response
+        $this->assertStringNotContainsString('Generated Password', $approveRes->getContent());
+
+        // All uploaded documents synchronized to APPROVED
+        $this->assertSame(0, \App\Models\TechnicianDocument::where('technician_profile_id', $profileId)->where('review_status', 'PENDING')->count());
+
+        // 5 & 6. Capture generated password from the email sent ONLY to Technician (NOT Super Admin!)
+        $capturedTempPassword = null;
+        Mail::assertSent(PartsphereNotificationMail::class, function ($mail) use (&$capturedTempPassword) {
+            if ($mail->hasTo('ravi-nopw@example.com') && isset($mail->details['Generated Password'])) {
+                $capturedTempPassword = $mail->details['Generated Password'];
+
+                return ! empty($mail->details['Login URL'])
+                    && ($mail->details['Login Email'] ?? null) === 'ravi-nopw@example.com';
+            }
+
+            return false;
+        });
+        Mail::assertNotSent(PartsphereNotificationMail::class, fn ($m) => $m->hasTo('central-admin@example.com'));
+        $this->assertNotNull($capturedTempPassword);
+        $this->assertGreaterThanOrEqual(12, strlen($capturedTempPassword));
+
+        $user = User::findOrFail($techUserId);
+        $this->assertFalse((bool) $user->must_change_password);
+        $this->assertNotSame($capturedTempPassword, $user->password);
+        $this->assertTrue(Hash::check($capturedTempPassword, $user->password));
+
+        // Duplicate retry blocked when approval email already succeeded (409)
+        $this->asToken($adminToken)
+            ->postJson("/api/v1/admin/technicians/{$profileId}/resend-credentials")
+            ->assertStatus(409);
+
+        // 7. Log in using emailed generated password (no forced password change!)
+        $loginRes = $this->postJson('/api/v1/auth/login', [
+            'email' => 'ravi-nopw@example.com',
+            'password' => $capturedTempPassword,
+        ])->assertOk();
+        $sessionToken = (string) $loginRes->json('data.token');
+        $this->assertFalse((bool) $loginRes->json('data.user.must_change_password'));
+
+        // 8. Change password successfully
+        $this->asToken($sessionToken)->postJson('/api/v1/profile/change-password', [
+            'current_password' => $capturedTempPassword,
+            'new_password' => 'BrandNewPass@2026',
+            'new_password_confirmation' => 'BrandNewPass@2026',
+        ])->assertOk();
+
+        // 9. Verify old temp password NO LONGER works (401) and new password works (200)
+        $this->postJson('/api/v1/auth/login', [
+            'email' => 'ravi-nopw@example.com',
+            'password' => $capturedTempPassword,
+        ])->assertStatus(401);
+
+        $this->postJson('/api/v1/auth/login', [
+            'email' => 'ravi-nopw@example.com',
+            'password' => 'BrandNewPass@2026',
+        ])->assertOk()->assertJsonPath('data.user.must_change_password', false);
+
+        // 10. Rejection sends NO password and keeps account unable to log in
+        Mail::fake();
+        $rejReg = $this->postJson('/api/v1/auth/register-technician', [
+            'name' => 'Rejected Tech',
+            'mobile' => '9876509999',
+            'email' => 'rej-nopw@example.com',
+            'workshop_name' => 'Reject Motors',
+            'workshop_address' => '99 Test Road',
+            'city' => 'Salem',
+            'district' => 'Salem',
+            'state' => 'Tamil Nadu',
+            'pincode' => '636001',
+            'years_of_experience' => 2,
+        ])->assertStatus(201);
+        $rejProfileId = (int) $rejReg->json('data.user.technician_profile.id');
+
+        Mail::fake();
+        $this->asToken($adminToken)->postJson("/api/v1/admin/technicians/{$rejProfileId}/status", [
+            'status' => VerificationStatus::REJECTED->value,
+            'reason' => 'Documents did not match workshop.',
+        ])->assertOk();
+
+        Mail::assertSent(PartsphereNotificationMail::class, function ($mail) {
+            return $mail->hasTo('rej-nopw@example.com')
+                && ! isset($mail->details['Temporary Password'])
+                && str_contains($mail->eventMessage, 'Documents did not match workshop.');
+        });
+        $this->assertFalse((bool) User::where('email', 'rej-nopw@example.com')->first()->is_active);
+    }
+
+    public function test_failed_approval_email_reports_failure_and_allows_safe_retry(): void
+    {
+        config(['services.otp.enabled' => false]);
+        $admin = $this->makeSuperAdmin();
+        $adminToken = $admin->createToken('admin-retry', ['admin:*'])->plainTextToken;
+
+        $reg = $this->postJson('/api/v1/auth/register-technician', [
+            'name' => 'Retry Tech',
+            'mobile' => '9876504444',
+            'email' => 'retry-tech@example.com',
+            'workshop_name' => 'Retry Workshop',
+            'workshop_address' => '12 Main St',
+            'city' => 'Erode',
+            'district' => 'Erode',
+            'state' => 'Tamil Nadu',
+            'pincode' => '638001',
+            'years_of_experience' => 3,
+        ])->assertStatus(201);
+        $techToken = (string) $reg->json('data.token');
+        $profileId = (int) $reg->json('data.user.technician_profile.id');
+        $this->uploadAllFiveDocuments($techToken);
+        $this->asToken($techToken)->postJson('/api/v1/technician/verification/submit')->assertOk();
+
+        // Simulate SMTP failure during approval
+        Mail::shouldReceive('to')->andThrow(new \RuntimeException('SMTP connection timed out'));
+
+        $approveRes = $this->asToken($adminToken)
+            ->postJson("/api/v1/admin/technicians/{$profileId}/status", [
+                'status' => VerificationStatus::VERIFIED->value,
+            ])->assertOk()
+            ->assertJsonPath('data.email_status', 'FAILED')
+            ->assertJsonPath('data.can_retry_credentials', true);
+
+        $this->assertStringContainsString('FAILED', (string) $approveRes->json('message'));
+
+        // Detail endpoint surfaces retry state cleanly
+        $this->asToken($adminToken)
+            ->getJson("/api/v1/admin/technicians/{$profileId}")
+            ->assertOk()
+            ->assertJsonPath('data.approval_email_status', 'FAILED')
+            ->assertJsonPath('data.can_retry_credentials', true);
     }
 }

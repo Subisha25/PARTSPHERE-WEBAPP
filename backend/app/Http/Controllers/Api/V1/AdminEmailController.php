@@ -44,6 +44,11 @@ class AdminEmailController extends Controller
         if ($fromAddress === '' || str_ends_with($fromAddress, '@example.com')) {
             $missing[] = 'MAIL_FROM_ADDRESS';
         }
+        $superAdminEmail = (string) config('partsphere.super_admin_email', '');
+        $superAdminEmailValid = $superAdminEmail !== '' && filter_var(trim($superAdminEmail), FILTER_VALIDATE_EMAIL) !== false;
+        if (! $superAdminEmailValid) {
+            $missing[] = 'SUPER_ADMIN_EMAIL';
+        }
 
         // Never expose SMTP username, password, or API keys in API responses!
         return response()->json([
@@ -57,9 +62,10 @@ class AdminEmailController extends Controller
                 'encryption' => $encryption ?: 'none',
                 'username_set' => ! empty($username) && strtolower((string) $username) !== 'null',
                 'password_set' => ! empty($password) && strtolower((string) $password) !== 'null',
+                'super_admin_email_configured' => $superAdminEmailValid,
                 'from_address' => $fromAddress,
                 'from_name' => $fromName,
-                'queue_enabled' => (bool) config('services.partsphere.mail_queue_enabled', false),
+                'queue_enabled' => (bool) config('partsphere.mail_queue_enabled', false),
                 'missing_settings' => $missing,
             ],
         ]);
@@ -68,10 +74,27 @@ class AdminEmailController extends Controller
     public function sendTest(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'recipient_email' => ['required', 'string', 'email', 'max:255'],
+            'recipient_email' => ['nullable', 'string', 'email', 'max:255'],
         ]);
 
-        $recipient = strtolower(trim($validated['recipient_email']));
+        $fallbackRecipient = (string) config('partsphere.super_admin_email', '');
+        $recipient = strtolower(trim((string) ($validated['recipient_email'] ?? $fallbackRecipient)));
+
+        if ($recipient === '' || ! filter_var($recipient, FILTER_VALIDATE_EMAIL)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Provide a valid recipient email or configure SUPER_ADMIN_EMAIL.',
+            ], 422);
+        }
+
+        if ($recipient === 'admin@partsphere.in') {
+            return response()->json([
+                'success' => false,
+                'message' => 'admin@partsphere.in is not a valid Super Admin recipient email.',
+                'errors' => ['recipient_email' => ['Use a valid deliverable recipient email instead of admin@partsphere.in.']],
+            ], 422);
+        }
+
         $mailer = (string) config('mail.default', 'log');
 
         try {
@@ -87,7 +110,7 @@ class AdminEmailController extends Controller
                     'Triggered By' => $request->user()->name,
                     'Environment' => app()->environment(),
                 ],
-                ctaUrl: config('services.partsphere.frontend_url', 'http://localhost:5173'),
+                ctaUrl: config('partsphere.frontend_url', 'http://localhost:5173'),
                 ctaLabel: 'Open PARTSPHERE Console',
             );
 

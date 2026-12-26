@@ -429,15 +429,15 @@ export function PlatformReliabilitySection() {
                   </div>
                   <h3 className="font-display text-lg font-bold text-[#102A35]">Admin-Reviewed Access</h3>
                   <p className="text-xs text-[#5A6B7C] leading-relaxed mt-2">
-                    Technicians pass 5-doc KYC + live camera selfie. Suppliers apply publicly in 3 fields — approved strictly with zero vendor login access.
+                    Technicians pass 4-doc KYC + live camera selfie. Suppliers apply publicly in 3 fields — approved strictly with zero supplier login access.
                   </p>
                 </div>
                 <div className="mt-5 flex flex-wrap gap-2">
                   <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F4F2] border border-[#147D72]/30 px-2.5 py-1 font-mono text-[10px] font-bold text-[#147D72]">
-                    <CheckCircle2 className="h-3 w-3" /> 5-Doc KYC
+                    <CheckCircle2 className="h-3 w-3" /> 4-Doc KYC
                   </span>
                   <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 border border-rose-200 px-2.5 py-1 font-mono text-[10px] font-bold text-rose-700">
-                    <Ban className="h-3 w-3" /> Vendor Login: OFF
+                    <Ban className="h-3 w-3" /> Supplier Login: OFF
                   </span>
                 </div>
               </TiltSpotlightCard>

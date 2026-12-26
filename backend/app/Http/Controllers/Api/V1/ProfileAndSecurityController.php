@@ -40,8 +40,10 @@ class ProfileAndSecurityController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'min:2', 'max:120'],
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
-            'mobile' => ['required', 'string', 'min:8', 'max:20', Rule::unique('users', 'mobile')->ignore($user->id)],
+            'mobile' => ['required', 'string', 'regex:/^\d{10}$/', Rule::unique('users', 'mobile')->ignore($user->id)],
             'current_password' => ['nullable', 'string'],
+        ], [
+            'mobile.regex' => 'Enter a valid 10-digit Indian mobile number.',
         ]);
 
         $newEmail = strtolower(trim($validated['email']));

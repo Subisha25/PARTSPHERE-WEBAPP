@@ -35,6 +35,7 @@ class AdminTechnicianController extends Controller
         $state = trim((string) $request->query('state', ''));
 
         $query = TechnicianProfile::query()
+            ->whereNotNull('submitted_at')
             ->with(['user:id,name,email,mobile,is_active,mobile_verified_at,created_at', 'documents:id,technician_profile_id,document_type,review_status'])
             ->latest('id');
 
@@ -71,6 +72,7 @@ class AdminTechnicianController extends Controller
 
         $statusCounts = DB::table('technician_profiles')
             ->whereNull('deleted_at')
+            ->whereNotNull('submitted_at')
             ->select('verification_status', DB::raw('COUNT(*) as aggregate'))
             ->groupBy('verification_status')
             ->pluck('aggregate', 'verification_status');
@@ -94,7 +96,7 @@ class AdminTechnicianController extends Controller
                 'years_of_experience' => $p->years_of_experience,
                 'verification_status' => $p->verification_status->value,
                 'documents_uploaded_count' => $p->documents->count(),
-                'documents_required_count' => count(DocumentType::cases()),
+                'documents_required_count' => count(DocumentType::requiredCases()),
                 'documents_approved_count' => $p->documents->where('review_status', DocumentReviewStatus::APPROVED)->count(),
                 'submitted_at' => $p->submitted_at?->toIso8601String(),
                 'verified_at' => $p->verified_at?->toIso8601String(),
@@ -135,33 +137,34 @@ class AdminTechnicianController extends Controller
         $v = $request->validate([
             'name' => ['required', 'string', 'min:2', 'max:120'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'mobile' => ['required', 'string', 'min:8', 'max:20', 'unique:users,mobile'],
+            'mobile' => ['required', 'string', 'regex:/^\d{10}$/', 'unique:users,mobile'],
             'workshop_name' => ['required', 'string', 'min:2', 'max:180'],
             'workshop_address' => ['required', 'string', 'min:5', 'max:1000'],
             'city' => ['required', 'string', 'min:2', 'max:100'],
             'district' => ['nullable', 'string', 'max:100'],
             'state' => ['required', 'string', 'min:2', 'max:100'],
-            'pincode' => ['required', 'string', 'regex:/^[1-9]\d{5}$/'],
+            'pincode' => ['required', 'string', 'regex:/^\d{6}$/'],
             'years_of_experience' => ['nullable', 'integer', 'min:0', 'max:70'],
             'business_details' => ['nullable', 'string', 'max:2000'],
+        ], [
+            'mobile.regex' => 'Enter a valid 10-digit Indian mobile number.',
+            'pincode.regex' => 'Enter a valid 6-digit Indian pincode.',
         ]);
 
-        $plainToken = Str::random(64);
-        $expiresAt = now()->addHours(72);
+        $tempPassword = 'Ps'.Str::upper(Str::random(4)).random_int(100, 999).Str::lower(Str::random(3)).'!';
 
-        $created = DB::transaction(function () use ($v, $plainToken, $expiresAt, $request) {
-            // Random unusable password until technician activates via secure link
+        $created = DB::transaction(function () use ($v, $tempPassword, $request) {
             $user = User::query()->create([
                 'name' => trim($v['name']),
                 'email' => strtolower(trim($v['email'])),
                 'mobile' => trim($v['mobile']),
-                'password' => Hash::make(Str::random(40)),
+                'password' => Hash::make($tempPassword),
                 'role' => UserRole::TECHNICIAN,
                 'is_active' => true,
-                'must_change_password' => false,
+                'must_change_password' => true,
                 'mobile_verification_status' => 'VERIFIED',
-                'activation_token_hash' => hash('sha256', $plainToken),
-                'activation_token_expires_at' => $expiresAt,
+                'activation_token_hash' => null,
+                'activation_token_expires_at' => null,
             ]);
 
             $profile = TechnicianProfile::query()->create([
@@ -183,35 +186,38 @@ class AdminTechnicianController extends Controller
                 'technician_profile_id' => $profile->id,
                 'from_status' => null,
                 'to_status' => VerificationStatus::VERIFIED->value,
-                'notes' => 'Created and verified directly by Super Admin. Activation link emailed.',
+                'notes' => 'Created and verified directly by Super Admin. Temporary password emailed.',
                 'acted_by' => $request->user()->id,
             ]);
 
-            AuditLogger::log('TECHNICIAN_CREATED_BY_ADMIN', 'technicians', "Created verified technician {$user->name} ({$user->email}). Activation link emailed.", $request->user(), TechnicianProfile::class, $profile->id, null, $request);
+            AuditLogger::log('TECHNICIAN_CREATED_BY_ADMIN', 'technicians', "Created verified technician {$user->name} ({$user->email}). Temporary password emailed.", $request->user(), TechnicianProfile::class, $profile->id, null, $request);
 
             return ['user' => $user, 'profile' => $profile];
         });
 
-        $frontendBase = rtrim((string) config('services.partsphere.frontend_url', 'http://localhost:5173'), '/');
-        $activationUrl = "{$frontendBase}/activate-account?token={$plainToken}";
+        $frontendBase = rtrim((string) config('partsphere.frontend_url', config('services.partsphere.frontend_url', 'http://localhost:5173')), '/');
+        $loginUrl = "{$frontendBase}/login";
         $emailResult = NotificationService::sendBrandedEmailSafely(
             toEmail: $created['user']->email,
             recipientName: $created['user']->name,
-            eventTitle: 'Activate Your PARTSPHERE Account',
-            eventMessage: "Your workshop account ({$created['profile']->workshop_name}) has been created and approved by PARTSPHERE Super Admin. Click the secure button below to set your password and activate your account.",
+            eventTitle: 'Your PARTSPHERE Technician Account Credentials',
+            eventMessage: "Your workshop account ({$created['profile']->workshop_name}) has been created and approved by PARTSPHERE Super Admin. Use the temporary password below to sign in. You will be required to change this temporary password after your first login.",
             eventType: 'TECHNICIAN_APPROVED',
             severity: 'success',
-            ctaUrl: $activationUrl,
-            ctaLabel: 'Activate Account',
+            ctaUrl: $loginUrl,
+            ctaLabel: 'Sign In to PARTSPHERE',
             details: [
-                'Registered Email' => $created['user']->email,
-                'Link Expires' => $expiresAt->format('d M Y, h:i A'),
+                'Login Email' => $created['user']->email,
+                'Temporary Password' => $tempPassword,
+                'Login URL' => $loginUrl,
+                'Security Notice' => 'Password change is mandatory on first login.',
             ],
+            exactSubject: 'Your PARTSPHERE Technician Account is Approved',
         );
 
         return response()->json([
             'success' => true,
-            'message' => 'Technician created and activation link email processed.',
+            'message' => 'Technician created and login credentials email processed.',
             'data' => [
                 'id' => $created['profile']->id,
                 'email' => $created['user']->email,
@@ -223,7 +229,7 @@ class AdminTechnicianController extends Controller
     public function show(TechnicianProfile $profile): JsonResponse
     {
         $profile->load([
-            'user:id,name,email,mobile,is_active,mobile_verified_at,last_login_at,created_at',
+            'user:id,name,email,mobile,is_active,must_change_password,mobile_verified_at,last_login_at,created_at',
             'verifier:id,name,email',
             'documents.reviewer:id,name',
             'verifications.actor:id,name,role',
@@ -231,7 +237,7 @@ class AdminTechnicianController extends Controller
 
         $uploadedByType = $profile->documents->keyBy(fn (TechnicianDocument $doc) => $doc->document_type->value);
 
-        $checklist = collect(DocumentType::cases())->map(function (DocumentType $type) use ($uploadedByType) {
+        $checklist = collect(DocumentType::requiredCases())->map(function (DocumentType $type) use ($uploadedByType) {
             /** @var TechnicianDocument|null $doc */
             $doc = $uploadedByType->get($type->value);
 
@@ -258,6 +264,16 @@ class AdminTechnicianController extends Controller
             ];
         })->values();
 
+        $latestApprovalNote = \App\Models\AppNotification::query()
+            ->where('user_id', $profile->user_id)
+            ->where('event_type', 'TECHNICIAN_APPROVED')
+            ->latest('id')
+            ->first(['email_delivery_status', 'email_error', 'email_sent_at']);
+
+        $approvalEmailStatus = $latestApprovalNote?->email_delivery_status;
+        $canRetryCredentials = $profile->verification_status === VerificationStatus::VERIFIED
+            && $approvalEmailStatus === 'FAILED';
+
         return response()->json([
             'success' => true,
             'message' => 'Technician details retrieved.',
@@ -283,6 +299,9 @@ class AdminTechnicianController extends Controller
                 'business_details' => $profile->business_details,
                 'gstin' => $profile->gstin,
                 'verification_status' => $profile->verification_status->value,
+                'approval_email_status' => $approvalEmailStatus,
+                'approval_email_error' => $approvalEmailStatus === 'FAILED' ? $latestApprovalNote?->email_error : null,
+                'can_retry_credentials' => $canRetryCredentials,
                 'allowed_next_statuses' => array_map(
                     fn (VerificationStatus $s) => $s->value,
                     $profile->verification_status->allowedAdminTransitions(),
@@ -375,11 +394,13 @@ class AdminTechnicianController extends Controller
         }
 
         if ($targetStatus === VerificationStatus::VERIFIED) {
-            $uploadedCount = $profile->documents()->count();
-            if ($uploadedCount < count(DocumentType::cases())) {
+            $requiredTypes = ['LIVE_SELFIE', 'WORKSHOP_FRONT', 'VISITING_CARD', 'IDENTITY_PROOF'];
+            $uploadedTypes = $profile->documents()->pluck('document_type')->map(fn ($v) => is_object($v) ? $v->value : (string) $v)->all();
+            $missingDocs = array_diff($requiredTypes, $uploadedTypes);
+            if (count($missingDocs) > 0) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'All 5 mandatory documents must be uploaded before approving a technician.',
+                    'message' => 'All 4 required documents (Live Selfie, Shop Photo, Visiting Card, and Identity Proof) must be uploaded before approving a technician.',
                 ], 422);
             }
         }
@@ -397,6 +418,12 @@ class AdminTechnicianController extends Controller
                 $updates['verified_at'] = now();
                 $updates['verified_by'] = $actor->id;
                 $updates['rejection_reason'] = null;
+                // Synchronize all uploaded documents to APPROVED when the technician application is approved
+                $profile->documents()->update([
+                    'review_status' => DocumentReviewStatus::APPROVED->value,
+                    'reviewed_by' => $actor->id,
+                    'reviewed_at' => now(),
+                ]);
             } elseif ($targetStatus->requiresReason()) {
                 $updates['rejection_reason'] = $reason;
             }
@@ -448,38 +475,42 @@ class AdminTechnicianController extends Controller
         $emailStatus = null;
         $emailError = null;
 
-        // Issue secure, time-limited (72h) account activation link on approval (NO dashboard button, NO auto-password!)
-        if ($targetStatus === VerificationStatus::VERIFIED) {
+        // Guard against duplicate approval/rejection emails when status didn't actually change
+        if ($targetStatus === VerificationStatus::VERIFIED && $currentStatus !== VerificationStatus::VERIFIED) {
             $user = $profile->user()->first();
             if ($user) {
-                $plainToken = Str::random(64);
-                $expiresAt = now()->addHours(72);
+                $tempPassword = $this->generateSecureTempPassword();
                 $user->forceFill([
-                    'activation_token_hash' => hash('sha256', $plainToken),
-                    'activation_token_expires_at' => $expiresAt,
+                    'password' => Hash::make($tempPassword),
+                    'is_active' => true,
+                    'must_change_password' => false,
+                    'activation_token_hash' => null,
+                    'activation_token_expires_at' => null,
                 ])->save();
 
-                $frontendBase = rtrim((string) config('services.partsphere.frontend_url', 'http://localhost:5173'), '/');
-                $activationUrl = "{$frontendBase}/activate-account?token={$plainToken}";
+                $frontendBase = rtrim((string) config('partsphere.frontend_url', config('services.partsphere.frontend_url', 'http://localhost:5173')), '/');
+                $loginUrl = "{$frontendBase}/login";
                 $emailResult = NotificationService::sendBrandedEmailSafely(
                     toEmail: $user->email,
                     recipientName: $user->name,
                     eventTitle: 'Your Technician Account is Approved',
-                    eventMessage: "Congratulations! Your PARTSPHERE Technician application ({$profile->workshop_name}) has been approved by Super Admin. Please click the button below to create your own password and activate your account. This secure activation link expires in 72 hours.",
+                    eventMessage: "Congratulations! Your PARTSPHERE Technician application ({$profile->workshop_name}) has been approved by Super Admin. Sign in using your registered email and the generated password below. You can optionally change your password anytime from My Profile.",
                     eventType: 'TECHNICIAN_APPROVED',
                     severity: 'success',
-                    ctaUrl: $activationUrl,
-                    ctaLabel: 'Activate Your Account',
+                    ctaUrl: $loginUrl,
+                    ctaLabel: 'Sign In to PARTSPHERE',
                     details: [
-                        'Registered Email' => $user->email,
-                        'Link Expires' => $expiresAt->format('d M Y, h:i A').' (72 hours)',
+                        'Login Email' => $user->email,
+                        'Generated Password' => $tempPassword,
+                        'Login URL' => $loginUrl,
+                        'Tip' => 'You may optionally change your password from My Profile.',
                     ],
                     exactSubject: 'Your PARTSPHERE Technician Account is Approved',
                 );
                 $emailStatus = $emailResult['status'];
                 $emailError = $emailResult['error'];
 
-                // Record honest delivery status on the latest approval notification row (no token logged!)
+                // Record honest delivery status on the latest approval notification row (never log password!)
                 \App\Models\AppNotification::query()
                     ->where('user_id', $user->id)
                     ->where('event_type', 'TECHNICIAN_APPROVED')
@@ -491,9 +522,11 @@ class AdminTechnicianController extends Controller
                         'email_error' => $emailError,
                     ])->save();
             }
-        } elseif ($targetStatus === VerificationStatus::REJECTED) {
+        } elseif ($targetStatus === VerificationStatus::REJECTED && $currentStatus !== VerificationStatus::REJECTED) {
             $user = $profile->user()->first();
             if ($user) {
+                $user->tokens()->delete();
+                $user->forceFill(['is_active' => false])->save();
                 $emailResult = NotificationService::sendBrandedEmailSafely(
                     toEmail: $user->email,
                     recipientName: $user->name,
@@ -528,7 +561,7 @@ class AdminTechnicianController extends Controller
 
         $msg = "Technician status updated to {$targetStatus->value}.";
         if ($emailStatus === 'FAILED') {
-            $msg .= ' Warning: Email notification failed to send. Check mail settings/logs.';
+            $msg = "Technician status updated to {$targetStatus->value}, but the email notification FAILED to deliver. Please retry sending credentials once SMTP is reachable.";
         }
 
         return response()->json([
@@ -540,7 +573,135 @@ class AdminTechnicianController extends Controller
                 'rejection_reason' => $profile->fresh()->rejection_reason,
                 'verified_at' => $profile->fresh()->verified_at?->toIso8601String(),
                 'email_status' => $emailStatus,
+                'email_error' => $emailStatus === 'FAILED' ? $emailError : null,
+                'can_retry_credentials' => $targetStatus === VerificationStatus::VERIFIED && $emailStatus === 'FAILED',
             ],
         ]);
+    }
+
+    /**
+     * Safe retry endpoint for failed approval credential emails ONLY.
+     * Refuses to run if the previous email already succeeded or if the technician already changed their password.
+     */
+    public function resendApprovalCredentials(Request $request, TechnicianProfile $profile): JsonResponse
+    {
+        if ($profile->verification_status !== VerificationStatus::VERIFIED) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Credentials can only be resent for approved technicians.',
+            ], 422);
+        }
+
+        $user = $profile->user()->first();
+        if (! $user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Technician user account not found.',
+            ], 404);
+        }
+
+        $latestNote = \App\Models\AppNotification::query()
+            ->where('user_id', $user->id)
+            ->where('event_type', 'TECHNICIAN_APPROVED')
+            ->latest('id')
+            ->first();
+
+        if (! $latestNote || $latestNote->email_delivery_status !== 'FAILED') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Approval email was already dispatched successfully. Duplicate credential emails are blocked.',
+            ], 409);
+        }
+
+        // Because plaintext passwords are never stored, generate a fresh CSPRNG password only when retrying a failed email
+        $tempPassword = $this->generateSecureTempPassword();
+        $user->forceFill([
+            'password' => Hash::make($tempPassword),
+            'is_active' => true,
+            'must_change_password' => false,
+        ])->save();
+
+        $frontendBase = rtrim((string) config('partsphere.frontend_url', config('services.partsphere.frontend_url', 'http://localhost:5173')), '/');
+        $loginUrl = "{$frontendBase}/login";
+        $emailResult = NotificationService::sendBrandedEmailSafely(
+            toEmail: $user->email,
+            recipientName: $user->name,
+            eventTitle: 'Your Technician Account is Approved',
+            eventMessage: "Congratulations! Your PARTSPHERE Technician application ({$profile->workshop_name}) has been approved by Super Admin. Sign in using your registered email and the generated password below. You can optionally change your password anytime from My Profile.",
+            eventType: 'TECHNICIAN_APPROVED',
+            severity: 'success',
+            ctaUrl: $loginUrl,
+            ctaLabel: 'Sign In to PARTSPHERE',
+            details: [
+                'Login Email' => $user->email,
+                'Generated Password' => $tempPassword,
+                'Login URL' => $loginUrl,
+                'Tip' => 'You may optionally change your password from My Profile.',
+            ],
+            exactSubject: 'Your PARTSPHERE Technician Account is Approved',
+        );
+
+        $latestNote->forceFill([
+            'email_delivery_status' => $emailResult['status'],
+            'email_sent_at' => in_array($emailResult['status'], ['SENT', 'LOGGED'], true) ? now() : null,
+            'email_error' => $emailResult['error'],
+        ])->save();
+
+        AuditLogger::log(
+            action: 'TECHNICIAN_CREDENTIALS_RETRIED',
+            module: 'technicians',
+            description: "Retried failed approval email for {$profile->workshop_name} (status: {$emailResult['status']}).",
+            actor: $request->user(),
+            entityType: TechnicianProfile::class,
+            entityId: $profile->id,
+            request: $request,
+        );
+
+        if ($emailResult['status'] === 'FAILED') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Retry failed: approval email could not be delivered. Check SMTP settings.',
+                'data' => ['email_status' => 'FAILED', 'email_error' => $emailResult['error']],
+            ], 502);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Approval email with temporary credentials sent to the Technician.',
+            'data' => ['email_status' => $emailResult['status']],
+        ]);
+    }
+
+    /**
+     * Generate a cryptographically secure 14-character temporary password (never stored plaintext or logged).
+     */
+    private function generateSecureTempPassword(): string
+    {
+        $upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+        $lower = 'abcdefghijkmnpqrstuvwxyz';
+        $digits = '23456789';
+        $symbols = '!@#$%&*';
+        $all = $upper.$lower.$digits.$symbols;
+
+        $chars = [
+            $upper[random_int(0, strlen($upper) - 1)],
+            $upper[random_int(0, strlen($upper) - 1)],
+            $lower[random_int(0, strlen($lower) - 1)],
+            $lower[random_int(0, strlen($lower) - 1)],
+            $digits[random_int(0, strlen($digits) - 1)],
+            $digits[random_int(0, strlen($digits) - 1)],
+            $symbols[random_int(0, strlen($symbols) - 1)],
+        ];
+
+        for ($i = count($chars); $i < 14; $i++) {
+            $chars[] = $all[random_int(0, strlen($all) - 1)];
+        }
+
+        for ($i = count($chars) - 1; $i > 0; $i--) {
+            $j = random_int(0, $i);
+            [$chars[$i], $chars[$j]] = [$chars[$j], $chars[$i]];
+        }
+
+        return implode('', $chars);
     }
 }

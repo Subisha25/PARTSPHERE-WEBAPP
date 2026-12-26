@@ -40,7 +40,7 @@ class TechnicianVerificationController extends Controller
 
         $uploadedByType = $profile->documents->keyBy(fn (TechnicianDocument $doc) => $doc->document_type->value);
 
-        $checklist = collect(DocumentType::cases())->map(function (DocumentType $type) use ($uploadedByType) {
+        $checklist = collect(DocumentType::requiredCases())->map(function (DocumentType $type) use ($uploadedByType) {
             /** @var TechnicianDocument|null $doc */
             $doc = $uploadedByType->get($type->value);
 
@@ -207,17 +207,18 @@ class TechnicianVerificationController extends Controller
         if (count($missing) > 0) {
             return response()->json([
                 'success' => false,
-                'message' => 'Please upload all 5 mandatory documents before submitting for verification.',
+                'message' => 'Please upload all 4 mandatory documents before submitting for verification.',
                 'errors' => [
                     'documents' => ['Missing required documents: '.implode(', ', $missing)],
                 ],
             ], 422);
         }
 
+        $isFirstSubmit = $profile->submitted_at === null;
         $fromStatus = $profile->verification_status->value;
-        $toStatus = VerificationStatus::UNDER_REVIEW;
+        $toStatus = $isFirstSubmit ? VerificationStatus::PENDING : VerificationStatus::UNDER_REVIEW;
 
-        DB::transaction(function () use ($profile, $user, $fromStatus, $toStatus, $request) {
+        DB::transaction(function () use ($profile, $user, $fromStatus, $toStatus, $isFirstSubmit, $request) {
             $profile->forceFill([
                 'verification_status' => $toStatus,
                 'submitted_at' => now(),
@@ -230,14 +231,14 @@ class TechnicianVerificationController extends Controller
                 'to_status' => $toStatus->value,
                 'notes' => $fromStatus === VerificationStatus::MORE_INFO_REQUIRED->value
                     ? 'Technician uploaded updated documents and resubmitted for verification.'
-                    : 'Technician uploaded all 5 mandatory documents and submitted for Super Admin review.',
+                    : 'Technician completed all 4 registration steps and submitted for Super Admin approval.',
                 'acted_by' => $user->id,
             ]);
 
             AuditLogger::log(
                 action: 'TECHNICIAN_VERIFICATION_SUBMITTED',
                 module: 'technicians',
-                description: "Technician {$user->name} submitted documents for verification.",
+                description: "Technician {$user->name} submitted all 4 required documents for verification.",
                 actor: $user,
                 entityType: TechnicianProfile::class,
                 entityId: $profile->id,
@@ -245,19 +246,61 @@ class TechnicianVerificationController extends Controller
                 request: $request,
             );
 
-            NotificationService::notifySuperAdmins(
-                eventType: 'TECHNICIAN_SUBMITTED_FOR_REVIEW',
-                title: 'Technician Ready for Verification',
-                message: "{$user->name} ({$profile->workshop_name}) submitted all 5 documents for review.",
-                severity: 'warning',
-                actionUrl: "/admin/technicians/{$profile->id}",
-                metadata: ['technician_profile_id' => $profile->id],
-            );
+            // Send EXACTLY ONE registration email to Super Admin and ONE to Technician ONLY on initial final submission!
+            if ($isFirstSubmit) {
+                NotificationService::notifyUser(
+                    userId: $user->id,
+                    eventType: 'TECHNICIAN_REGISTERED',
+                    title: 'Registration Completed',
+                    message: 'Registration successful. Your account is waiting for Super Admin approval.',
+                    severity: 'info',
+                    actionUrl: null,
+                    sendEmail: false,
+                );
+
+                NotificationService::notifySuperAdmins(
+                    eventType: 'TECHNICIAN_REGISTERED',
+                    title: 'New Technician Registration Completed',
+                    message: "Technician {$user->name} ({$profile->workshop_name}, {$profile->city}) completed all 4 registration steps and is awaiting approval.",
+                    severity: 'warning',
+                    actionUrl: "/admin/technicians/{$profile->id}",
+                    metadata: ['technician_profile_id' => $profile->id],
+                );
+            } else {
+                // Resubmission creates an in-app notification only (no duplicate email!)
+                NotificationService::notifySuperAdmins(
+                    eventType: 'TECHNICIAN_SUBMITTED_FOR_REVIEW',
+                    title: 'Technician Resubmitted Documents',
+                    message: "{$user->name} ({$profile->workshop_name}) resubmitted updated documents for review.",
+                    severity: 'info',
+                    actionUrl: "/admin/technicians/{$profile->id}",
+                    metadata: ['technician_profile_id' => $profile->id],
+                );
+            }
         });
+
+        if ($isFirstSubmit) {
+            NotificationService::sendBrandedEmailSafely(
+                toEmail: $user->email,
+                recipientName: $user->name,
+                eventTitle: 'Technician Registration Submitted',
+                eventMessage: 'Registration successful. Your account is waiting for Super Admin approval. You will receive another email with your login credentials once your application is reviewed and approved.',
+                eventType: 'TECHNICIAN_REGISTERED',
+                severity: 'info',
+                ctaUrl: null,
+                ctaLabel: null,
+                details: [
+                    'Application Reference' => 'TECH-'.str_pad((string) $profile->id, 5, '0', STR_PAD_LEFT),
+                    'Workshop' => $profile->workshop_name,
+                    'Status' => 'Pending Super Admin Approval',
+                ],
+                exactSubject: 'PARTSPHERE – Technician Registration Received',
+            );
+        }
 
         return response()->json([
             'success' => true,
-            'message' => 'Verification dossier submitted. Super Admin will review your documents shortly.',
+            'message' => 'Registration successful. Your account is waiting for Super Admin approval.',
             'data' => [
                 'verification_status' => $toStatus->value,
                 'submitted_at' => $profile->fresh()->submitted_at?->toIso8601String(),

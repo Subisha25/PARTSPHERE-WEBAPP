@@ -47,7 +47,7 @@ class AdminReportController extends Controller
 
             'inventory' => DB::table('warehouse_stock')
                 ->join('parts', 'parts.id', '=', 'warehouse_stock.part_id')
-                ->select('parts.part_number', 'parts.name', 'parts.brand', 'warehouse_stock.quantity_on_hand', 'warehouse_stock.quantity_reserved', 'warehouse_stock.quantity_damaged', 'warehouse_stock.reorder_level', 'warehouse_stock.average_cost_price', 'warehouse_stock.default_selling_price')
+                ->select('parts.part_number', 'parts.name', 'parts.brand', 'warehouse_stock.quantity_on_hand', 'warehouse_stock.quantity_reserved', 'warehouse_stock.quantity_damaged', 'warehouse_stock.average_cost_price', 'warehouse_stock.default_selling_price')
                 ->when($search !== '', fn ($q) => $q->where('parts.part_number', 'like', "%{$search}%")->orWhere('parts.name', 'like', "%{$search}%"))
                 ->limit(500)->get(),
 

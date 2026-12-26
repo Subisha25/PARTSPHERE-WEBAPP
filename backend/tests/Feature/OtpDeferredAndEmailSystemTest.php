@@ -101,8 +101,8 @@ class OtpDeferredAndEmailSystemTest extends TestCase
             ->getJson('/api/v1/technician/parts-requests/access-check')
             ->assertStatus(403);
 
-        // Email notification sent for registration to both technician and super admin
-        Mail::assertSent(PartsphereNotificationMail::class, 2);
+        // No registration emails sent until Step 4 final submission!
+        Mail::assertNothingSent();
     }
 
     public function test_production_blocks_unconfigured_otp_bypass(): void
@@ -143,15 +143,25 @@ class OtpDeferredAndEmailSystemTest extends TestCase
 
         $note = NotificationService::notifyUser(
             userId: $admin->id,
-            eventType: 'ORDER_CONFIRMED',
-            title: 'Order Confirmed',
-            message: 'Order ORD-20261223-TEST confirmed successfully.',
+            eventType: 'QUOTATION_RECEIVED',
+            title: 'Quotation Ready',
+            message: 'Quotation QT-20261223-TEST issued.',
             severity: 'success',
         );
 
         $this->assertSame('FAILED', $note->fresh()->email_delivery_status);
         $this->assertStringNotContainsString('supersecret', (string) $note->fresh()->email_error);
-        $this->assertDatabaseHas('notifications', ['id' => $note->id, 'event_type' => 'ORDER_CONFIRMED']);
+        $this->assertDatabaseHas('notifications', ['id' => $note->id, 'event_type' => 'QUOTATION_RECEIVED']);
+
+        // Non-email event in strict matrix must be SKIPPED
+        $skipped = NotificationService::notifyUser(
+            userId: $admin->id,
+            eventType: 'ORDER_CONFIRMED',
+            title: 'Order Confirmed',
+            message: 'Order ORD-20261223-TEST confirmed.',
+            severity: 'success',
+        );
+        $this->assertSame('SKIPPED', $skipped->fresh()->email_delivery_status);
     }
 
     public function test_admin_mail_status_and_test_email_endpoints_hide_secrets_and_enforce_rbac(): void
@@ -160,8 +170,8 @@ class OtpDeferredAndEmailSystemTest extends TestCase
 
         $tech = User::query()->create([
             'name' => 'Tech Mail Check',
-            'email' => 'tech-mail@partsphere.in',
-            'mobile' => '+91 9000000011',
+            'email' => 'tech-mail@example.com',
+            'mobile' => '9000000011',
             'role' => UserRole::TECHNICIAN,
             'is_active' => true,
             'password' => Hash::make('StrongTech@123'),
@@ -187,14 +197,51 @@ class OtpDeferredAndEmailSystemTest extends TestCase
         // Admin can send test email
         $this->app['auth']->forgetGuards();
         $this->withHeaders(['Authorization' => "Bearer {$adminToken}"])
-            ->postJson('/api/v1/admin/mail/test', ['recipient_email' => 'qa@partsphere.in'])
+            ->postJson('/api/v1/admin/mail/test', ['recipient_email' => 'qa@example.com'])
             ->assertOk();
 
-        Mail::assertSent(PartsphereNotificationMail::class, fn ($m) => $m->hasTo('qa@partsphere.in'));
+        Mail::assertSent(PartsphereNotificationMail::class, fn ($m) => $m->hasTo('qa@example.com'));
+
+        // admin@partsphere.in must be explicitly rejected as a recipient
+        $this->app['auth']->forgetGuards();
+        $this->withHeaders(['Authorization' => "Bearer {$adminToken}"])
+            ->postJson('/api/v1/admin/mail/test', ['recipient_email' => 'admin@partsphere.in'])
+            ->assertStatus(422);
 
         // Verify duplicate prevention within 30 seconds
         NotificationService::notifyUser($admin->id, 'PAYMENT_SUBMITTED', 'Dup Title', 'Dup Message');
         NotificationService::notifyUser($admin->id, 'PAYMENT_SUBMITTED', 'Dup Title', 'Dup Message');
         $this->assertSame(1, AppNotification::query()->where('event_type', 'PAYMENT_SUBMITTED')->count());
+    }
+
+    public function test_super_admin_notifications_use_central_config_email_only(): void
+    {
+        Mail::fake();
+        $this->makeAdmin();
+
+        // Create a second active Super Admin to prove only ONE email goes to central config email
+        User::query()->create([
+            'name' => 'Second Admin',
+            'email' => 'second-login@example.com',
+            'mobile' => '9000000098',
+            'role' => UserRole::SUPER_ADMIN,
+            'is_active' => true,
+            'password' => Hash::make('StrongAdmin@123'),
+        ]);
+
+        config(['partsphere.super_admin_email' => 'client-central@example.com']);
+
+        NotificationService::notifySuperAdmins(
+            eventType: 'PARTS_REQUEST_SUBMITTED',
+            title: 'Central Routing Test',
+            message: 'Request PR-20261226-CNTRL submitted.',
+            severity: 'warning',
+            actionUrl: '/admin/parts-requests',
+        );
+
+        // Email goes ONLY to config('partsphere.super_admin_email') and only once
+        Mail::assertSent(PartsphereNotificationMail::class, 1);
+        Mail::assertSent(PartsphereNotificationMail::class, fn ($m) => $m->hasTo('client-central@example.com'));
+        Mail::assertNotSent(PartsphereNotificationMail::class, fn ($m) => $m->hasTo('second-login@example.com'));
     }
 }

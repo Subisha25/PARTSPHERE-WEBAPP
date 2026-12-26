@@ -53,6 +53,22 @@
   }
 }
 
+/* Global Dynamic Theme Overrides — driven by ThemeContext CSS variables */
+.bg-\[\#102A35\] { background-color: var(--ps-primary, #102A35) !important; }
+.text-\[\#102A35\] { color: var(--ps-primary, #102A35) !important; }
+.border-\[\#102A35\] { border-color: var(--ps-primary, #102A35) !important; }
+.hover\:bg-\[\#102A35\]:hover { background-color: var(--ps-primary-hover, #0B1E26) !important; }
+.hover\:text-\[\#102A35\]:hover { color: var(--ps-primary, #102A35) !important; }
+
+.bg-\[\#147D72\] { background-color: var(--ps-accent, #147D72) !important; }
+.text-\[\#147D72\] { color: var(--ps-accent, #147D72) !important; }
+.border-\[\#147D72\] { border-color: var(--ps-accent, #147D72) !important; }
+.hover\:bg-\[\#147D72\]:hover,
+.hover\:bg-\[\#0F665D\]:hover { background-color: var(--ps-accent-hover, #0F665D) !important; }
+.hover\:text-\[\#147D72\]:hover { color: var(--ps-accent, #147D72) !important; }
+.focus\:border-\[\#147D72\]:focus { border-color: var(--ps-accent, #147D72) !important; }
+.bg-\[\#E8F4F2\] { background-color: var(--ps-accent-soft, #E8F4F2) !important; }
+
 /* Hide number input spinner arrows globally across Chrome, Edge, Safari, and Firefox */
 input[type="number"]::-webkit-inner-spin-button,
 input[type="number"]::-webkit-outer-spin-button {

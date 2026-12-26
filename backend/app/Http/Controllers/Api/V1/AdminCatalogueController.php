@@ -123,7 +123,7 @@ class AdminCatalogueController extends Controller
         $catId = $request->integer('part_category_id');
 
         $query = Part::query()
-            ->with(['category:id,name', 'warehouseStock:id,part_id,quantity_on_hand,quantity_reserved,quantity_damaged,reorder_level,default_selling_price'])
+            ->with(['category:id,name', 'warehouseStock:id,part_id,quantity_on_hand,quantity_reserved,quantity_damaged,default_selling_price'])
             ->withCount(['compatibilities', 'vendorStocks'])
             ->latest('id');
 

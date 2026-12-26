@@ -73,7 +73,9 @@ class TechnicianRegistrationController extends Controller
                 'mobile_verification_status' => $mobileVerificationStatus,
                 'role' => UserRole::TECHNICIAN,
                 'is_active' => true,
-                'password' => Hash::make($validated['password']),
+                'must_change_password' => false,
+                // Unusable CSPRNG placeholder hash — real password is generated ONLY on Super Admin approval
+                'password' => Hash::make(bin2hex(random_bytes(32))),
             ]);
 
             $profile = TechnicianProfile::query()->create([
@@ -122,25 +124,7 @@ class TechnicianRegistrationController extends Controller
                 request: $request,
             );
 
-            NotificationService::notifyUser(
-                userId: $user->id,
-                eventType: 'TECHNICIAN_REGISTERED',
-                title: 'Registration Created',
-                message: 'Your registration application has been received and is pending Super Admin verification.',
-                severity: 'info',
-                actionUrl: null,
-                sendEmail: false,
-            );
-
-            NotificationService::notifySuperAdmins(
-                eventType: 'TECHNICIAN_REGISTERED',
-                title: 'New Technician Registration',
-                message: "Technician: {$user->name} ({$profile->workshop_name}, {$profile->city}) registered (mobile OTP: {$mobileVerificationStatus}).",
-                severity: 'info',
-                actionUrl: "/admin/technician-verifications?highlight={$profile->id}",
-                metadata: ['technician_profile_id' => $profile->id],
-            );
-
+            // Do NOT send registration emails or show in Super Admin list until Step 4 final submission!
             return ['user' => $user->load('technicianProfile'), 'profile' => $profile, 'token' => $token];
         });
         } catch (UniqueConstraintViolationException) {
@@ -163,24 +147,6 @@ class TechnicianRegistrationController extends Controller
 
         /** @var User $user */
         $user = $result['user'];
-
-        // Send clean registration confirmation email with NO dashboard button & NO activation link.
-        NotificationService::sendBrandedEmailSafely(
-            toEmail: $user->email,
-            recipientName: $user->name,
-            eventTitle: 'Technician Registration Submitted',
-            eventMessage: 'Your Technician registration has been submitted successfully. Your application is currently pending Super Admin verification. You will receive another email with your account activation link once your application is reviewed and approved.',
-            eventType: 'TECHNICIAN_REGISTERED',
-            severity: 'info',
-            ctaUrl: null,
-            ctaLabel: null,
-            details: [
-                'Application Reference' => 'TECH-'.str_pad((string) $result['profile']->id, 5, '0', STR_PAD_LEFT),
-                'Workshop' => $result['profile']->workshop_name,
-                'Status' => 'Pending Super Admin Verification',
-            ],
-            exactSubject: 'PARTSPHERE – Technician Registration Received',
-        );
 
         return response()->json([
             'success' => true,

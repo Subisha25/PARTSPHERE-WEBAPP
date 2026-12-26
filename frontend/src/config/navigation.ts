@@ -1,6 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
 import {
-  Activity,
   Bell,
   ClipboardList,
   Database,
@@ -75,7 +74,6 @@ export const ADMIN_NAVIGATION: NavItem[] = [
     icon: Bell,
     badgeKey: 'unread_notifications',
   },
-  { id: 'admin-audit', label: 'Audit Logs', path: '/admin/audit-logs', icon: Activity },
   { id: 'admin-settings', label: 'Settings', path: '/admin/settings', icon: Settings },
   { id: 'admin-profile', label: 'My Profile', path: '/admin/profile', icon: UserCheck },
 ];

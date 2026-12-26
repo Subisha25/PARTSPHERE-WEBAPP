@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { CheckCircle2, ExternalLink, Plus, RefreshCw, ShieldCheck, Store, XCircle } from 'lucide-react';
+import { CheckCircle2, Eye, Plus, Power, RefreshCw, Store, XCircle } from 'lucide-react';
 import { api } from '../lib/api';
 import { extractApiError, formatDate } from '../lib/utils';
 import { focusFirstInvalid } from '../lib/validation';
 import type { ApiResponse } from '../types';
+import { INDIAN_STATES_AND_UTS } from '../data/indianStates';
 import { AppLayout } from '../components/layout/AppLayout';
+import { SearchableSelect } from '../components/ui/SearchableSelect';
 import {
   Alert,
   Badge,
@@ -33,10 +35,10 @@ interface SupplierRow {
   shop_name: string;
   mobile: string;
   email: string | null;
+  address?: string | null;
   city: string;
   state: string;
-  business_type?: string | null;
-  products_supplied?: string | null;
+  pincode?: string | null;
   application_source?: string | null;
   rejection_reason?: string | null;
   status: string;
@@ -64,6 +66,19 @@ const VERIFICATION_TABS = [
   { key: 'INACTIVE', label: 'Inactive' },
 ];
 
+const EMPTY_CREATE_FORM = {
+  full_name: '',
+  email: '',
+  mobile: '',
+  has_shop: true,
+  shop_name: '',
+  state: '',
+  city: '',
+  address: '',
+  pincode: '',
+  physical_visit_date: '',
+};
+
 export function AdminVendorsPage({
   defaultStatus = '',
   title = 'Supplier Management',
@@ -87,21 +102,33 @@ export function AdminVendorsPage({
   // Direct Admin Create Supplier modal
   const [createOpen, setCreateOpen] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({
-    full_name: '', shop_name: '', mobile: '', email: '', address: '', city: '', state: '', pincode: '', products_supplied: '',
-  });
+  const [form, setForm] = useState(EMPTY_CREATE_FORM);
+  const [createErrors, setCreateErrors] = useState<Record<string, string>>({});
+  const [createSupplierPhoto, setCreateSupplierPhoto] = useState<File | null>(null);
+  const [createBusinessProof, setCreateBusinessProof] = useState<File | null>(null);
+  const [createShopPhoto, setCreateShopPhoto] = useState<File | null>(null);
 
-  // Review & Verification Modal (for Pending Suppliers)
-  const [verifyTarget, setVerifyTarget] = useState<SupplierRow | null>(null);
-  const [vAddress, setVAddress] = useState('');
-  const [hasShop, setHasShop] = useState(false);
+  // Approve -> Supplier Verification form modal (read-only Name/Email/Phone + matching business fields)
+  const [approveTarget, setApproveTarget] = useState<SupplierRow | null>(null);
+  const [vHasShop, setVHasShop] = useState(true);
   const [vShopName, setVShopName] = useState('');
-  const [vShopDetails, setVShopDetails] = useState('');
-  const [vNotes, setVNotes] = useState('');
-  const [supplierPhoto, setSupplierPhoto] = useState<File | null>(null);
-  const [shopPhoto, setShopPhoto] = useState<File | null>(null);
-  const [businessProof, setBusinessProof] = useState<File | null>(null);
+  const [vState, setVState] = useState('');
+  const [vCity, setVCity] = useState('');
+  const [vAddress, setVAddress] = useState('');
+  const [vPincode, setVPincode] = useState('');
+  const [vVisitDate, setVVisitDate] = useState('');
+  const [vSupplierPhoto, setVSupplierPhoto] = useState<File | null>(null);
+  const [vShopPhoto, setVShopPhoto] = useState<File | null>(null);
+  const [vBusinessProof, setVBusinessProof] = useState<File | null>(null);
   const [vErrors, setVErrors] = useState<Record<string, string>>({});
+
+  // Separate Reject modal with mandatory reason
+  const [rejectTarget, setRejectTarget] = useState<SupplierRow | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
+  const [rejectError, setRejectError] = useState<string | null>(null);
+
+  // Activate / Deactivate confirmation modal
+  const [toggleTarget, setToggleTarget] = useState<SupplierRow | null>(null);
 
   const load = async () => {
     setLoading(true);
@@ -125,17 +152,74 @@ export function AdminVendorsPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search, status]);
 
+  const resetCreateModal = () => {
+    setForm(EMPTY_CREATE_FORM);
+    setCreateErrors({});
+    setCreateSupplierPhoto(null);
+    setCreateBusinessProof(null);
+    setCreateShopPhoto(null);
+  };
+
+  const openApproveModal = (row: SupplierRow) => {
+    setApproveTarget(row);
+    const initialHasShop = Boolean(row.shop_name && row.shop_name !== row.full_name);
+    setVHasShop(initialHasShop);
+    setVShopName(initialHasShop ? row.shop_name : '');
+    setVState(row.state && row.state !== 'Pending' ? row.state : '');
+    setVCity(row.city && row.city !== 'Pending' ? row.city : '');
+    setVAddress(row.address && row.address !== 'Pending' ? row.address : '');
+    setVPincode(row.pincode ?? '');
+    setVVisitDate(row.physical_visit_date ? row.physical_visit_date.slice(0, 10) : '');
+    setVSupplierPhoto(null);
+    setVShopPhoto(null);
+    setVBusinessProof(null);
+    setVErrors({});
+  };
+
   const handleCreate = async () => {
-    if (!form.full_name.trim() || !form.shop_name.trim() || !form.mobile.trim() || !form.address.trim() || !form.city.trim() || !form.state.trim()) {
-      showToast('error', 'Validation Error', 'Please fill all required supplier fields (*).');
+    if (saving) return;
+    const errs: Record<string, string> = {};
+    if (form.full_name.trim().length < 2) errs.full_name = 'Supplier Name is required.';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) errs.email = 'Enter a valid email address.';
+    if (!/^\d{10}$/.test(form.mobile.trim())) errs.mobile = 'Enter a valid 10-digit Indian mobile number.';
+    if (!createSupplierPhoto) errs.supplier_photo = 'Supplier photo is required.';
+    if (!createBusinessProof) errs.business_proof = 'At least one business proof document is required.';
+    if (form.has_shop && form.shop_name.trim().length < 2) errs.shop_name = 'Shop Name is required when supplier has a shop.';
+    if (!form.state.trim()) errs.state = 'State is required.';
+    if (form.city.trim().length < 2) errs.city = 'City is required.';
+    if (form.address.trim().length < 5) errs.address = 'Address is required.';
+    if (!/^\d{6}$/.test(form.pincode.trim())) errs.pincode = 'Enter a valid 6-digit Indian pincode.';
+
+    if (Object.keys(errs).length > 0) {
+      setCreateErrors(errs);
+      showToast('error', 'Validation Error', focusFirstInvalid(errs) ?? 'Please fill all required fields.');
       return;
     }
+
     setSaving(true);
+    setCreateErrors({});
     try {
-      await api.post('/admin/vendors', form);
-      showToast('success', 'Supplier Created & Active', 'Supplier is immediately Verified & Active (no login account).');
+      const fd = new FormData();
+      fd.append('full_name', form.full_name.trim());
+      fd.append('email', form.email.trim().toLowerCase());
+      fd.append('mobile', form.mobile.trim());
+      fd.append('has_shop', form.has_shop ? '1' : '0');
+      fd.append('shop_name', form.has_shop ? form.shop_name.trim() : form.full_name.trim());
+      fd.append('state', form.state.trim());
+      fd.append('city', form.city.trim());
+      fd.append('address', form.address.trim());
+      fd.append('pincode', form.pincode.trim());
+      if (form.physical_visit_date) fd.append('physical_visit_date', form.physical_visit_date);
+      if (createSupplierPhoto) fd.append('supplier_photo', createSupplierPhoto);
+      if (createBusinessProof) fd.append('business_proof', createBusinessProof);
+      if (form.has_shop && createShopPhoto) fd.append('shop_photo', createShopPhoto);
+
+      await api.post('/admin/vendors', fd, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      showToast('success', 'Supplier Created & Active', 'Supplier is immediately Verified & Active (no login access).');
       setCreateOpen(false);
-      setForm({ full_name: '', shop_name: '', mobile: '', email: '', address: '', city: '', state: '', pincode: '', products_supplied: '' });
+      resetCreateModal();
       await load();
     } catch (err) {
       showToast('error', 'Failed', extractApiError(err, 'Failed to create supplier.'));
@@ -144,31 +228,24 @@ export function AdminVendorsPage({
     }
   };
 
-  const openVerifyModal = (row: SupplierRow) => {
-    setVerifyTarget(row);
-    setVAddress('');
-    setHasShop(false);
-    setVShopName(row.shop_name !== row.full_name ? row.shop_name : '');
-    setVShopDetails('');
-    setVNotes('');
-    setSupplierPhoto(null);
-    setShopPhoto(null);
-    setBusinessProof(null);
-    setVErrors({});
-  };
+  const handleSubmitApprove = async () => {
+    if (!approveTarget || saving) return;
+    const existingTypes = (approveTarget.documents ?? []).map((d) => d.document_type);
+    const hasExistingPhoto = existingTypes.includes('IDENTITY_PROOF');
+    const hasExistingProof = existingTypes.includes('GST_CERTIFICATE');
 
-  const handleVerifyDecision = async (decision: 'VERIFIED' | 'REJECTED') => {
-    if (!verifyTarget || saving) return;
     const errs: Record<string, string> = {};
-    if (decision === 'VERIFIED' && hasShop && vShopName.trim().length < 2) {
-      errs.shop_name = 'Shop Name is required when supplier has a shop.';
-    }
-    if (decision === 'REJECTED' && vNotes.trim().length < 3) {
-      errs.notes = 'Enter a rejection reason.';
-    }
+    if (!vSupplierPhoto && !hasExistingPhoto) errs.supplier_photo = 'Supplier photo is required.';
+    if (!vBusinessProof && !hasExistingProof) errs.business_proof = 'At least one business proof document is required.';
+    if (vHasShop && vShopName.trim().length < 2) errs.shop_name = 'Shop Name is required when supplier has a shop.';
+    if (!vState.trim()) errs.state = 'State is required.';
+    if (vCity.trim().length < 2) errs.city = 'City is required.';
+    if (vAddress.trim().length < 5) errs.address = vHasShop ? 'Shop address is required.' : 'Business address is required.';
+    if (!/^\d{6}$/.test(vPincode.trim())) errs.pincode = 'Enter a valid 6-digit Indian pincode.';
+
     if (Object.keys(errs).length > 0) {
       setVErrors(errs);
-      showToast('error', 'Validation Error', focusFirstInvalid(errs) ?? '');
+      showToast('error', 'Validation Error', focusFirstInvalid(errs) ?? 'Please complete all required verification fields.');
       return;
     }
 
@@ -176,24 +253,73 @@ export function AdminVendorsPage({
     setVErrors({});
     try {
       const fd = new FormData();
-      fd.append('decision', decision);
-      if (vAddress.trim()) fd.append('address', vAddress.trim());
-      fd.append('has_shop', hasShop ? '1' : '0');
-      if (hasShop && vShopName.trim()) fd.append('shop_name', vShopName.trim());
-      if (vShopDetails.trim()) fd.append('shop_details', vShopDetails.trim());
-      if (vNotes.trim()) fd.append('notes', vNotes.trim());
-      if (supplierPhoto) fd.append('supplier_photo', supplierPhoto);
-      if (shopPhoto) fd.append('shop_photo', shopPhoto);
-      if (businessProof) fd.append('business_proof', businessProof);
+      fd.append('decision', 'VERIFIED');
+      fd.append('has_shop', vHasShop ? '1' : '0');
+      if (vHasShop) fd.append('shop_name', vShopName.trim());
+      fd.append('state', vState.trim());
+      fd.append('city', vCity.trim());
+      fd.append('address', vAddress.trim());
+      fd.append('pincode', vPincode.trim());
+      if (vVisitDate) fd.append('physical_visit_date', vVisitDate);
+      if (vSupplierPhoto) fd.append('supplier_photo', vSupplierPhoto);
+      if (vShopPhoto && vHasShop) fd.append('shop_photo', vShopPhoto);
+      if (vBusinessProof) fd.append('business_proof', vBusinessProof);
 
-      await api.post(`/admin/vendors/${verifyTarget.id}/verify-details`, fd, {
+      await api.post(`/admin/vendors/${approveTarget.id}/verify-details`, fd, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
-      showToast('success', decision === 'VERIFIED' ? 'Supplier Approved' : 'Supplier Rejected', verifyTarget.full_name);
-      setVerifyTarget(null);
+      showToast('success', 'Supplier Approved', `${approveTarget.full_name} is now Verified & Active.`);
+      setApproveTarget(null);
       await load();
     } catch (err) {
-      showToast('error', 'Verification Failed', extractApiError(err));
+      showToast('error', 'Approval Failed', extractApiError(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleConfirmReject = async () => {
+    if (!rejectTarget || saving) return;
+    if (rejectReason.trim().length < 3) {
+      setRejectError('Please enter a clear rejection reason.');
+      return;
+    }
+    setSaving(true);
+    setRejectError(null);
+    try {
+      await api.patch(`/admin/vendors/${rejectTarget.id}/status`, {
+        status: 'REJECTED',
+        notes: rejectReason.trim(),
+      });
+      showToast('info', 'Supplier Rejected', rejectTarget.shop_name || rejectTarget.full_name);
+      setRejectTarget(null);
+      setRejectReason('');
+      await load();
+    } catch (err) {
+      showToast('error', 'Rejection Failed', extractApiError(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleConfirmToggleStatus = async () => {
+    if (!toggleTarget || saving) return;
+    const nextStatus = toggleTarget.status === 'VERIFIED' ? 'INACTIVE' : 'VERIFIED';
+    setSaving(true);
+    try {
+      await api.patch(`/admin/vendors/${toggleTarget.id}/status`, {
+        status: nextStatus,
+        notes: nextStatus === 'INACTIVE' ? 'Deactivated by Super Admin.' : undefined,
+      });
+      showToast(
+        'info',
+        nextStatus === 'VERIFIED' ? 'Supplier Activated' : 'Supplier Deactivated',
+        toggleTarget.shop_name || toggleTarget.full_name,
+      );
+      setToggleTarget(null);
+      await load();
+    } catch (err) {
+      showToast('error', 'Status Update Failed', extractApiError(err));
     } finally {
       setSaving(false);
     }
@@ -207,7 +333,6 @@ export function AdminVendorsPage({
         <div>
           <Link to={`/admin/suppliers/${r.id}`} className="font-semibold text-[#102A35] text-sm hover:text-[#147D72] hover:underline inline-flex items-center gap-1.5 cursor-pointer">
             {r.shop_name || r.full_name}
-            <ExternalLink className="h-3 w-3 opacity-60" />
             {r.application_source === 'SELF_REGISTRATION' && <Badge variant="champagne">Public App</Badge>}
           </Link>
           <p className="text-xs text-[#5A6B7C]">{r.full_name} • <span className="font-mono">{r.vendor_code}</span></p>
@@ -223,18 +348,45 @@ export function AdminVendorsPage({
       key: 'actions',
       header: 'Actions',
       className: 'text-right',
-      render: (r) => (
-        <div className="flex justify-end gap-1.5">
-          <Link to={`/admin/suppliers/${r.id}`}>
-            <Button variant="ghost" size="sm">Details</Button>
-          </Link>
-          {r.status === 'PENDING' && (
-            <Button variant="secondary" size="sm" onClick={() => openVerifyModal(r)} leftIcon={<ShieldCheck className="h-3.5 w-3.5" />}>
-              Verify
-            </Button>
-          )}
-        </div>
-      ),
+      render: (r) => {
+        const isPending = ['PENDING', 'UNDER_REVIEW', 'VISIT_SCHEDULED', 'IDENTIFIED'].includes(r.status);
+        return (
+          <div className="flex flex-wrap justify-end gap-1.5">
+            <Link to={`/admin/suppliers/${r.id}`}>
+              <Button variant="outline" size="sm" leftIcon={<Eye className="h-3.5 w-3.5" />}>Review</Button>
+            </Link>
+            {isPending && (
+              <>
+                <Button variant="secondary" size="sm" onClick={() => openApproveModal(r)} leftIcon={<CheckCircle2 className="h-3.5 w-3.5" />}>
+                  Approve
+                </Button>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  onClick={() => {
+                    setRejectTarget(r);
+                    setRejectReason('');
+                    setRejectError(null);
+                  }}
+                  leftIcon={<XCircle className="h-3.5 w-3.5" />}
+                >
+                  Reject
+                </Button>
+              </>
+            )}
+            {(r.status === 'VERIFIED' || r.status === 'INACTIVE') && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setToggleTarget(r)}
+                leftIcon={<Power className={`h-3.5 w-3.5 ${r.status === 'VERIFIED' ? 'text-[#B42318]' : 'text-[#147D72]'}`} />}
+              >
+                {r.status === 'VERIFIED' ? 'Deactivate' : 'Activate'}
+              </Button>
+            )}
+          </div>
+        );
+      },
     },
   ];
 
@@ -248,7 +400,7 @@ export function AdminVendorsPage({
           </div>
           <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={() => void load()} leftIcon={<RefreshCw className="h-3.5 w-3.5" />}>Refresh</Button>
-            <Button variant="primary" size="sm" onClick={() => setCreateOpen(true)} leftIcon={<Plus className="h-3.5 w-3.5" />}>Add Supplier</Button>
+            <Button variant="primary" size="sm" onClick={() => { resetCreateModal(); setCreateOpen(true); }} leftIcon={<Plus className="h-3.5 w-3.5" />}>Add Supplier</Button>
           </div>
         </div>
 
@@ -269,68 +421,229 @@ export function AdminVendorsPage({
       </div>
 
       {/* Direct Admin Create Supplier */}
-      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Add Supplier" description="Newly created suppliers become Verified & Active immediately (no login created)." size="lg"
-        footer={<><Button variant="outline" onClick={() => setCreateOpen(false)}>Cancel</Button><Button variant="secondary" isLoading={saving} onClick={handleCreate}>Save &amp; Activate</Button></>}>
-        <div className="grid sm:grid-cols-2 gap-3.5">
-          <Input label="Supplier Contact Name" required value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} />
-          <Input label="Shop / Business Name" required value={form.shop_name} onChange={(e) => setForm({ ...form, shop_name: e.target.value })} />
-          <Input label="Mobile Number" required value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} />
-          <Input label="Email Address (Optional)" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-          <Input label="City" required value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} />
-          <Input label="State" required value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value })} />
-          <Input label="Pincode" value={form.pincode} onChange={(e) => setForm({ ...form, pincode: e.target.value })} />
-          <div className="sm:col-span-2"><Textarea label="Business Address" required rows={2} value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} /></div>
-          <div className="sm:col-span-2"><Textarea label="Products Supplied (Optional)" rows={2} value={form.products_supplied} onChange={(e) => setForm({ ...form, products_supplied: e.target.value })} /></div>
-        </div>
-      </Modal>
-
-      {/* Simple Additional Verification Form for Pending Suppliers */}
-      <Modal open={Boolean(verifyTarget)} onClose={() => setVerifyTarget(null)} title={`Verify Supplier: ${verifyTarget?.full_name ?? ''}`} description={verifyTarget ? `${verifyTarget.email ?? ''} • ${verifyTarget.mobile} • ${verifyTarget.vendor_code}` : ''} size="lg"
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setVerifyTarget(null)}>Cancel</Button>
-            <Button variant="danger" isLoading={saving} onClick={() => void handleVerifyDecision('REJECTED')} leftIcon={<XCircle className="h-4 w-4" />}>Reject</Button>
-            <Button variant="secondary" isLoading={saving} onClick={() => void handleVerifyDecision('VERIFIED')} leftIcon={<CheckCircle2 className="h-4 w-4" />}>Approve &amp; Activate</Button>
-          </>
-        }
+      <Modal
+        open={createOpen}
+        onClose={() => !saving && setCreateOpen(false)}
+        title="Add Supplier"
+        description="Newly created suppliers become Verified & Active immediately (no login created)."
+        size="lg"
+        footer={<><Button variant="outline" onClick={() => setCreateOpen(false)} disabled={saving}>Cancel</Button><Button variant="secondary" isLoading={saving} onClick={handleCreate}>Save &amp; Activate</Button></>}
       >
         <div className="space-y-4">
-          <Textarea label="Business Address (Optional)" rows={2} value={vAddress} onChange={(e) => setVAddress(e.target.value)} />
+          <div className="grid sm:grid-cols-2 gap-3.5">
+            <Input name="full_name" label="Supplier Name" required value={form.full_name} error={createErrors.full_name} onChange={(e) => { setForm({ ...form, full_name: e.target.value }); setCreateErrors((p) => ({ ...p, full_name: '' })); }} />
+            <Input name="email" label="Email Address" type="email" required value={form.email} error={createErrors.email} onChange={(e) => { setForm({ ...form, email: e.target.value }); setCreateErrors((p) => ({ ...p, email: '' })); }} />
+            <Input name="mobile" label="Mobile Number (10 digits)" inputMode="numeric" maxLength={10} required value={form.mobile} error={createErrors.mobile} onChange={(e) => { setForm({ ...form, mobile: e.target.value.replace(/\D+/g, '').slice(0, 10) }); setCreateErrors((p) => ({ ...p, mobile: '' })); }} />
+            <Input name="physical_visit_date" label="Visit Date (Optional)" type="date" value={form.physical_visit_date} onChange={(e) => setForm({ ...form, physical_visit_date: e.target.value })} />
+          </div>
 
           <div className="grid sm:grid-cols-2 gap-3.5">
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-[#243447] block">Supplier Photo (Optional)</label>
-              <input type="file" accept="image/jpeg,image/png,image/webp" className="text-xs" onChange={(e) => setSupplierPhoto(e.target.files?.[0] ?? null)} />
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-[#243447] block">Supplier Photo <span className="text-[#B42318]">*</span></label>
+              <input name="supplier_photo" type="file" accept="image/jpeg,image/png,image/webp" className="text-xs w-full" onChange={(e) => { setCreateSupplierPhoto(e.target.files?.[0] ?? null); setCreateErrors((p) => ({ ...p, supplier_photo: '' })); }} />
+              {createErrors.supplier_photo && <p className="text-[11px] text-[#B42318]">{createErrors.supplier_photo}</p>}
             </div>
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-[#243447] block">Any One Business Proof (Optional)</label>
-              <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="text-xs" onChange={(e) => setBusinessProof(e.target.files?.[0] ?? null)} />
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-[#243447] block">Any One Business Proof <span className="text-[#B42318]">*</span></label>
+              <input name="business_proof" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="text-xs w-full" onChange={(e) => { setCreateBusinessProof(e.target.files?.[0] ?? null); setCreateErrors((p) => ({ ...p, business_proof: '' })); }} />
+              {createErrors.business_proof && <p className="text-[11px] text-[#B42318]">{createErrors.business_proof}</p>}
             </div>
           </div>
 
           <div className="rounded-xl border border-[#E2EAE6] bg-[#F4F7F5]/60 p-3.5 space-y-3">
-            <p className="text-xs font-semibold text-[#102A35]">Does the supplier have a shop?</p>
+            <p className="text-xs font-semibold text-[#102A35]">Does the supplier have a shop? <span className="text-[#B42318]">*</span></p>
             <div className="flex gap-2">
               {[{ v: true, l: 'Yes' }, { v: false, l: 'No' }].map((opt) => (
-                <button key={opt.l} type="button" onClick={() => setHasShop(opt.v)} className={`px-4 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${hasShop === opt.v ? 'bg-[#147D72] text-white border-[#147D72]' : 'bg-white border-[#CBD8D2] text-[#243447]'}`}>
+                <button key={opt.l} type="button" onClick={() => setForm({ ...form, has_shop: opt.v })} className={`px-4 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${form.has_shop === opt.v ? 'bg-[#147D72] text-white border-[#147D72]' : 'bg-white border-[#CBD8D2] text-[#243447]'}`}>
                   {opt.l}
                 </button>
               ))}
             </div>
-            {hasShop && (
-              <div className="space-y-3 pt-2">
-                <Input name="shop_name" label="Shop Name" required value={vShopName} error={vErrors.shop_name} onChange={(e) => { setVShopName(e.target.value); setVErrors((p) => ({ ...p, shop_name: '' })); }} />
-                <Textarea label="Shop Details / Address (Optional)" rows={2} value={vShopDetails} onChange={(e) => setVShopDetails(e.target.value)} />
+            {form.has_shop && (
+              <div className="grid sm:grid-cols-2 gap-3 pt-1">
+                <Input name="shop_name" label="Shop Name" required value={form.shop_name} error={createErrors.shop_name} onChange={(e) => { setForm({ ...form, shop_name: e.target.value }); setCreateErrors((p) => ({ ...p, shop_name: '' })); }} />
                 <div className="space-y-1">
                   <label className="text-xs font-medium text-[#243447] block">Shop Photo (Optional)</label>
-                  <input type="file" accept="image/jpeg,image/png,image/webp" className="text-xs" onChange={(e) => setShopPhoto(e.target.files?.[0] ?? null)} />
+                  <input type="file" accept="image/jpeg,image/png,image/webp" className="text-xs w-full" onChange={(e) => setCreateShopPhoto(e.target.files?.[0] ?? null)} />
                 </div>
               </div>
             )}
           </div>
 
-          <Textarea name="notes" label="Verification Notes / Rejection Reason" rows={2} value={vNotes} error={vErrors.notes} onChange={(e) => { setVNotes(e.target.value); setVErrors((p) => ({ ...p, notes: '' })); }} placeholder="Required when rejecting; optional when approving." />
+          <div className="grid sm:grid-cols-3 gap-3.5">
+            <SearchableSelect
+              name="state"
+              label="State"
+              required
+              placeholder="Search state..."
+              value={form.state}
+              error={createErrors.state}
+              options={INDIAN_STATES_AND_UTS.map((st) => ({ value: st, label: st }))}
+              onChange={(val) => { setForm({ ...form, state: val }); setCreateErrors((p) => ({ ...p, state: '' })); }}
+            />
+            <Input name="city" label="City" required value={form.city} error={createErrors.city} onChange={(e) => { setForm({ ...form, city: e.target.value }); setCreateErrors((p) => ({ ...p, city: '' })); }} />
+            <Input name="pincode" label="Pincode (6 digits)" inputMode="numeric" maxLength={6} required value={form.pincode} error={createErrors.pincode} onChange={(e) => { setForm({ ...form, pincode: e.target.value.replace(/\D+/g, '').slice(0, 6) }); setCreateErrors((p) => ({ ...p, pincode: '' })); }} />
+          </div>
+
+          <Textarea
+            name="address"
+            label={form.has_shop ? 'Shop / Business Address' : 'Business Address'}
+            required
+            rows={2}
+            value={form.address}
+            error={createErrors.address}
+            onChange={(e) => { setForm({ ...form, address: e.target.value }); setCreateErrors((p) => ({ ...p, address: '' })); }}
+          />
         </div>
+      </Modal>
+
+      {/* Approve -> Supplier Verification Form (Read-only Name/Email/Phone + matching business fields) */}
+      <Modal
+        open={Boolean(approveTarget)}
+        onClose={() => !saving && setApproveTarget(null)}
+        title="Verify & Approve Supplier"
+        description="Complete business verification details to activate this supplier."
+        size="lg"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setApproveTarget(null)} disabled={saving}>Cancel</Button>
+            <Button variant="secondary" isLoading={saving} onClick={() => void handleSubmitApprove()} leftIcon={<CheckCircle2 className="h-4 w-4" />}>
+              Approve &amp; Activate
+            </Button>
+          </>
+        }
+      >
+        {approveTarget && (
+          <div className="space-y-4">
+            {/* Read-only registered info */}
+            <div className="grid sm:grid-cols-3 gap-3 rounded-xl border border-[#E2EAE6] bg-[#F4F7F5]/60 p-3 text-xs">
+              <div>
+                <p className="text-[10px] uppercase tracking-wide text-[#8292A1]">Supplier Name</p>
+                <p className="font-semibold text-[#102A35] mt-0.5">{approveTarget.full_name}</p>
+              </div>
+              <div>
+                <p className="text-[10px] uppercase tracking-wide text-[#8292A1]">Email Address</p>
+                <p className="font-medium text-[#102A35] mt-0.5 truncate">{approveTarget.email || '—'}</p>
+              </div>
+              <div>
+                <p className="text-[10px] uppercase tracking-wide text-[#8292A1]">Phone Number</p>
+                <p className="font-mono font-medium text-[#102A35] mt-0.5">{approveTarget.mobile}</p>
+              </div>
+            </div>
+
+            <div className="grid sm:grid-cols-2 gap-3.5">
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-[#243447] block">Supplier Photo <span className="text-[#B42318]">*</span></label>
+                <input name="supplier_photo" type="file" accept="image/jpeg,image/png,image/webp" className="text-xs w-full" onChange={(e) => { setVSupplierPhoto(e.target.files?.[0] ?? null); setVErrors((p) => ({ ...p, supplier_photo: '' })); }} />
+                {vErrors.supplier_photo && <p className="text-[11px] text-[#B42318]">{vErrors.supplier_photo}</p>}
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-[#243447] block">Any One Business Proof <span className="text-[#B42318]">*</span></label>
+                <input name="business_proof" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="text-xs w-full" onChange={(e) => { setVBusinessProof(e.target.files?.[0] ?? null); setVErrors((p) => ({ ...p, business_proof: '' })); }} />
+                {vErrors.business_proof && <p className="text-[11px] text-[#B42318]">{vErrors.business_proof}</p>}
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-[#E2EAE6] bg-[#F4F7F5]/60 p-3.5 space-y-3">
+              <p className="text-xs font-semibold text-[#102A35]">Does the supplier have a shop? <span className="text-[#B42318]">*</span></p>
+              <div className="flex gap-2">
+                {[{ v: true, l: 'Yes' }, { v: false, l: 'No' }].map((opt) => (
+                  <button key={opt.l} type="button" onClick={() => setVHasShop(opt.v)} className={`px-4 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${vHasShop === opt.v ? 'bg-[#147D72] text-white border-[#147D72]' : 'bg-white border-[#CBD8D2] text-[#243447]'}`}>
+                    {opt.l}
+                  </button>
+                ))}
+              </div>
+              {vHasShop && (
+                <div className="grid sm:grid-cols-2 gap-3 pt-1">
+                  <Input name="shop_name" label="Shop Name" required value={vShopName} error={vErrors.shop_name} onChange={(e) => { setVShopName(e.target.value); setVErrors((p) => ({ ...p, shop_name: '' })); }} />
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-[#243447] block">Shop Photo (Optional)</label>
+                    <input type="file" accept="image/jpeg,image/png,image/webp" className="text-xs w-full" onChange={(e) => setVShopPhoto(e.target.files?.[0] ?? null)} />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="grid sm:grid-cols-3 gap-3.5">
+              <SearchableSelect
+                name="state"
+                label="State"
+                required
+                placeholder="Search state..."
+                value={vState}
+                error={vErrors.state}
+                options={INDIAN_STATES_AND_UTS.map((st) => ({ value: st, label: st }))}
+                onChange={(val) => { setVState(val); setVErrors((p) => ({ ...p, state: '' })); }}
+              />
+              <Input name="city" label="City" required value={vCity} error={vErrors.city} onChange={(e) => { setVCity(e.target.value); setVErrors((p) => ({ ...p, city: '' })); }} />
+              <Input name="pincode" label="Pincode (6 digits)" inputMode="numeric" maxLength={6} required value={vPincode} error={vErrors.pincode} onChange={(e) => { setVPincode(e.target.value.replace(/\D+/g, '').slice(0, 6)); setVErrors((p) => ({ ...p, pincode: '' })); }} />
+            </div>
+
+            <Textarea
+              name="address"
+              label={vHasShop ? 'Shop / Business Address' : 'Business Address'}
+              required
+              rows={2}
+              value={vAddress}
+              error={vErrors.address}
+              onChange={(e) => { setVAddress(e.target.value); setVErrors((p) => ({ ...p, address: '' })); }}
+            />
+
+            <Input name="physical_visit_date" label="Visit Date (Optional)" type="date" value={vVisitDate} onChange={(e) => setVVisitDate(e.target.value)} />
+          </div>
+        )}
+      </Modal>
+
+      {/* Separate Reject Modal (Mandatory Reason) */}
+      <Modal
+        open={Boolean(rejectTarget)}
+        onClose={() => !saving && setRejectTarget(null)}
+        title="Reject Supplier Application"
+        description={rejectTarget ? `${rejectTarget.shop_name || rejectTarget.full_name} (${rejectTarget.vendor_code})` : ''}
+        size="sm"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setRejectTarget(null)} disabled={saving}>Cancel</Button>
+            <Button variant="danger" isLoading={saving} onClick={() => void handleConfirmReject()}>Confirm Reject</Button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <Textarea
+            label="Rejection Reason"
+            required
+            rows={3}
+            value={rejectReason}
+            error={rejectError ?? undefined}
+            onChange={(e) => { setRejectReason(e.target.value); setRejectError(null); }}
+            placeholder="Explain why this supplier application is being rejected..."
+          />
+        </div>
+      </Modal>
+
+      {/* Activate / Deactivate Confirmation Modal */}
+      <Modal
+        open={Boolean(toggleTarget)}
+        onClose={() => !saving && setToggleTarget(null)}
+        title={toggleTarget?.status === 'VERIFIED' ? 'Deactivate Supplier?' : 'Activate Supplier?'}
+        description="Please confirm this status change."
+        size="sm"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setToggleTarget(null)} disabled={saving}>Cancel</Button>
+            <Button variant={toggleTarget?.status === 'VERIFIED' ? 'danger' : 'secondary'} isLoading={saving} onClick={() => void handleConfirmToggleStatus()}>
+              {toggleTarget?.status === 'VERIFIED' ? 'Confirm Deactivate' : 'Confirm Activate'}
+            </Button>
+          </>
+        }
+      >
+        {toggleTarget && (
+          <div className="rounded-xl border border-[#E2EAE6] bg-[#F4F7F5]/60 p-3.5 text-xs space-y-2">
+            <div className="flex justify-between gap-2"><span className="text-[#5A6B7C]">Supplier:</span><span className="font-semibold text-[#102A35]">{toggleTarget.shop_name || toggleTarget.full_name}</span></div>
+            <div className="flex justify-between gap-2 items-center"><span className="text-[#5A6B7C]">Current Status:</span><StatusBadge status={toggleTarget.status} /></div>
+            <div className="flex justify-between gap-2 items-center"><span className="text-[#5A6B7C]">New Status:</span><StatusBadge status={toggleTarget.status === 'VERIFIED' ? 'INACTIVE' : 'VERIFIED'} /></div>
+          </div>
+        )}
       </Modal>
     </AppLayout>
   );

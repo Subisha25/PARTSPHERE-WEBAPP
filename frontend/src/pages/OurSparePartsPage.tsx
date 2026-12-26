@@ -277,7 +277,7 @@ export function OurSparePartsPage() {
                     <div className="space-y-1.5">
                       <div className="flex items-start justify-between gap-2">
                         <h3 className="text-sm font-bold text-[#102A35] leading-snug">{part.name}</h3>
-                        <Badge variant={part.stock_status === 'LOW_STOCK' ? 'champagne' : 'emerald'}>
+                        <Badge variant={part.stock_status === 'OUT_OF_STOCK' ? 'danger' : 'emerald'}>
                           {part.availability}
                         </Badge>
                       </div>

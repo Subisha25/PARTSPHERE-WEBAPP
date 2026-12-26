@@ -5,7 +5,7 @@ import { api } from '../lib/api';
 import { extractApiError, formatCurrency, formatDateTime } from '../lib/utils';
 import type { ApiResponse } from '../types';
 import { AppLayout } from '../components/layout/AppLayout';
-import { Alert, Badge, Button, DataTable, StatusBadge } from '../components/ui';
+import { Alert, Badge, Button, DataTable, Input, Modal, Select, StatusBadge, Textarea, useToast } from '../components/ui';
 
 type StockTab = 'warehouse' | 'supplier' | 'movements' | 'alerts';
 
@@ -20,12 +20,13 @@ interface PartRow {
   unit: string;
   selling_price: number;
   purchase_price: number | null;
-  available_quantity: number;
+  available_stock: number;
+  quantity_on_hand: number;
+  quantity_reserved: number;
+  quantity_damaged: number;
   stock_status: string;
-  min_stock_alert: number;
   is_active: boolean;
-  supplier_name?: string | null;
-  supplier_code?: string | null;
+  supplier?: { id: number; supplier_code: string; shop_name: string; status: string } | null;
 }
 
 interface MovementRow {
@@ -38,9 +39,11 @@ interface MovementRow {
   notes: string | null;
   created_at: string;
   part?: { part_number: string | null; name: string; category_name?: string | null };
+  vendor?: { shop_name: string } | null;
 }
 
 export function AdminStockManagementPage() {
+  const { showToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTab = searchParams.get('tab');
   const activeTab: StockTab =
@@ -54,6 +57,16 @@ export function AdminStockManagementPage() {
   const [categoryFilter, setCategoryFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Add / Adjust Stock modal
+  const [stockPart, setStockPart] = useState<PartRow | null>(null);
+  const [stockForm, setStockForm] = useState({
+    mode: 'ADD' as 'ADD' | 'REDUCE' | 'DAMAGED',
+    quantity: '1',
+    unit_cost: '0',
+    reason: '',
+  });
+  const [savingStock, setSavingStock] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -76,6 +89,36 @@ export function AdminStockManagementPage() {
     void load();
   }, []);
 
+  const handleStockUpdate = async () => {
+    if (!stockPart || savingStock) return;
+    const qty = Number(stockForm.quantity);
+    if (!Number.isInteger(qty) || qty < 1) {
+      setError('Enter a valid whole quantity of at least 1.');
+      return;
+    }
+    if (stockForm.reason.trim().length < 3) {
+      setError('Enter a clear reason for this stock update (min 3 characters).');
+      return;
+    }
+    setSavingStock(true);
+    setError(null);
+    try {
+      await api.post(`/admin/sphere-parts/${stockPart.id}/stock`, {
+        mode: stockForm.mode,
+        quantity: qty,
+        unit_cost: Number(stockForm.unit_cost || 0),
+        reason: stockForm.reason.trim(),
+      });
+      showToast('success', 'Stock Updated', `${stockPart.name} saved and recalculated.`);
+      setStockPart(null);
+      await load();
+    } catch (err) {
+      setError(extractApiError(err, 'Failed to update stock.'));
+    } finally {
+      setSavingStock(false);
+    }
+  };
+
   const categories = useMemo(
     () => Array.from(new Set(parts.map((p) => p.category_name).filter(Boolean))).sort(),
     [parts],
@@ -89,7 +132,8 @@ export function AdminStockManagementPage() {
       (p.part_number ?? '').toLowerCase().includes(q) ||
       p.category_name.toLowerCase().includes(q) ||
       (p.subcategory_name ?? '').toLowerCase().includes(q) ||
-      (p.supplier_name ?? '').toLowerCase().includes(q));
+      (p.supplier?.shop_name ?? '').toLowerCase().includes(q) ||
+      (p.supplier?.supplier_code ?? '').toLowerCase().includes(q));
 
   const warehouseRows = useMemo(
     () => parts.filter((p) => p.part_source === 'OUR_STOCK' && matchesFilter(p)),
@@ -104,7 +148,7 @@ export function AdminStockManagementPage() {
   );
 
   const alertRows = useMemo(
-    () => parts.filter((p) => (p.stock_status === 'LOW_STOCK' || p.stock_status === 'OUT_OF_STOCK') && matchesFilter(p)),
+    () => parts.filter((p) => p.stock_status === 'OUT_OF_STOCK' && matchesFilter(p)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [parts, search, categoryFilter],
   );
@@ -123,6 +167,17 @@ export function AdminStockManagementPage() {
   );
 
   const setTab = (tab: StockTab) => setSearchParams({ tab });
+
+  const openAdjustModal = (r: PartRow) => {
+    setStockPart(r);
+    setStockForm({
+      mode: 'ADD',
+      quantity: '1',
+      unit_cost: String(r.purchase_price ?? 0),
+      reason: '',
+    });
+    setError(null);
+  };
 
   const partColumns = (includeSupplier: boolean) => [
     {
@@ -153,8 +208,8 @@ export function AdminStockManagementPage() {
             render: (r: PartRow) =>
               r.part_source === 'SUPPLIER_STOCK' ? (
                 <div className="text-xs">
-                  <p className="font-semibold text-[#102A35]">{r.supplier_name || 'Supplier'}</p>
-                  <p className="text-[10px] font-mono text-[#147D72]">{r.supplier_code || ''}</p>
+                  <p className="font-semibold text-[#102A35]">{r.supplier?.shop_name || 'Supplier'}</p>
+                  <p className="text-[10px] font-mono text-[#147D72]">{r.supplier?.supplier_code || ''}</p>
                 </div>
               ) : (
                 <Badge variant="petrol">Warehouse</Badge>
@@ -163,12 +218,27 @@ export function AdminStockManagementPage() {
         ]
       : []),
     {
+      key: 'on_hand',
+      header: 'Physical / Reserved',
+      render: (r: PartRow) =>
+        r.part_source === 'OUR_STOCK' ? (
+          <div className="text-xs font-mono">
+            <p className="text-[#102A35]">On-hand: <strong>{r.quantity_on_hand}</strong></p>
+            <p className="text-[#5A6B7C]">Res: {r.quantity_reserved}{r.quantity_damaged > 0 ? ` • Dmg: ${r.quantity_damaged}` : ''}</p>
+          </div>
+        ) : (
+          <span className="text-[11px] text-[#5A6B7C]">Supplier-held</span>
+        ),
+    },
+    {
       key: 'qty',
       header: 'Available Qty',
       render: (r: PartRow) => (
-        <span className="font-mono text-xs font-bold text-[#102A35]">
-          {r.available_quantity} {r.unit}
-        </span>
+        <div className="text-xs">
+          <span className="font-mono font-bold text-[#102A35]">
+            {r.available_stock} {r.unit}
+          </span>
+        </div>
       ),
     },
     {
@@ -181,13 +251,28 @@ export function AdminStockManagementPage() {
       header: 'Stock Status',
       render: (r: PartRow) => <StatusBadge status={r.stock_status} />,
     },
+    {
+      key: 'actions',
+      header: 'Actions',
+      className: 'text-right',
+      render: (r: PartRow) => (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => openAdjustModal(r)}
+          leftIcon={<Boxes className="h-3.5 w-3.5 text-[#147D72]" />}
+        >
+          Add / Adjust Stock
+        </Button>
+      ),
+    },
   ];
 
   const tabs: Array<{ key: StockTab; label: string; count: number; Icon: typeof Warehouse }> = [
     { key: 'warehouse', label: 'Warehouse Stock', count: parts.filter((p) => p.part_source === 'OUR_STOCK').length, Icon: Warehouse },
     { key: 'supplier', label: 'Supplier Stock', count: parts.filter((p) => p.part_source === 'SUPPLIER_STOCK').length, Icon: Boxes },
     { key: 'movements', label: 'Stock Movements', count: movements.length, Icon: ArrowLeftRight },
-    { key: 'alerts', label: 'Low Stock / Out of Stock', count: parts.filter((p) => p.stock_status === 'LOW_STOCK' || p.stock_status === 'OUT_OF_STOCK').length, Icon: AlertTriangle },
+    { key: 'alerts', label: 'Out of Stock', count: parts.filter((p) => p.stock_status === 'OUT_OF_STOCK').length, Icon: AlertTriangle },
   ];
 
   return (
@@ -200,7 +285,7 @@ export function AdminStockManagementPage() {
               Stock Management
             </h1>
             <p className="text-xs text-[#5A6B7C] mt-0.5">
-              Warehouse Stock and Supplier Stock are tracked separately and never combined.
+              Warehouse Stock (physical − reserved − damaged) and Supplier Stock are tracked separately.
             </p>
           </div>
           <Button variant="outline" size="sm" onClick={load} leftIcon={<RefreshCw className="h-3.5 w-3.5" />}>
@@ -310,11 +395,14 @@ export function AdminStockManagementPage() {
               {
                 key: 'src',
                 header: 'Ledger',
-                render: (r) => (
-                  <Badge variant={r.inventory_type === 'VENDOR_STOCK' ? 'champagne' : 'petrol'}>
-                    {r.inventory_type === 'VENDOR_STOCK' ? 'Supplier Stock' : 'Warehouse Stock'}
-                  </Badge>
-                ),
+                render: (r) => {
+                  const isSup = r.inventory_type === 'VENDOR_AVAILABLE_STOCK' || r.inventory_type === 'VENDOR_STOCK';
+                  return (
+                    <Badge variant={isSup ? 'champagne' : 'petrol'}>
+                      {isSup ? 'Supplier Stock' : 'Warehouse Stock'}
+                    </Badge>
+                  );
+                },
               },
               { key: 'type', header: 'Movement', render: (r) => <StatusBadge status={r.movement_type} /> },
               {
@@ -332,6 +420,63 @@ export function AdminStockManagementPage() {
           />
         )}
       </div>
+
+      {/* Add / Adjust Stock Modal */}
+      <Modal
+        open={Boolean(stockPart)}
+        onClose={() => !savingStock && setStockPart(null)}
+        title={`Add / Adjust Stock: ${stockPart?.name ?? ''}`}
+        description={
+          stockPart?.part_source === 'SUPPLIER_STOCK'
+            ? `Updates Supplier Stock ONLY (${stockPart.supplier?.shop_name ?? 'Supplier'}). Current available: ${stockPart.available_stock} ${stockPart.unit}.`
+            : `Updates Warehouse Stock (Our Stock). Current physical: ${stockPart?.quantity_on_hand ?? 0}, reserved: ${stockPart?.quantity_reserved ?? 0}, available: ${stockPart?.available_stock ?? 0} ${stockPart?.unit ?? ''}.`
+        }
+        size="sm"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setStockPart(null)} disabled={savingStock}>Cancel</Button>
+            <Button variant="secondary" isLoading={savingStock} onClick={() => void handleStockUpdate()}>Save Stock Update</Button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <Select
+            label="Action"
+            value={stockForm.mode}
+            onChange={(e) => setStockForm({ ...stockForm, mode: e.target.value as 'ADD' | 'REDUCE' | 'DAMAGED' })}
+            options={[
+              { value: 'ADD', label: 'Add Stock (+)' },
+              { value: 'REDUCE', label: 'Reduce Stock (-)' },
+              ...(stockPart?.part_source === 'OUR_STOCK' ? [{ value: 'DAMAGED', label: 'Mark Damaged (-)' }] : []),
+            ]}
+          />
+          <Input
+            label="Quantity"
+            type="number"
+            min={1}
+            required
+            value={stockForm.quantity}
+            onChange={(e) => setStockForm({ ...stockForm, quantity: e.target.value })}
+          />
+          {stockForm.mode === 'ADD' && (
+            <Input
+              label="Unit Cost (₹)"
+              type="number"
+              min={0}
+              step="0.01"
+              value={stockForm.unit_cost}
+              onChange={(e) => setStockForm({ ...stockForm, unit_cost: e.target.value })}
+            />
+          )}
+          <Textarea
+            label="Reason"
+            required
+            placeholder="e.g. Initial stock received from purchase"
+            value={stockForm.reason}
+            onChange={(e) => setStockForm({ ...stockForm, reason: e.target.value })}
+          />
+        </div>
+      </Modal>
     </AppLayout>
   );
 }

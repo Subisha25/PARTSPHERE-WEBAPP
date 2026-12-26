@@ -22,7 +22,7 @@ class AdminInventoryController extends Controller
     public function warehouseIndex(Request $request): JsonResponse
     {
         $search = trim((string) $request->query('search', ''));
-        $lowOnly = $request->boolean('low_stock_only');
+        $outOnly = $request->boolean('out_of_stock_only');
 
         $query = WarehouseStock::query()->with('part.category:id,name')->latest('updated_at');
 
@@ -34,8 +34,8 @@ class AdminInventoryController extends Controller
             });
         }
 
-        if ($lowOnly) {
-            $query->whereRaw('(quantity_on_hand - quantity_reserved - quantity_damaged) <= reorder_level');
+        if ($outOnly) {
+            $query->whereRaw('(quantity_on_hand - quantity_reserved - quantity_damaged) <= 0');
         }
 
         return response()->json([
@@ -52,7 +52,6 @@ class AdminInventoryController extends Controller
             'quantity' => ['required', 'integer', 'min:1'],
             'unit_cost' => ['required', 'numeric', 'min:0'],
             'default_selling_price' => ['nullable', 'numeric', 'min:0'],
-            'reorder_level' => ['nullable', 'integer', 'min:0'],
             'rack_location' => ['nullable', 'string', 'max:60'],
             'sku_batch' => ['nullable', 'string', 'max:60'],
             'notes' => ['nullable', 'string', 'max:1000'],
@@ -70,7 +69,6 @@ class AdminInventoryController extends Controller
 
             $meta = array_filter([
                 'default_selling_price' => $v['default_selling_price'] ?? null,
-                'reorder_level' => $v['reorder_level'] ?? null,
                 'rack_location' => $v['rack_location'] ?? null,
                 'sku_batch' => $v['sku_batch'] ?? null,
             ], fn ($val) => $val !== null);
@@ -177,8 +175,8 @@ class AdminInventoryController extends Controller
             $row = VendorStock::query()->updateOrCreate(
                 ['vendor_id' => $vendor->id, 'part_id' => $part->id],
                 [
-                    'part_number' => $part->part_number,
-                    'brand' => $part->brand,
+                    'part_number' => $part->part_number ?: "PART-{$part->id}",
+                    'brand' => $part->brand ?: 'Generic',
                     'compatible_vehicle' => $v['compatible_vehicle'] ?? null,
                     'available_quantity' => $v['available_quantity'],
                     'purchase_price' => $v['purchase_price'],
@@ -200,6 +198,8 @@ class AdminInventoryController extends Controller
                 'notes' => 'Vendor stock availability updated by Super Admin (not warehouse stock).',
                 'acted_by' => $request->user()->id,
             ]);
+
+            $this->stockService->syncPartStockStatus($part->id);
 
             return $row->load(['vendor:id,vendor_code,shop_name,status', 'part:id,name,brand,part_number']);
         });

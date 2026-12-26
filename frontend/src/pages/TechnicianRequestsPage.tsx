@@ -334,7 +334,11 @@ export function TechnicianRequestsPage() {
                     placeholder="Select or type part name..."
                     value={it.part_name}
                     error={formErrors[`items.${idx}.part_name`]}
-                    options={matchingParts.map((p) => ({ value: p.name, label: p.name, sublabel: p.part_number ?? p.brand ?? undefined }))}
+                    options={matchingParts.map((p) => ({
+                      value: p.name,
+                      label: p.name,
+                      sublabel: `${(p as { stock_status?: string }).stock_status === 'OUT_OF_STOCK' ? 'OUT OF STOCK (requestable)' : `In Stock: ${(p as { available_stock?: number }).available_stock ?? 0}`}${p.part_number ? ` • ${p.part_number}` : ''}`,
+                    }))}
                     allowCustom
                     customActionLabel="Request custom part"
                     onChange={(val) => {

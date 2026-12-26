@@ -234,7 +234,11 @@ export function TechnicianOrderDetailPage() {
         throw new Error('Server did not confirm the saved unboxing video record.');
       }
       setSavedUnboxingId(saved.id);
-      setOrder((prev) => (prev ? { ...prev, delivery_evidence: [...prev.delivery_evidence, saved] } : prev));
+      setOrder((prev) => {
+        if (!prev) return prev;
+        const rest = prev.delivery_evidence.filter((ev) => ev.evidence_type !== 'UNBOXING_VIDEO');
+        return { ...prev, delivery_evidence: [...rest, saved] };
+      });
       onUploadProgress(100);
       showToast('success', 'Unboxing Video Uploaded', 'Compressed video saved privately. Enter your review to confirm delivery.');
     } catch (err) {
@@ -517,6 +521,7 @@ export function TechnicianOrderDetailPage() {
                       <VideoTrimCompressUploader
                         label="Unboxing Video"
                         buttonLabel={unboxingVideos.length > 0 ? 'Replace Unboxing Video (≤ 15s)' : 'Select Unboxing Video (≤ 15s)'}
+                        hasSavedVideo={unboxingVideos.length > 0}
                         onStateChange={setUnboxingStage}
                         onSelectionInvalidated={() => setSavedUnboxingId(null)}
                         onReadyToUpload={(file, meta, onProg) => uploadProcessedUnboxingVideo(file, meta, onProg)}

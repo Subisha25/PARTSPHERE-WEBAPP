@@ -4,7 +4,6 @@ namespace App\Http\Requests\Auth;
 
 use App\Services\SmsOtpService;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rules\Password;
 
 class RegisterTechnicianRequest extends FormRequest
 {
@@ -40,7 +39,6 @@ class RegisterTechnicianRequest extends FormRequest
                 ? ['required', 'string', 'min:32', 'max:128']
                 : ['nullable', 'string', 'max:128'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'confirmed', Password::min(8)->mixedCase()->numbers()],
             'workshop_name' => ['required', 'string', 'min:2', 'max:180'],
             'workshop_address' => ['required', 'string', 'min:5', 'max:1000'],
             'city' => ['required', 'string', 'min:2', 'max:100'],

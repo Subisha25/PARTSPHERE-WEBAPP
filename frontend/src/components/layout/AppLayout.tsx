@@ -10,7 +10,6 @@ import {
   LogOut,
   Menu,
   Search,
-  ShieldAlert,
   ShieldCheck,
   Store,
   UserCheck,
@@ -669,22 +668,6 @@ export function AppLayout({
             </div>
           </div>
         </header>
-
-        {user?.must_change_password && (
-          <div className="bg-[#FBF6EC] border-b border-[#D9B77E] px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#6F4E17]">
-            <div className="flex items-center gap-2">
-              <ShieldAlert className="h-4 w-4 shrink-0 text-[#B5822E]" />
-              <span><strong>Action Required:</strong> You are signed in with a temporary password. Please change it now to secure your account.</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => navigate(`${profilePath}#change-password`)}
-              className="font-semibold text-[#102A35] underline cursor-pointer"
-            >
-              Change Password →
-            </button>
-          </div>
-        )}
 
         <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">
           {children}

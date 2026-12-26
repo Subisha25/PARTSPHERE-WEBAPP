@@ -7,7 +7,7 @@ import type { ApiResponse } from '../types';
 import { AppLayout } from '../components/layout/AppLayout';
 import { Alert, Badge, Button, DataTable, Input, Modal, Select, StatusBadge, Textarea, useToast } from '../components/ui';
 
-interface WhRow { id: number; part_id: number; rack_location: string | null; quantity_on_hand: number; quantity_reserved: number; quantity_damaged: number; available_quantity: number; reorder_level: number; average_cost_price: string; default_selling_price: string; part?: { name: string; brand: string; part_number: string } }
+interface WhRow { id: number; part_id: number; rack_location: string | null; quantity_on_hand: number; quantity_reserved: number; quantity_damaged: number; available_quantity: number; average_cost_price: string; default_selling_price: string; part?: { name: string; brand: string; part_number: string } }
 interface VsRow { id: number; vendor_id: number; part_id: number; available_quantity: number; purchase_price: string; last_verified_date: string | null; stock_status: string; vendor?: { shop_name: string; status: string }; part?: { name: string; brand: string; part_number: string } }
 interface MvRow { id: number; inventory_type: string; movement_type: string; quantity_change: number; quantity_before: number; quantity_after: number; notes: string | null; created_at: string; part?: { part_number: string; name: string } }
 
@@ -27,7 +27,7 @@ export function AdminInventoryPage({ mode }: { mode: 'warehouse' | 'vendor' }) {
   const [vsOpen, setVsOpen] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const [rcv, setRcv] = useState({ part_id: '', quantity: '1', unit_cost: '0', default_selling_price: '0', reorder_level: '2', rack_location: '', notes: '' });
+  const [rcv, setRcv] = useState({ part_id: '', quantity: '1', unit_cost: '0', default_selling_price: '0', rack_location: '', notes: '' });
   const [adj, setAdj] = useState({ part_id: '', adjustment_type: 'ADJUSTMENT_OUT', quantity: '1', reason: '' });
   const [vsForm, setVsForm] = useState({ vendor_id: '', part_id: '', available_quantity: '1', purchase_price: '0', compatible_vehicle: '', stock_status: 'AVAILABLE', notes: '' });
 
@@ -117,7 +117,7 @@ export function AdminInventoryPage({ mode }: { mode: 'warehouse' | 'vendor' }) {
           <DataTable data={warehouse} rowKey={(r) => r.id} emptyTitle="No warehouse stock yet" columns={[
             { key: 'part', header: 'Part', render: (r) => <div><p className="font-semibold text-[#102A35]">{r.part?.name}</p><p className="text-xs font-mono text-[#5A6B7C]">{r.part?.brand} • {r.part?.part_number}</p></div> },
             { key: 'qty', header: 'On Hand / Reserved / Damaged', render: (r) => <span className="font-mono text-xs">{r.quantity_on_hand} / {r.quantity_reserved} / {r.quantity_damaged}</span> },
-            { key: 'avail', header: 'Available', render: (r) => <Badge variant={r.available_quantity <= r.reorder_level ? 'champagne' : 'emerald'} dot>{r.available_quantity} {r.available_quantity <= r.reorder_level ? '(Low)' : ''}</Badge> },
+            { key: 'avail', header: 'Available', render: (r) => <Badge variant={r.available_quantity <= 0 ? 'danger' : 'emerald'} dot>{r.available_quantity}</Badge> },
             { key: 'cost', header: 'Avg Cost', render: (r) => <span className="font-mono text-xs">{formatCurrency(Number(r.average_cost_price))}</span> },
             { key: 'rack', header: 'Rack', render: (r) => r.rack_location || '—' },
           ]} />
@@ -150,7 +150,6 @@ export function AdminInventoryPage({ mode }: { mode: 'warehouse' | 'vendor' }) {
           <Input label="Quantity" type="number" required value={rcv.quantity} onChange={(e) => setRcv({ ...rcv, quantity: e.target.value })} />
           <Input label="Actual Unit Cost (₹)" type="number" required value={rcv.unit_cost} onChange={(e) => setRcv({ ...rcv, unit_cost: e.target.value })} />
           <Input label="Default Selling Price (₹)" type="number" value={rcv.default_selling_price} onChange={(e) => setRcv({ ...rcv, default_selling_price: e.target.value })} />
-          <Input label="Reorder Level" type="number" value={rcv.reorder_level} onChange={(e) => setRcv({ ...rcv, reorder_level: e.target.value })} />
           <Input label="Rack Location" value={rcv.rack_location} onChange={(e) => setRcv({ ...rcv, rack_location: e.target.value })} />
           <div className="sm:col-span-2"><Textarea label="Notes" value={rcv.notes} onChange={(e) => setRcv({ ...rcv, notes: e.target.value })} /></div>
         </div>

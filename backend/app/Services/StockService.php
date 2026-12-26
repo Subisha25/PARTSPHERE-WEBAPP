@@ -12,9 +12,10 @@ use InvalidArgumentException;
 class StockService
 {
     /**
-     * Recalculate a part's stock_status and automatic active/inactive state.
-     * - When available stock reaches 0 -> OUT_OF_STOCK & is_active = false.
-     * - When available stock > 0 -> LOW_STOCK or IN_STOCK, and reactivates ONLY if not manually_disabled.
+     * Recalculate a part's stock_status strictly from actual available quantity:
+     * - available > 0 => IN_STOCK
+     * - available === 0 => OUT_OF_STOCK
+     * Does NOT auto-disable active status when stock reaches 0.
      */
     public function syncPartStockStatus(int $partId): ?Part
     {
@@ -33,22 +34,11 @@ class StockService
             $available = $ws ? max(0, (int) $ws->quantity_on_hand - (int) $ws->quantity_reserved - (int) $ws->quantity_damaged) : 0;
         }
 
-        $stockStatus = match (true) {
-            $available <= 0 => 'OUT_OF_STOCK',
-            $part->min_stock_alert > 0 && $available <= $part->min_stock_alert => 'LOW_STOCK',
-            default => 'IN_STOCK',
-        };
-
-        $isActive = $part->is_active;
-        if ($available <= 0) {
-            $isActive = false;
-        } elseif (! $part->manually_disabled) {
-            $isActive = true;
-        }
+        $stockStatus = $available > 0 ? 'IN_STOCK' : 'OUT_OF_STOCK';
 
         $part->forceFill([
             'stock_status' => $stockStatus,
-            'is_active' => $isActive,
+            'is_active' => $part->manually_disabled ? false : $part->is_active,
         ])->save();
 
         return $part->fresh();
@@ -66,7 +56,6 @@ class StockService
                 'quantity_on_hand' => 0,
                 'quantity_reserved' => 0,
                 'quantity_damaged' => 0,
-                'reorder_level' => 0,
                 'average_cost_price' => 0.00,
                 'default_selling_price' => 0.00,
                 'condition_status' => 'INSPECTED',

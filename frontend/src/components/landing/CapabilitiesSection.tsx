@@ -11,7 +11,6 @@ import {
   Wrench,
 } from 'lucide-react';
 import { Reveal, SectionEyebrow } from './MotionPrimitives';
-import * as THREE from "three";
 
 const CAPABILITIES = [
   { icon: UserCheck, title: 'Verified Technician Network', desc: 'Mandatory document review, live camera capture, and explicit approval before ordering access.' },

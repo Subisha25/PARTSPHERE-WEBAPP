@@ -161,11 +161,14 @@ class ChatController extends Controller
     }
 
     /**
-     * Super Admin list of active & verified technicians available for Direct Chat / Group membership.
+     * Super Admin WhatsApp-style list of ALL active & verified technicians for Direct Chat.
+     * Includes conversation metadata (last message preview, unread count, last message time)
+     * even for technicians who have not exchanged a message yet.
      */
     public function technicians(Request $request): JsonResponse
     {
-        abort_unless($request->user()->isSuperAdmin(), 403);
+        $admin = $request->user();
+        abort_unless($admin->isSuperAdmin(), 403);
 
         $search = trim((string) $request->query('search', ''));
         $query = User::query()
@@ -179,19 +182,61 @@ class ChatController extends Controller
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
                     ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhere('mobile', 'like', "%{$search}%")
                     ->orWhereHas('technicianProfile', fn ($pq) => $pq->where('workshop_name', 'like', "%{$search}%"));
             });
         }
 
-        $rows = $query->get()->map(fn (User $u) => [
-            'id' => $u->id,
-            'name' => $u->name,
-            'email' => $u->email,
-            'workshop_name' => $u->technicianProfile?->workshop_name,
-            'city' => $u->technicianProfile?->city,
-            'is_online' => $this->chatService->isUserOnline($u),
-            'last_seen_at' => $u->last_seen_at?->toIso8601String(),
-        ])->values();
+        // Load all existing DIRECT conversations with this admin in one query (no N+1!)
+        $directConvs = Conversation::query()
+            ->where('type', 'DIRECT')
+            ->whereHas('participants', fn ($q) => $q->where('user_id', $admin->id)->where('is_active', true))
+            ->with([
+                'participants:id,conversation_id,user_id,is_active',
+                'latestMessage.attachments:id,message_id,original_name',
+            ])
+            ->get()
+            ->keyBy(function (Conversation $conv) use ($admin) {
+                $other = $conv->participants->first(fn ($p) => $p->user_id !== $admin->id);
+
+                return $other?->user_id ?? 0;
+            });
+
+        $rows = $query->get()->map(function (User $u) use ($directConvs, $admin) {
+            /** @var Conversation|null $conv */
+            $conv = $directConvs->get($u->id);
+            $latest = $conv?->latestMessage;
+            $preview = null;
+            if ($latest) {
+                if ($latest->body) {
+                    $cleaned = trim((string) preg_replace('/\[\[(?:PACKING_VIDEO|UNBOXING_VIDEO):\d+\]\]/', '', $latest->body));
+                    $preview = $cleaned !== '' ? mb_strimwidth($cleaned, 0, 75, '...') : 'Video attached';
+                } elseif ($latest->attachments->count() > 0) {
+                    $preview = 'Attachment: '.$latest->attachments->first()->original_name;
+                }
+            }
+
+            return [
+                'id' => $u->id,
+                'name' => $u->name,
+                'email' => $u->email,
+                'mobile' => $u->mobile,
+                'role' => $u->role->value,
+                'has_profile_photo' => ! empty($u->profile_photo_path),
+                'workshop_name' => $u->technicianProfile?->workshop_name,
+                'city' => $u->technicianProfile?->city,
+                'is_online' => $this->chatService->isUserOnline($u),
+                'last_seen_at' => $u->last_seen_at?->toIso8601String(),
+                'conversation_id' => $conv?->id,
+                'unread_count' => $conv ? $this->chatService->unreadCountForConversation($conv, $admin) : 0,
+                'latest_message' => $latest ? [
+                    'id' => $latest->id,
+                    'body' => $preview,
+                    'created_at' => $latest->created_at?->toIso8601String(),
+                ] : null,
+                'last_message_at' => $conv?->last_message_at?->toIso8601String(),
+            ];
+        })->sortByDesc(fn (array $r) => $r['last_message_at'] ?? '')->values();
 
         return response()->json([
             'success' => true,

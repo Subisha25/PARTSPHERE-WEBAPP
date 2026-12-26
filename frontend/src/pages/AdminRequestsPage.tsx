@@ -4,7 +4,7 @@ import { api } from '../lib/api';
 import { extractApiError, formatCurrency, formatDateTime } from '../lib/utils';
 import type { ApiResponse } from '../types';
 import { AppLayout } from '../components/layout/AppLayout';
-import { Alert, Badge, Button, DataTable, Input, Modal, SearchableSelect, StatusBadge, Textarea, useToast } from '../components/ui';
+import { Alert, Badge, Button, DataTable, Input, Modal, StatusBadge, Textarea, useToast } from '../components/ui';
 
 interface MatchedPartMini {
   id: number;
@@ -314,43 +314,13 @@ export function AdminRequestsPage() {
             return (
               <div key={idx} className="space-y-2.5 p-3 rounded-lg border border-[#E2EAE6] bg-[#F4F7F5]/45">
                 <div className="grid sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-                  <div className="sm:col-span-2">
-                    <SearchableSelect
-                      label="Matched Part"
-                      value={it.part_id}
-                      onChange={(val) => {
-                        const selected = parts.find((p) => String(p.id) === val);
-                        setQItems((prev) =>
-                          prev.map((x, i) => {
-                            if (i !== idx) return x;
-                            if (!selected) return { ...x, part_id: '' };
-                            const nextPrice = toPriceString(selected.selling_price);
-                            const nextGst = toPriceString(selected.gst_rate);
-                            return {
-                              ...x,
-                              part_id: val,
-                              part_name: selected.name || x.part_name,
-                              brand: selected.brand ?? x.brand,
-                              part_number: selected.part_number ?? x.part_number,
-                              unit_price: nextPrice,
-                              gst_rate: nextGst !== '' ? nextGst : x.gst_rate,
-                            };
-                          }),
-                        );
-                      }}
-                      placeholder="Type to search part..."
-                      options={parts.map((p) => ({
-                        value: String(p.id),
-                        label: `${p.part_number ? `${p.part_number} — ` : ''}${p.name}`,
-                        sublabel: p.brand || undefined,
-                      }))}
+                  <div className="sm:col-span-3 lg:col-span-3">
+                    <Input
+                      label="Part Name"
+                      value={it.part_name}
+                      onChange={(e) => setQItems((prev) => prev.map((x, i) => (i === idx ? { ...x, part_name: e.target.value } : x)))}
                     />
                   </div>
-                  <Input
-                    label="Part Name"
-                    value={it.part_name}
-                    onChange={(e) => setQItems((prev) => prev.map((x, i) => (i === idx ? { ...x, part_name: e.target.value } : x)))}
-                  />
                   <Input
                     label="Requested Qty"
                     value={it.quantity}

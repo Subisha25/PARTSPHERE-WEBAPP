@@ -68,11 +68,14 @@ interface SpherePartRow {
   gst_rate: number | null;
   vendor_id: number | null;
   supplier: { id: number; supplier_code: string; shop_name: string; status: string } | null;
-  min_stock_alert: number;
   stock_status: string;
   warranty_details: string | null;
   storage_location: string | null;
+  stock_quantity: number;
   available_stock: number;
+  quantity_on_hand: number;
+  quantity_reserved: number;
+  quantity_damaged: number;
   images: SpherePartImage[];
   has_legacy_photo: boolean;
   is_active: boolean;
@@ -102,7 +105,6 @@ interface ImportPreviewRow {
   selling_price: string;
   purchase_price: string;
   gst_percent: string;
-  min_stock: string;
   image_urls: string;
   is_valid: boolean;
   errors: string[];
@@ -133,7 +135,7 @@ const EMPTY_FORM = {
   selling_price: '',
   purchase_price: '',
   gst_rate: '',
-  min_stock_alert: '0',
+  stock_quantity: '0',
   warranty_details: '',
   storage_location: '',
 };
@@ -170,10 +172,10 @@ export function SpherePartsPage() {
   const [searchParams] = useSearchParams();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const initialTab = (['ALL', 'OUR_STOCK', 'SUPPLIER_STOCK', 'LOW_STOCK', 'OUT_OF_STOCK'] as const).includes(
-    (searchParams.get('tab') ?? 'ALL') as 'ALL' | 'OUR_STOCK' | 'SUPPLIER_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK',
+  const initialTab = (['ALL', 'OUR_STOCK', 'SUPPLIER_STOCK', 'OUT_OF_STOCK'] as const).includes(
+    (searchParams.get('tab') ?? 'ALL') as 'ALL' | 'OUR_STOCK' | 'SUPPLIER_STOCK' | 'OUT_OF_STOCK',
   )
-    ? ((searchParams.get('tab') ?? 'ALL') as 'ALL' | 'OUR_STOCK' | 'SUPPLIER_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK')
+    ? ((searchParams.get('tab') ?? 'ALL') as 'ALL' | 'OUR_STOCK' | 'SUPPLIER_STOCK' | 'OUT_OF_STOCK')
     : 'ALL';
 
   const [rows, setRows] = useState<SpherePartRow[]>([]);
@@ -181,7 +183,7 @@ export function SpherePartsPage() {
   const [categoryTree, setCategoryTree] = useState<CategoryNode[]>([]);
   const [suppliers, setSuppliers] = useState<SupplierOption[]>([]);
 
-  const [stockTab, setStockTab] = useState<'ALL' | 'OUR_STOCK' | 'SUPPLIER_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK'>(initialTab);
+  const [stockTab, setStockTab] = useState<'ALL' | 'OUR_STOCK' | 'SUPPLIER_STOCK' | 'OUT_OF_STOCK'>(initialTab);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -202,6 +204,10 @@ export function SpherePartsPage() {
   const [stockPart, setStockPart] = useState<SpherePartRow | null>(null);
   const [stockForm, setStockForm] = useState({ mode: 'ADD' as 'ADD' | 'REDUCE' | 'DAMAGED', quantity: '1', unit_cost: '0', reason: '' });
   const [savingStock, setSavingStock] = useState(false);
+
+  // Activate / Disable confirmation modal
+  const [toggleTarget, setToggleTarget] = useState<SpherePartRow | null>(null);
+  const [toggling, setToggling] = useState(false);
 
   // Excel bulk import modal
   const [importOpen, setImportOpen] = useState(false);
@@ -232,7 +238,7 @@ export function SpherePartsPage() {
         search: search.trim() || undefined,
       };
       if (stockTab === 'OUR_STOCK' || stockTab === 'SUPPLIER_STOCK') params.part_source = stockTab;
-      if (stockTab === 'LOW_STOCK' || stockTab === 'OUT_OF_STOCK') params.stock_status = stockTab;
+      if (stockTab === 'OUT_OF_STOCK') params.stock_status = stockTab;
 
       const res = await api.get<ApiResponse<SpherePartRow[]> & { meta: PaginationMeta }>('/admin/sphere-parts', { params });
       setRows(res.data.data);
@@ -311,7 +317,7 @@ export function SpherePartsPage() {
       selling_price: String(p.selling_price),
       purchase_price: p.purchase_price !== null ? String(p.purchase_price) : '',
       gst_rate: p.gst_rate !== null ? String(p.gst_rate) : '',
-      min_stock_alert: String(p.min_stock_alert ?? 0),
+      stock_quantity: String(p.stock_quantity ?? p.quantity_on_hand ?? p.available_stock ?? 0),
       warranty_details: p.warranty_details ?? '',
       storage_location: p.storage_location ?? '',
     });
@@ -326,9 +332,12 @@ export function SpherePartsPage() {
     if (!form.category_name.trim()) errs.category_name = 'Category is required.';
     if (!form.subcategory_name.trim()) errs.subcategory_name = 'Subcategory is required.';
     if (form.part_source === 'SUPPLIER_STOCK' && !form.vendor_id) errs.vendor_id = 'Select a verified supplier.';
-    if (form.description.trim().length < 5) errs.description = 'Description is required (min 5 chars).';
     if (form.selling_price === '' || Number.isNaN(Number(form.selling_price)) || Number(form.selling_price) < 0) {
       errs.selling_price = 'Enter a valid non-negative selling price.';
+    }
+    const qtyNum = Number(form.stock_quantity);
+    if (form.stock_quantity === '' || !Number.isInteger(qtyNum) || qtyNum < 0) {
+      errs.stock_quantity = 'Enter a non-negative whole number for Stock Quantity.';
     }
     if (!editing) {
       if (pendingImages.length < 1) errs.images = 'Upload at least one part image.';
@@ -342,7 +351,11 @@ export function SpherePartsPage() {
     setSaving(true);
     setFormErrors({});
     try {
-      if (!editing) {
+      const qtyNum = Number(form.stock_quantity);
+    if (form.stock_quantity === '' || !Number.isInteger(qtyNum) || qtyNum < 0) {
+      errs.stock_quantity = 'Enter a non-negative whole number for Stock Quantity.';
+    }
+    if (!editing) {
         const fd = new FormData();
         fd.append('name', form.name.trim());
         fd.append('category_name', form.category_name.trim());
@@ -353,13 +366,13 @@ export function SpherePartsPage() {
         if (form.part_number.trim()) fd.append('part_number', form.part_number.trim());
         if (form.compatible_equipment.trim()) fd.append('compatible_equipment', form.compatible_equipment.trim());
         if (form.model_type.trim()) fd.append('model_type', form.model_type.trim());
-        fd.append('description', form.description.trim());
+        if (form.description.trim()) fd.append('description', form.description.trim());
         fd.append('condition_type', form.condition_type);
         fd.append('unit', form.unit.trim() || 'NOS');
         fd.append('selling_price', String(Number(form.selling_price)));
         if (form.purchase_price !== '') fd.append('purchase_price', String(Number(form.purchase_price)));
         if (form.gst_rate !== '') fd.append('gst_rate', String(Number(form.gst_rate)));
-        fd.append('min_stock_alert', String(Number(form.min_stock_alert || 0)));
+        fd.append('stock_quantity', String(Number(form.stock_quantity || 0)));
         if (form.warranty_details.trim()) fd.append('warranty_details', form.warranty_details.trim());
         if (form.storage_location.trim()) fd.append('storage_location', form.storage_location.trim());
         pendingImages.forEach((img) => fd.append('images[]', img.file));
@@ -374,13 +387,13 @@ export function SpherePartsPage() {
           brand: form.brand.trim() || null,
           part_number: form.part_number.trim() || null,
           compatible_equipment: form.compatible_equipment.trim() || null,
-          description: form.description.trim(),
+          description: form.description.trim() || null,
           condition_type: form.condition_type,
           unit: form.unit.trim(),
           selling_price: Number(form.selling_price),
           purchase_price: form.purchase_price !== '' ? Number(form.purchase_price) : null,
           gst_rate: form.gst_rate !== '' ? Number(form.gst_rate) : null,
-          min_stock_alert: Number(form.min_stock_alert || 0),
+          stock_quantity: Number(form.stock_quantity || 0),
           warranty_details: form.warranty_details.trim() || null,
           storage_location: form.storage_location.trim() || null,
         });
@@ -402,13 +415,18 @@ export function SpherePartsPage() {
     }
   };
 
-  const handleToggleActive = async (part: SpherePartRow) => {
+  const handleConfirmToggleActive = async () => {
+    if (!toggleTarget || toggling) return;
+    setToggling(true);
     try {
-      await api.put(`/admin/sphere-parts/${part.id}`, { is_active: !part.is_active });
-      showToast('info', part.is_active ? 'Part Disabled' : 'Part Activated', part.name);
+      await api.put(`/admin/sphere-parts/${toggleTarget.id}`, { is_active: !toggleTarget.is_active });
+      showToast('info', toggleTarget.is_active ? 'Part Disabled' : 'Part Activated', toggleTarget.name);
+      setToggleTarget(null);
       await load(page);
     } catch (err) {
       setError(extractApiError(err));
+    } finally {
+      setToggling(false);
     }
   };
 
@@ -539,7 +557,12 @@ export function SpherePartsPage() {
       render: (r) => (
         <div className="text-xs">
           <p className="font-mono font-semibold text-[#102A35]">{r.available_stock} {r.unit}</p>
-          <Badge variant={r.stock_status === 'OUT_OF_STOCK' ? 'danger' : r.stock_status === 'LOW_STOCK' ? 'champagne' : 'emerald'}>
+          {r.part_source === 'OUR_STOCK' && (r.quantity_reserved > 0 || r.quantity_damaged > 0) && (
+            <p className="text-[10px] text-[#5A6B7C] font-mono">
+              On-hand: {r.quantity_on_hand} • Res: {r.quantity_reserved}
+            </p>
+          )}
+          <Badge variant={r.stock_status === 'OUT_OF_STOCK' ? 'danger' : 'emerald'}>
             {r.stock_status.replace(/_/g, ' ')}
           </Badge>
         </div>
@@ -563,8 +586,14 @@ export function SpherePartsPage() {
         <div className="flex justify-end gap-1">
           <Button variant="ghost" size="sm" onClick={() => setViewPart(r)} leftIcon={<Eye className="h-3.5 w-3.5" />} />
           <Button variant="ghost" size="sm" onClick={() => openEdit(r)} leftIcon={<Edit3 className="h-3.5 w-3.5" />} />
-          <Button variant="ghost" size="sm" onClick={() => { setStockPart(r); setStockForm({ mode: 'ADD', quantity: '1', unit_cost: String(r.purchase_price ?? 0), reason: '' }); }} leftIcon={<Boxes className="h-3.5 w-3.5 text-[#147D72]" />} />
-          <Button variant="ghost" size="sm" onClick={() => void handleToggleActive(r)} leftIcon={<Power className={`h-3.5 w-3.5 ${r.is_active ? 'text-[#B42318]' : 'text-[#147D72]'}`} />} />
+          <Button variant="ghost" size="sm" title="Add / Adjust Stock" onClick={() => { setStockPart(r); setStockForm({ mode: 'ADD', quantity: '1', unit_cost: String(r.purchase_price ?? 0), reason: '' }); }} leftIcon={<Boxes className="h-3.5 w-3.5 text-[#147D72]" />}>Stock</Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            title={r.is_active ? 'Disable Part' : 'Activate Part'}
+            onClick={() => setToggleTarget(r)}
+            leftIcon={<Power className={`h-3.5 w-3.5 ${r.is_active ? 'text-[#B42318]' : 'text-[#147D72]'}`} />}
+          />
         </div>
       ),
     },
@@ -591,7 +620,6 @@ export function SpherePartsPage() {
             { k: 'ALL', l: 'All Parts' },
             { k: 'OUR_STOCK', l: 'Our Stock' },
             { k: 'SUPPLIER_STOCK', l: 'Supplier Stock' },
-            { k: 'LOW_STOCK', l: 'Low Stock' },
             { k: 'OUT_OF_STOCK', l: 'Out of Stock' },
           ] as const).map((tab) => (
             <button
@@ -708,14 +736,23 @@ export function SpherePartsPage() {
             <Input label="Compatible Equipment / Model" placeholder="Optional" value={form.compatible_equipment} onChange={(e) => setForm({ ...form, compatible_equipment: e.target.value })} />
           </div>
 
-          <Textarea label="Description" required rows={2} value={form.description} error={formErrors.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+          <Textarea label="Description (Optional)" rows={2} value={form.description} error={formErrors.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
 
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <Select label="Condition" required value={form.condition_type} options={CONDITION_OPTIONS} onChange={(e) => setForm({ ...form, condition_type: e.target.value })} />
             <Input label="Selling Price (₹)" type="number" min={0} step="0.01" required value={form.selling_price} error={formErrors.selling_price} onChange={(e) => setForm({ ...form, selling_price: e.target.value })} />
             <Input label="Purchase Price (₹)" type="number" min={0} step="0.01" placeholder="Optional" value={form.purchase_price} onChange={(e) => setForm({ ...form, purchase_price: e.target.value })} />
             <Input label="GST (%)" type="number" min={0} max={28} step="0.01" placeholder="Optional" value={form.gst_rate} onChange={(e) => setForm({ ...form, gst_rate: e.target.value })} />
-            <Input label="Minimum Stock" type="number" min={0} placeholder="Optional" value={form.min_stock_alert} onChange={(e) => setForm({ ...form, min_stock_alert: e.target.value })} />
+            <Input
+              label="Stock Quantity"
+              type="number"
+              min={0}
+              step={1}
+              required
+              value={form.stock_quantity}
+              error={formErrors.stock_quantity}
+              onChange={(e) => setForm({ ...form, stock_quantity: e.target.value.replace(/[^\d]/g, '') })}
+            />
           </div>
 
           {/* Multiple Images */}
@@ -892,9 +929,47 @@ export function SpherePartsPage() {
           <Textarea label="Reason" required value={stockForm.reason} onChange={(e) => setStockForm({ ...stockForm, reason: e.target.value })} />
           <div className="text-[11px] text-[#5A6B7C]">
             <Trash2 className="h-3 w-3 inline mr-1" />
-            Stock reaching 0 automatically marks this part <strong>Out of Stock</strong> &amp; <strong>Inactive</strong>. Adding stock reactivates it unless manually disabled.
+            Stock reaching 0 marks this part <strong>Out of Stock</strong> while keeping its <strong>Active</strong> status unchanged unless manually disabled.
           </div>
         </div>
+      </Modal>
+
+      {/* Confirm Activate / Disable Part Modal */}
+      <Modal
+        open={Boolean(toggleTarget)}
+        onClose={() => !toggling && setToggleTarget(null)}
+        title={toggleTarget?.is_active ? 'Disable Part?' : 'Activate Part?'}
+        description="Please confirm this status change before updating the catalogue."
+        size="sm"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setToggleTarget(null)} disabled={toggling}>Cancel</Button>
+            <Button
+              variant={toggleTarget?.is_active ? 'danger' : 'secondary'}
+              isLoading={toggling}
+              onClick={() => void handleConfirmToggleActive()}
+            >
+              {toggleTarget?.is_active ? 'Confirm Disable' : 'Confirm Activate'}
+            </Button>
+          </>
+        }
+      >
+        {toggleTarget && (
+          <div className="rounded-xl border border-[#E2EAE6] bg-[#F4F7F5]/60 p-3.5 text-xs space-y-2">
+            <div className="flex justify-between gap-2">
+              <span className="text-[#5A6B7C]">Part Name:</span>
+              <span className="font-semibold text-[#102A35] text-right">{toggleTarget.name}</span>
+            </div>
+            <div className="flex justify-between gap-2 items-center">
+              <span className="text-[#5A6B7C]">Current Status:</span>
+              <Badge variant={toggleTarget.is_active ? 'emerald' : 'danger'} dot>{toggleTarget.is_active ? 'Active' : 'Inactive'}</Badge>
+            </div>
+            <div className="flex justify-between gap-2 items-center">
+              <span className="text-[#5A6B7C]">New Status:</span>
+              <Badge variant={toggleTarget.is_active ? 'danger' : 'emerald'} dot>{toggleTarget.is_active ? 'Inactive' : 'Active'}</Badge>
+            </div>
+          </div>
+        )}
       </Modal>
     </AppLayout>
   );

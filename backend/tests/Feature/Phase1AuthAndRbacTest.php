@@ -201,6 +201,17 @@ class Phase1AuthAndRbacTest extends TestCase
             'severity' => 'info',
         ]);
 
+        // PENDING technician must be blocked from login until Super Admin approves
+        $this->postJson('/api/v1/auth/login', [
+            'email' => 'tech@partsphere.local',
+            'password' => 'TechPass@123',
+        ])->assertStatus(403);
+
+        // Once verified, login succeeds and RBAC still blocks admin endpoints
+        TechnicianProfile::query()->where('user_id', $tech->id)->update([
+            'verification_status' => VerificationStatus::VERIFIED,
+        ]);
+
         $token = $this->postJson('/api/v1/auth/login', [
             'email' => 'tech@partsphere.local',
             'password' => 'TechPass@123',
@@ -214,12 +225,12 @@ class Phase1AuthAndRbacTest extends TestCase
         $this->withHeaders($headers)->getJson('/api/v1/admin/settings')->assertStatus(403);
         $this->withHeaders($headers)->getJson('/api/v1/admin/module-status/vendors')->assertStatus(403);
 
-        // Technician dashboard returns verification gate status
+        // Technician dashboard returns verified status and ordering access
         $this->withHeaders($headers)
             ->getJson('/api/v1/technician/dashboard')
             ->assertOk()
-            ->assertJsonPath('data.verification_status', 'PENDING')
-            ->assertJsonPath('data.can_request_parts', false);
+            ->assertJsonPath('data.verification_status', 'VERIFIED')
+            ->assertJsonPath('data.can_request_parts', true);
 
         // Notifications mark read
         $noteId = $this->withHeaders($headers)

@@ -176,6 +176,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/technicians/{profile}/documents/{document}/file', [AdminTechnicianController::class, 'streamDocument'])->whereNumber(['profile', 'document']);
             Route::post('/technicians/{profile}/documents/{document}/review', [AdminTechnicianController::class, 'reviewDocument'])->whereNumber(['profile', 'document']);
             Route::post('/technicians/{profile}/status', [AdminTechnicianController::class, 'updateStatus'])->whereNumber('profile');
+            Route::post('/technicians/{profile}/resend-credentials', [AdminTechnicianController::class, 'resendApprovalCredentials'])->whereNumber('profile')->middleware('throttle:5,1');
 
             // Phase 3: Vendors (no login access!)
             Route::get('/vendors', [AdminVendorController::class, 'index']);

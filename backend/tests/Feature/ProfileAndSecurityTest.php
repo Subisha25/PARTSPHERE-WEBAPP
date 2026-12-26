@@ -32,7 +32,7 @@ class ProfileAndSecurityTest extends TestCase
         $admin = User::query()->create([
             'name' => 'Admin One',
             'email' => 'admin1@partsphere.in',
-            'mobile' => '+91 9999999901',
+            'mobile' => '9999999901',
             'role' => UserRole::SUPER_ADMIN,
             'is_active' => true,
             'must_change_password' => true,
@@ -45,21 +45,21 @@ class ProfileAndSecurityTest extends TestCase
         $this->asToken($token)->putJson('/api/v1/profile', [
             'name' => 'Admin Updated',
             'email' => 'admin1@partsphere.in',
-            'mobile' => '+91 9999999901',
+            'mobile' => '9999999901',
         ])->assertOk()->assertJsonPath('data.name', 'Admin Updated');
 
         // Email change without current_password fails (422)
         $this->asToken($token)->putJson('/api/v1/profile', [
             'name' => 'Admin Updated',
             'email' => 'newadmin@partsphere.in',
-            'mobile' => '+91 9999999901',
+            'mobile' => '9999999901',
         ])->assertStatus(422);
 
         // Email change WITH valid current_password succeeds
         $this->asToken($token)->putJson('/api/v1/profile', [
             'name' => 'Admin Updated',
             'email' => 'newadmin@partsphere.in',
-            'mobile' => '+91 9999999901',
+            'mobile' => '9999999901',
             'current_password' => 'OldStrongPass@123',
         ])->assertOk()->assertJsonPath('data.email', 'newadmin@partsphere.in');
 

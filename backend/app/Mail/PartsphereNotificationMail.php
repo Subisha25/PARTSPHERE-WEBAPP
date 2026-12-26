@@ -4,6 +4,7 @@ namespace App\Mail;
 
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Attachment;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
@@ -25,7 +26,21 @@ class PartsphereNotificationMail extends Mailable
         public readonly ?string $ctaUrl = null,
         public readonly ?string $ctaLabel = null,
         public readonly ?string $exactSubject = null,
+        public readonly ?string $pdfBinary = null,
+        public readonly ?string $pdfFilename = null,
     ) {}
+
+    public function attachments(): array
+    {
+        if ($this->pdfBinary === null || $this->pdfBinary === '') {
+            return [];
+        }
+
+        return [
+            Attachment::fromData(fn () => $this->pdfBinary, $this->pdfFilename ?: 'invoice.pdf')
+                ->withMime('application/pdf'),
+        ];
+    }
 
     public function envelope(): Envelope
     {

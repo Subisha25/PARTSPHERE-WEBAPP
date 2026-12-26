@@ -40,7 +40,7 @@ class SpherePartsController extends Controller
                 'category:id,name',
                 'subcategory:id,name,parent_id',
                 'vendor:id,vendor_code,shop_name,status',
-                'warehouseStock:id,part_id,quantity_on_hand,quantity_reserved,quantity_damaged,reorder_level,average_cost_price,default_selling_price,rack_location',
+                'warehouseStock:id,part_id,quantity_on_hand,quantity_reserved,quantity_damaged,average_cost_price,default_selling_price,rack_location',
                 'vendorStocks:id,vendor_id,part_id,available_quantity,purchase_price,stock_status',
             ])
             ->latest('id');
@@ -104,14 +104,17 @@ class SpherePartsController extends Controller
     }
 
     /**
-     * Public/technician searchable list of active, in-stock catalogue parts for requests.
+     * Public/technician searchable list of active catalogue parts for requests.
+     * Includes OUT_OF_STOCK parts (flagged clearly) so Technicians can still request them.
      */
     public function activeCatalogue(Request $request): JsonResponse
     {
         $q = Part::query()
+            ->with([
+                'warehouseStock:id,part_id,quantity_on_hand,quantity_reserved,quantity_damaged',
+                'vendorStocks:id,vendor_id,part_id,available_quantity',
+            ])
             ->where('is_active', true)
-            ->where('stock_status', '!=', 'OUT_OF_STOCK')
-            ->select(['id', 'name', 'category_name', 'subcategory_name', 'brand', 'part_number', 'compatible_equipment', 'condition_type', 'unit', 'selling_price', 'stock_status'])
             ->orderBy('name');
 
         if ($request->filled('category')) {
@@ -125,10 +128,31 @@ class SpherePartsController extends Controller
             $q->where(fn ($sub) => $sub->where('name', 'like', "%{$s}%")->orWhere('part_number', 'like', "%{$s}%"));
         }
 
+        $rows = $q->limit(150)->get()->map(function (Part $p) {
+            $available = $p->part_source === 'SUPPLIER_STOCK' && $p->vendor_id
+                ? (int) $p->vendorStocks->where('vendor_id', $p->vendor_id)->sum('available_quantity')
+                : ($p->warehouseStock ? max(0, (int) $p->warehouseStock->quantity_on_hand - (int) $p->warehouseStock->quantity_reserved - (int) $p->warehouseStock->quantity_damaged) : 0);
+
+            return [
+                'id' => $p->id,
+                'name' => $p->name,
+                'category_name' => $p->category_name,
+                'subcategory_name' => $p->subcategory_name,
+                'brand' => $p->brand,
+                'part_number' => $p->part_number,
+                'compatible_equipment' => $p->compatible_equipment,
+                'condition_type' => $p->condition_type,
+                'unit' => $p->unit,
+                'selling_price' => (float) $p->selling_price,
+                'available_stock' => $available,
+                'stock_status' => $available > 0 ? 'IN_STOCK' : 'OUT_OF_STOCK',
+            ];
+        })->values();
+
         return response()->json([
             'success' => true,
             'message' => 'Active catalogue parts loaded.',
-            'data' => $q->limit(150)->get(),
+            'data' => $rows,
         ]);
     }
 
@@ -154,15 +178,15 @@ class SpherePartsController extends Controller
             'part_number' => ['nullable', 'string', 'max:100'],
             'compatible_equipment' => ['nullable', 'string', 'max:255'],
             'model_type' => ['nullable', 'string', 'max:150'],
-            'description' => ['required', 'string', 'min:5', 'max:3000'],
+            'description' => ['nullable', 'string', 'max:3000'],
             'condition_type' => ['required', 'string', 'max:40'],
+            'stock_quantity' => ['nullable', 'integer', 'min:0'],
             'available_quantity' => ['nullable', 'integer', 'min:0'],
             'unit' => ['nullable', 'string', 'max:30'],
             'selling_price' => ['required', 'numeric', 'min:0'],
             'purchase_price' => ['nullable', 'numeric', 'min:0'],
             'gst_rate' => ['nullable', 'numeric', 'min:0', 'max:28'],
             'vendor_id' => ['nullable', 'exists:vendors,id'],
-            'min_stock_alert' => ['nullable', 'integer', 'min:0'],
             'warranty_details' => ['nullable', 'string', 'max:255'],
             'storage_location' => ['nullable', 'string', 'max:120'],
             'images' => ['required', 'array', 'min:1', 'max:10'],
@@ -235,9 +259,8 @@ class SpherePartsController extends Controller
                 (float) ($v['gst_rate'] ?? 0),
             );
 
-            $qty = (int) ($v['available_quantity'] ?? 0);
-            $minAlert = (int) ($v['min_stock_alert'] ?? 0);
-            $stockStatus = $qty <= 0 ? 'OUT_OF_STOCK' : ($minAlert > 0 && $qty <= $minAlert ? 'LOW_STOCK' : 'IN_STOCK');
+            $qty = (int) ($v['stock_quantity'] ?? $v['available_quantity'] ?? 0);
+            $stockStatus = $qty > 0 ? 'IN_STOCK' : 'OUT_OF_STOCK';
 
             $part = Part::query()->create([
                 'part_category_id' => $category->id,
@@ -249,7 +272,7 @@ class SpherePartsController extends Controller
                 'part_number' => $partNo,
                 'compatible_equipment' => $v['compatible_equipment'] ?? null,
                 'model_type' => $v['model_type'] ?? null,
-                'description' => trim($v['description']),
+                'description' => isset($v['description']) && trim((string) $v['description']) !== '' ? trim((string) $v['description']) : null,
                 'condition_type' => trim($v['condition_type']),
                 'unit' => trim((string) ($v['unit'] ?? '')) ?: 'NOS',
                 'selling_price' => (float) $v['selling_price'],
@@ -257,13 +280,12 @@ class SpherePartsController extends Controller
                 'gst_rate' => isset($v['gst_rate']) && $v['gst_rate'] !== '' ? (float) $v['gst_rate'] : 0.00,
                 'vendor_id' => $partSource === 'SUPPLIER_STOCK' ? $supplier?->id : null,
                 'part_source' => $partSource,
-                'min_stock_alert' => $minAlert,
                 'stock_status' => $stockStatus,
                 'warranty_details' => $v['warranty_details'] ?? null,
                 'storage_location' => $v['storage_location'] ?? null,
                 'primary_photo_path' => $storedImages[0]['file_path'] ?? null,
                 'images' => $storedImages,
-                'is_active' => $qty > 0,
+                'is_active' => true,
                 'manually_disabled' => false,
             ]);
 
@@ -289,7 +311,6 @@ class SpherePartsController extends Controller
                     );
                     $ws->forceFill([
                         'default_selling_price' => (float) $v['selling_price'],
-                        'reorder_level' => $minAlert,
                         'rack_location' => $v['storage_location'] ?? null,
                     ])->save();
                 } else {
@@ -298,7 +319,6 @@ class SpherePartsController extends Controller
                         'quantity_on_hand' => 0,
                         'quantity_reserved' => 0,
                         'quantity_damaged' => 0,
-                        'reorder_level' => $minAlert,
                         'average_cost_price' => (float) ($v['purchase_price'] ?? 0),
                         'default_selling_price' => (float) $v['selling_price'],
                         'rack_location' => $v['storage_location'] ?? null,
@@ -329,14 +349,14 @@ class SpherePartsController extends Controller
             'part_number' => ['nullable', 'string', 'max:100'],
             'compatible_equipment' => ['nullable', 'string', 'max:255'],
             'model_type' => ['nullable', 'string', 'max:150'],
-            'description' => ['sometimes', 'string', 'min:5', 'max:3000'],
+            'description' => ['nullable', 'string', 'max:3000'],
             'condition_type' => ['sometimes', 'string', 'max:40'],
             'unit' => ['sometimes', 'string', 'max:30'],
             'selling_price' => ['sometimes', 'numeric', 'min:0'],
             'purchase_price' => ['nullable', 'numeric', 'min:0'],
             'gst_rate' => ['nullable', 'numeric', 'min:0', 'max:28'],
             'vendor_id' => ['nullable', 'exists:vendors,id'],
-            'min_stock_alert' => ['nullable', 'integer', 'min:0'],
+            'stock_quantity' => ['sometimes', 'integer', 'min:0'],
             'warranty_details' => ['nullable', 'string', 'max:255'],
             'storage_location' => ['nullable', 'string', 'max:120'],
             'is_active' => ['sometimes', 'boolean'],
@@ -359,51 +379,102 @@ class SpherePartsController extends Controller
             }
         }
 
-        DB::transaction(function () use ($v, $part, $request) {
-            if (! empty($v['category_name']) || array_key_exists('subcategory_name', $v)) {
-                [$category, $subCategory] = $this->resolveCategoryPair(
-                    trim($v['category_name'] ?? $part->category_name),
-                    array_key_exists('subcategory_name', $v) ? ($v['subcategory_name'] ? trim($v['subcategory_name']) : null) : $part->subcategory_name,
-                    (float) ($v['gst_rate'] ?? $part->gst_rate ?? 0),
-                );
-                $v['part_category_id'] = $category->id;
-                $v['category_name'] = $category->name;
-                $v['subcategory_id'] = $subCategory?->id;
-                $v['subcategory_name'] = $subCategory?->name;
-            }
+        try {
+            DB::transaction(function () use ($v, $part, $request) {
+                $newStockQty = array_key_exists('stock_quantity', $v) ? (int) $v['stock_quantity'] : null;
+                unset($v['stock_quantity']);
 
-            if (array_key_exists('part_number', $v)) {
-                $v['part_number'] = $v['part_number'] !== null && trim($v['part_number']) !== '' ? trim($v['part_number']) : null;
-            }
-
-            if (array_key_exists('is_active', $v)) {
-                $v['manually_disabled'] = ! $v['is_active'];
-            }
-
-            $part->fill($v)->save();
-
-            if ($part->warehouseStock) {
-                $wsUpdates = [];
-                if (array_key_exists('selling_price', $v)) {
-                    $wsUpdates['default_selling_price'] = (float) $v['selling_price'];
+                if (! empty($v['category_name']) || array_key_exists('subcategory_name', $v)) {
+                    [$category, $subCategory] = $this->resolveCategoryPair(
+                        trim($v['category_name'] ?? $part->category_name),
+                        array_key_exists('subcategory_name', $v) ? ($v['subcategory_name'] ? trim($v['subcategory_name']) : null) : $part->subcategory_name,
+                        (float) ($v['gst_rate'] ?? $part->gst_rate ?? 0),
+                    );
+                    $v['part_category_id'] = $category->id;
+                    $v['category_name'] = $category->name;
+                    $v['subcategory_id'] = $subCategory?->id;
+                    $v['subcategory_name'] = $subCategory?->name;
                 }
-                if (array_key_exists('min_stock_alert', $v)) {
-                    $wsUpdates['reorder_level'] = (int) $v['min_stock_alert'];
-                }
-                if (array_key_exists('storage_location', $v)) {
-                    $wsUpdates['rack_location'] = $v['storage_location'];
-                }
-                if ($wsUpdates) {
-                    $part->warehouseStock->fill($wsUpdates)->save();
-                }
-            }
 
-            if (! array_key_exists('is_active', $v)) {
-                $this->stockService->syncPartStockStatus($part->id);
-            }
+                if (array_key_exists('part_number', $v)) {
+                    $v['part_number'] = $v['part_number'] !== null && trim($v['part_number']) !== '' ? trim($v['part_number']) : null;
+                }
 
-            AuditLogger::log('SPHERE_PART_UPDATED', 'catalogue', "Updated part '{$part->name}'.", $request->user(), Part::class, $part->id, null, $request);
-        });
+                if (array_key_exists('is_active', $v)) {
+                    $v['manually_disabled'] = ! $v['is_active'];
+                }
+
+                $part->fill($v)->save();
+
+                if ($part->warehouseStock) {
+                    $wsUpdates = [];
+                    if (array_key_exists('selling_price', $v)) {
+                        $wsUpdates['default_selling_price'] = (float) $v['selling_price'];
+                    }
+                    if (array_key_exists('storage_location', $v)) {
+                        $wsUpdates['rack_location'] = $v['storage_location'];
+                    }
+                    if ($wsUpdates) {
+                        $part->warehouseStock->fill($wsUpdates)->save();
+                    }
+                }
+
+                if ($newStockQty !== null) {
+                    if ($part->part_source === 'SUPPLIER_STOCK' && $part->vendor_id) {
+                        $currentSupQty = (int) VendorStock::query()
+                            ->where('part_id', $part->id)
+                            ->where('vendor_id', $part->vendor_id)
+                            ->lockForUpdate()
+                            ->value('available_quantity');
+                        $delta = $newStockQty - $currentSupQty;
+                        if ($delta !== 0) {
+                            $this->stockService->adjustSupplierStock(
+                                vendorId: $part->vendor_id,
+                                partId: $part->id,
+                                quantityChange: $delta,
+                                purchasePrice: (float) ($part->purchase_price ?? 0),
+                                reason: "Stock quantity edited on part '{$part->name}' ({$currentSupQty} → {$newStockQty}).",
+                                movementType: $delta > 0 ? 'ADJUSTMENT_IN' : 'ADJUSTMENT_OUT',
+                                actor: $request->user(),
+                            );
+                        }
+                    } else {
+                        $ws = $this->stockService->lockOrCreateWarehouseRow($part->id, $request->user());
+                        $minAllowed = (int) $ws->quantity_reserved + (int) $ws->quantity_damaged;
+                        if ($newStockQty < $minAllowed) {
+                            throw new InvalidArgumentException("Stock quantity cannot be less than reserved/damaged units ({$minAllowed}).");
+                        }
+                        $delta = $newStockQty - (int) $ws->quantity_on_hand;
+                        if ($delta > 0) {
+                            $this->stockService->receiveIntoWarehouse(
+                                partId: $part->id,
+                                quantity: $delta,
+                                unitCost: (float) ($part->purchase_price ?? $part->selling_price ?? 0),
+                                movementType: 'ADJUSTMENT_IN',
+                                notes: "Stock quantity edited on part '{$part->name}' ({$ws->quantity_on_hand} → {$newStockQty}).",
+                                actor: $request->user(),
+                            );
+                        } elseif ($delta < 0) {
+                            $this->stockService->adjustWarehouse(
+                                partId: $part->id,
+                                type: 'ADJUSTMENT_OUT',
+                                quantity: abs($delta),
+                                reason: "Stock quantity edited on part '{$part->name}' ({$ws->quantity_on_hand} → {$newStockQty}).",
+                                actor: $request->user(),
+                            );
+                        }
+                    }
+                }
+
+                if (! array_key_exists('is_active', $v)) {
+                    $this->stockService->syncPartStockStatus($part->id);
+                }
+
+                AuditLogger::log('SPHERE_PART_UPDATED', 'catalogue', "Updated part '{$part->name}'.", $request->user(), Part::class, $part->id, null, $request);
+            });
+        } catch (InvalidArgumentException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        }
 
         return response()->json([
             'success' => true,
@@ -612,11 +683,12 @@ class SpherePartsController extends Controller
                 'shop_name' => $part->vendor->shop_name,
                 'status' => $part->vendor->status,
             ] : null,
-            'min_stock_alert' => (int) $part->min_stock_alert,
-            'stock_status' => $part->stock_status ?: ($availableStock <= 0 ? 'OUT_OF_STOCK' : 'IN_STOCK'),
+            'stock_status' => $availableStock > 0 ? 'IN_STOCK' : 'OUT_OF_STOCK',
             'warranty_details' => $part->warranty_details,
             'storage_location' => $part->storage_location ?: $ws?->rack_location,
+            'stock_quantity' => $isSupplier ? $supplierStockQty : ($ws ? (int) $ws->quantity_on_hand : 0),
             'available_stock' => $availableStock,
+            'available_quantity' => $availableStock,
             'quantity_on_hand' => $isSupplier ? $supplierStockQty : ($ws ? (int) $ws->quantity_on_hand : 0),
             'quantity_reserved' => $isSupplier ? 0 : ($ws ? (int) $ws->quantity_reserved : 0),
             'quantity_damaged' => $isSupplier ? 0 : ($ws ? (int) $ws->quantity_damaged : 0),

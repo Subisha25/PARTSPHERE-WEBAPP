@@ -11,11 +11,26 @@ enum DocumentType: string
     case LIVE_SELFIE = 'LIVE_SELFIE';
 
     /**
+     * Only the 4 required onboarding documents (ADDRESS_PROOF kept for legacy records).
+     *
+     * @return list<self>
+     */
+    public static function requiredCases(): array
+    {
+        return [
+            self::LIVE_SELFIE,
+            self::WORKSHOP_FRONT,
+            self::VISITING_CARD,
+            self::IDENTITY_PROOF,
+        ];
+    }
+
+    /**
      * @return list<string>
      */
     public static function requiredValues(): array
     {
-        return array_map(fn (self $type) => $type->value, self::cases());
+        return array_map(fn (self $type) => $type->value, self::requiredCases());
     }
 
     public function label(): string

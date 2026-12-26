@@ -355,8 +355,11 @@ class TechnicianRequestController extends Controller
                     return ['quotation' => $quotation->fresh(), 'order' => null, 'proforma_invoice' => null];
                 }
 
-                // ACCEPT -> Confirm order, reserve warehouse stock, generate Proforma Invoice!
+                // ACCEPT -> Confirm order, lock quotation & stock row, reserve/deduct once, generate single invoice!
                 $lockedQuote = Quotation::query()->whereKey($quotation->id)->lockForUpdate()->firstOrFail();
+                if (! in_array($lockedQuote->status, ['SENT', 'REVISED'], true)) {
+                    throw new InvalidArgumentException("Quotation cannot be accepted while status is {$lockedQuote->status}.");
+                }
                 if (Order::query()->where('quotation_id', $lockedQuote->id)->exists()) {
                     throw new InvalidArgumentException('An order has already been created for this quotation.');
                 }

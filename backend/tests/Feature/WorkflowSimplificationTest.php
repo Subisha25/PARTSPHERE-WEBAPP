@@ -70,6 +70,7 @@ class WorkflowSimplificationTest extends TestCase
             'address' => '10 Main St',
             'city' => 'Chennai',
             'state' => 'Tamil Nadu',
+            'pincode' => '600001',
         ])->assertCreated()->assertJsonPath('data.status', 'VERIFIED');
         $sup1Id = $sup1Res->json('data.id');
 
@@ -80,6 +81,7 @@ class WorkflowSimplificationTest extends TestCase
             'address' => '20 Anna Rd',
             'city' => 'Coimbatore',
             'state' => 'Tamil Nadu',
+            'pincode' => '641001',
         ])->assertCreated()->assertJsonPath('data.status', 'VERIFIED');
         $sup2Id = $sup2Res->json('data.id');
 
@@ -120,14 +122,14 @@ class WorkflowSimplificationTest extends TestCase
         ])->assertCreated();
         $part2Id = $p2->json('data.id');
 
-        // 4. Reduce Supplier 1 stock to 0 -> becomes OUT_OF_STOCK & inactive; Supplier 2 untouched!
+        // 4. Reduce Supplier 1 stock to 0 -> becomes OUT_OF_STOCK while staying ACTIVE (only manual disable deactivates!); Supplier 2 untouched!
         $this->asToken($token)->postJson("/api/v1/admin/sphere-parts/{$part1Id}/stock", [
             'mode' => 'REDUCE',
             'quantity' => 5,
             'reason' => 'Sold out completely.',
         ])->assertOk()
             ->assertJsonPath('data.stock_status', 'OUT_OF_STOCK')
-            ->assertJsonPath('data.is_active', false);
+            ->assertJsonPath('data.is_active', true);
 
         $this->assertSame(3, (int) VendorStock::query()->where('vendor_id', $sup2Id)->where('part_id', $part2Id)->value('available_quantity'));
 

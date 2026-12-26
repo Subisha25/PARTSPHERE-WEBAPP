@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Boxes, FileText, MapPin, ShoppingCart, Store, Wrench } from 'lucide-react';
+import { ArrowLeft, Boxes, CheckCircle2, FileText, MapPin, Power, ShoppingCart, Store, Wrench, XCircle } from 'lucide-react';
 import { api } from '../lib/api';
 import { extractApiError, formatCurrency, formatDate, formatDateTime } from '../lib/utils';
 import type { ApiResponse } from '../types';
 import { AppLayout } from '../components/layout/AppLayout';
-import { Alert, Badge, Card, CardContent, CardHeader, StatusBadge } from '../components/ui';
+import { Alert, Badge, Button, Card, CardContent, CardHeader, Modal, StatusBadge, Textarea, useToast } from '../components/ui';
 
 interface SupplierDoc {
   id: number;
@@ -95,19 +95,49 @@ function SupplierDocPreview({ supplierId, doc }: { supplierId: number; doc: Supp
 
 export function AdminSupplierDetailPage() {
   const { id } = useParams();
+  const { showToast } = useToast();
   const [supplier, setSupplier] = useState<SupplierDetail | null>(null);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [approveOpen, setApproveOpen] = useState(false);
+  const [rejectOpen, setRejectOpen] = useState(false);
+  const [rejectReason, setRejectReason] = useState('');
+  const [rejectError, setRejectError] = useState<string | null>(null);
+  const [toggleOpen, setToggleOpen] = useState(false);
 
-  useEffect(() => {
+  const loadSupplier = () => {
     if (!id) return;
     setLoading(true);
     api.get<ApiResponse<SupplierDetail>>(`/admin/vendors/${id}`)
       .then((res) => setSupplier(res.data.data))
       .catch((err) => setError(extractApiError(err, 'Failed to load supplier details.')))
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadSupplier();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  const runStatusUpdate = async (status: string, notes?: string) => {
+    if (!supplier || saving) return;
+    setSaving(true);
+    try {
+      await api.patch(`/admin/vendors/${supplier.id}/status`, { status, notes });
+      showToast('success', 'Supplier Status Updated', `${supplier.shop_name} → ${status}`);
+      setApproveOpen(false);
+      setRejectOpen(false);
+      setToggleOpen(false);
+      setRejectReason('');
+      loadSupplier();
+    } catch (err) {
+      showToast('error', 'Update Failed', extractApiError(err));
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const filteredParts = (supplier?.supplied_parts ?? []).filter((p) => {
     const q = search.trim().toLowerCase();
@@ -129,7 +159,22 @@ export function AdminSupplierDetailPage() {
             </h1>
             {supplier && <p className="text-xs font-mono text-[#5A6B7C]">{supplier.vendor_code} • No login access</p>}
           </div>
-          {supplier && <StatusBadge status={supplier.status} />}
+          {supplier && (
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusBadge status={supplier.status} />
+              {['PENDING', 'UNDER_REVIEW', 'VISIT_SCHEDULED', 'IDENTIFIED'].includes(supplier.status) && (
+                <>
+                  <Button variant="secondary" size="sm" onClick={() => setApproveOpen(true)} leftIcon={<CheckCircle2 className="h-3.5 w-3.5" />}>Approve</Button>
+                  <Button variant="danger" size="sm" onClick={() => { setRejectReason(''); setRejectError(null); setRejectOpen(true); }} leftIcon={<XCircle className="h-3.5 w-3.5" />}>Reject</Button>
+                </>
+              )}
+              {(supplier.status === 'VERIFIED' || supplier.status === 'INACTIVE') && (
+                <Button variant="outline" size="sm" onClick={() => setToggleOpen(true)} leftIcon={<Power className={`h-3.5 w-3.5 ${supplier.status === 'VERIFIED' ? 'text-[#B42318]' : 'text-[#147D72]'}`} />}>
+                  {supplier.status === 'VERIFIED' ? 'Deactivate' : 'Activate'}
+                </Button>
+              )}
+            </div>
+          )}
         </div>
 
         {error && <Alert variant="danger">{error}</Alert>}
@@ -174,9 +219,6 @@ export function AdminSupplierDetailPage() {
                   <p><strong>Contact Person:</strong> {supplier.full_name}</p>
                   <p><strong>Mobile:</strong> <span className="font-mono">{supplier.mobile}</span></p>
                   <p><strong>Email:</strong> {supplier.email || '—'}</p>
-                  <p><strong>Business Type:</strong> {supplier.business_type || '—'}</p>
-                  <p><strong>Products Supplied:</strong> {supplier.products_supplied || '—'}</p>
-                  <p><strong>Categories:</strong> {supplier.categories_supplied || '—'}</p>
                   <p className="flex items-start gap-1 pt-1 border-t border-[#E2EAE6]">
                     <MapPin className="h-3.5 w-3.5 text-[#147D72] shrink-0 mt-0.5" />
                     <span>{supplier.address}, {supplier.city}{supplier.district ? `, ${supplier.district}` : ''}, {supplier.state} {supplier.pincode || ''}</span>
@@ -238,7 +280,7 @@ export function AdminSupplierDetailPage() {
                           <td className="px-4 py-2.5 text-right font-mono">{p.sold_quantity}</td>
                           <td className="px-4 py-2.5 text-right font-mono">{p.purchase_price !== null ? formatCurrency(p.purchase_price) : '—'}</td>
                           <td className="px-4 py-2.5 text-right font-mono font-semibold">{formatCurrency(p.selling_price)}</td>
-                          <td className="px-4 py-2.5"><Badge variant={p.stock_status === 'OUT_OF_STOCK' ? 'danger' : p.stock_status === 'LOW_STOCK' ? 'champagne' : 'emerald'}>{p.stock_status.replace(/_/g, ' ')}</Badge></td>
+                          <td className="px-4 py-2.5"><Badge variant={p.stock_status === 'OUT_OF_STOCK' ? 'danger' : 'emerald'}>{p.stock_status.replace(/_/g, ' ')}</Badge></td>
                         </tr>
                       ))
                     )}
@@ -297,6 +339,51 @@ export function AdminSupplierDetailPage() {
           </>
         )}
       </div>
+
+      {/* Approve Confirm Modal */}
+      <Modal
+        open={approveOpen}
+        onClose={() => !saving && setApproveOpen(false)}
+        title="Approve Supplier?"
+        size="sm"
+        footer={<><Button variant="outline" onClick={() => setApproveOpen(false)} disabled={saving}>No, Cancel</Button><Button variant="secondary" isLoading={saving} onClick={() => void runStatusUpdate('VERIFIED')}>Yes, Approve</Button></>}
+      >
+        {supplier && (
+          <div className="rounded-xl border border-[#E2EAE6] bg-[#F4F7F5]/60 p-3.5 text-xs space-y-2">
+            <div className="flex justify-between gap-2"><span className="text-[#5A6B7C]">Supplier:</span><span className="font-semibold text-[#102A35]">{supplier.shop_name}</span></div>
+            <div className="flex justify-between gap-2 items-center"><span className="text-[#5A6B7C]">Current Status:</span><StatusBadge status={supplier.status} /></div>
+            <div className="flex justify-between gap-2 items-center"><span className="text-[#5A6B7C]">New Status:</span><StatusBadge status="VERIFIED" /></div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Reject Modal */}
+      <Modal
+        open={rejectOpen}
+        onClose={() => !saving && setRejectOpen(false)}
+        title="Reject Supplier Application"
+        size="sm"
+        footer={<><Button variant="outline" onClick={() => setRejectOpen(false)} disabled={saving}>Cancel</Button><Button variant="danger" isLoading={saving} onClick={() => { if (rejectReason.trim().length < 3) { setRejectError('Rejection reason is required.'); return; } void runStatusUpdate('REJECTED', rejectReason.trim()); }}>Confirm Reject</Button></>}
+      >
+        <Textarea label="Rejection Reason" required rows={3} value={rejectReason} error={rejectError ?? undefined} onChange={(e) => { setRejectReason(e.target.value); setRejectError(null); }} />
+      </Modal>
+
+      {/* Activate / Deactivate Modal */}
+      <Modal
+        open={toggleOpen}
+        onClose={() => !saving && setToggleOpen(false)}
+        title={supplier?.status === 'VERIFIED' ? 'Deactivate Supplier?' : 'Activate Supplier?'}
+        size="sm"
+        footer={<><Button variant="outline" onClick={() => setToggleOpen(false)} disabled={saving}>Cancel</Button><Button variant={supplier?.status === 'VERIFIED' ? 'danger' : 'secondary'} isLoading={saving} onClick={() => void runStatusUpdate(supplier?.status === 'VERIFIED' ? 'INACTIVE' : 'VERIFIED', supplier?.status === 'VERIFIED' ? 'Deactivated by Super Admin.' : undefined)}>{supplier?.status === 'VERIFIED' ? 'Confirm Deactivate' : 'Confirm Activate'}</Button></>}
+      >
+        {supplier && (
+          <div className="rounded-xl border border-[#E2EAE6] bg-[#F4F7F5]/60 p-3.5 text-xs space-y-2">
+            <div className="flex justify-between gap-2"><span className="text-[#5A6B7C]">Supplier:</span><span className="font-semibold text-[#102A35]">{supplier.shop_name}</span></div>
+            <div className="flex justify-between gap-2 items-center"><span className="text-[#5A6B7C]">Current Status:</span><StatusBadge status={supplier.status} /></div>
+            <div className="flex justify-between gap-2 items-center"><span className="text-[#5A6B7C]">New Status:</span><StatusBadge status={supplier.status === 'VERIFIED' ? 'INACTIVE' : 'VERIFIED'} /></div>
+          </div>
+        )}
+      </Modal>
     </AppLayout>
   );
 }

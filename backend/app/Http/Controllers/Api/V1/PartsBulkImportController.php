@@ -38,7 +38,6 @@ class PartsBulkImportController extends Controller
         'selling_price',
         'purchase_price',
         'gst_percent',
-        'min_stock',
         'image_urls',
     ];
 
@@ -74,7 +73,6 @@ class PartsBulkImportController extends Controller
             '2450',
             '1800',
             '18',
-            '3',
             '',
         ];
         foreach ($sample1 as $colIdx => $val) {
@@ -189,7 +187,6 @@ class PartsBulkImportController extends Controller
                 'selling_price' => $get('selling_price'),
                 'purchase_price' => $get('purchase_price'),
                 'gst_percent' => $get('gst_percent'),
-                'min_stock' => $get('min_stock') !== '' ? $get('min_stock') : '0',
                 'image_urls' => $get('image_urls'),
             ];
 
@@ -253,7 +250,6 @@ class PartsBulkImportController extends Controller
                 'selling_price' => (string) ($row['selling_price'] ?? ''),
                 'purchase_price' => (string) ($row['purchase_price'] ?? ''),
                 'gst_percent' => (string) ($row['gst_percent'] ?? ''),
-                'min_stock' => (string) ($row['min_stock'] ?? '0'),
                 'image_urls' => trim((string) ($row['image_urls'] ?? '')),
             ];
 
@@ -315,7 +311,6 @@ class PartsBulkImportController extends Controller
                     $sellingPrice = (float) $normalized['selling_price'];
                     $purchasePrice = $normalized['purchase_price'] !== '' ? (float) $normalized['purchase_price'] : null;
                     $gst = $normalized['gst_percent'] !== '' ? (float) $normalized['gst_percent'] : 0.00;
-                    $minStock = (int) ($normalized['min_stock'] !== '' ? $normalized['min_stock'] : 0);
 
                     $part = Part::query()->create([
                         'part_category_id' => $cat->id,
@@ -334,10 +329,9 @@ class PartsBulkImportController extends Controller
                         'gst_rate' => $gst,
                         'vendor_id' => $vendorId,
                         'part_source' => $normalized['part_source'],
-                        'min_stock_alert' => $minStock,
-                        'stock_status' => $qty <= 0 ? 'OUT_OF_STOCK' : ($minStock > 0 && $qty <= $minStock ? 'LOW_STOCK' : 'IN_STOCK'),
+                        'stock_status' => $qty > 0 ? 'IN_STOCK' : 'OUT_OF_STOCK',
                         'images' => $images ?: null,
-                        'is_active' => $qty > 0,
+                        'is_active' => true,
                         'manually_disabled' => false,
                     ]);
 
@@ -363,7 +357,6 @@ class PartsBulkImportController extends Controller
                             );
                             $ws->forceFill([
                                 'default_selling_price' => $sellingPrice,
-                                'reorder_level' => $minStock,
                             ])->save();
                         } else {
                             WarehouseStock::query()->create([
@@ -371,7 +364,6 @@ class PartsBulkImportController extends Controller
                                 'quantity_on_hand' => 0,
                                 'quantity_reserved' => 0,
                                 'quantity_damaged' => 0,
-                                'reorder_level' => $minStock,
                                 'average_cost_price' => $purchasePrice ?? 0,
                                 'default_selling_price' => $sellingPrice,
                                 'updated_by' => $request->user()->id,

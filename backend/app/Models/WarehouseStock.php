@@ -11,7 +11,7 @@ class WarehouseStock extends Model
 
     protected $fillable = [
         'part_id', 'rack_location', 'sku_batch', 'quantity_on_hand',
-        'quantity_reserved', 'quantity_damaged', 'reorder_level',
+        'quantity_reserved', 'quantity_damaged',
         'average_cost_price', 'default_selling_price', 'condition_status',
         'last_inspected_at', 'updated_by',
     ];
@@ -24,7 +24,6 @@ class WarehouseStock extends Model
             'quantity_on_hand' => 'integer',
             'quantity_reserved' => 'integer',
             'quantity_damaged' => 'integer',
-            'reorder_level' => 'integer',
             'average_cost_price' => 'decimal:2',
             'default_selling_price' => 'decimal:2',
             'last_inspected_at' => 'datetime',

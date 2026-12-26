@@ -17,7 +17,7 @@ class Part extends Model
         'name', 'brand', 'part_number',
         'compatible_equipment', 'model_type', 'oem_number', 'hsn_code',
         'gst_rate', 'condition_type', 'unit', 'selling_price', 'purchase_price',
-        'vendor_id', 'part_source', 'min_stock_alert', 'stock_status',
+        'vendor_id', 'part_source', 'stock_status',
         'warranty_details', 'storage_location',
         'description', 'primary_photo_path', 'images', 'is_active', 'manually_disabled',
     ];
@@ -28,7 +28,6 @@ class Part extends Model
             'gst_rate' => 'decimal:2',
             'selling_price' => 'decimal:2',
             'purchase_price' => 'decimal:2',
-            'min_stock_alert' => 'integer',
             'images' => 'array',
             'is_active' => 'boolean',
             'manually_disabled' => 'boolean',

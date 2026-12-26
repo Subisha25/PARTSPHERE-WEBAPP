@@ -154,7 +154,7 @@ export function ProfilePage() {
 
     if (trimmedName.length < 2) clientErrors.name = 'Full name must be at least 2 characters.';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) clientErrors.email = 'Enter a valid email address.';
-    if (trimmedMobile.length < 8) clientErrors.mobile = 'Enter a valid mobile number (at least 8 digits).';
+    if (!/^\d{10}$/.test(trimmedMobile)) clientErrors.mobile = 'Enter a valid 10-digit Indian mobile number.';
     if (sensitiveChanged && !form.current_password) {
       clientErrors.current_password = 'Enter your current password to confirm email or mobile changes.';
     }
@@ -302,12 +302,6 @@ export function ProfilePage() {
           </p>
         </div>
 
-        {profile?.must_change_password && (
-          <Alert variant="warning" title="Password Change Required">
-            You are signed in with a temporary password. Please update your password below before continuing routine operations.
-          </Alert>
-        )}
-
         {error && <Alert variant="danger">{error}</Alert>}
 
         {loading && !profile ? (
@@ -403,11 +397,13 @@ export function ProfilePage() {
                     />
                     <Input
                       label="Mobile Number"
+                      inputMode="numeric"
+                      maxLength={10}
                       required
                       value={form.mobile}
                       error={profileErrors.mobile}
                       onChange={(e) => {
-                        setForm({ ...form, mobile: e.target.value });
+                        setForm({ ...form, mobile: e.target.value.replace(/\D+/g, '').slice(0, 10) });
                         setProfileErrors((prev) => ({ ...prev, mobile: '' }));
                       }}
                     />

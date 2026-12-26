@@ -64,6 +64,22 @@ class AuthController extends Controller
             ], 403);
         }
 
+        if ($user->role === UserRole::TECHNICIAN) {
+            $status = $user->technicianProfile?->verification_status?->value ?? 'PENDING';
+            if ($status !== 'VERIFIED') {
+                $msg = match ($status) {
+                    'REJECTED' => 'Your technician registration was rejected. Contact Super Admin.',
+                    'SUSPENDED' => 'Your technician account has been suspended. Contact Super Admin.',
+                    default => 'Your account is waiting for Super Admin approval.',
+                };
+
+                return response()->json([
+                    'success' => false,
+                    'message' => $msg,
+                ], 403);
+            }
+        }
+
         $user->forceFill(['last_login_at' => now()])->save();
 
         $abilities = $user->isSuperAdmin() ? ['admin:*'] : ['technician:*'];

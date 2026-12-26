@@ -385,7 +385,7 @@ export function SupplierEcosystemSection() {
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3">
                   <div className="flex items-center gap-2 text-xs font-semibold text-rose-200">
                     <Ban className="h-4 w-4 text-rose-400" />
-                    <span>Vendor Login Access:</span>
+                    <span>Supplier Login Access:</span>
                     <span className="font-mono font-extrabold text-rose-300">STRICTLY BLOCKED</span>
                   </div>
                   <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-rose-300">

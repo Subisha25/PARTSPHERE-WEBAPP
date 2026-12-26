@@ -271,7 +271,7 @@ class OrderPaymentInvoiceController extends Controller
         }
 
         $result = DB::transaction(function () use ($order, $request) {
-            $locked = Order::query()->with('technicianProfile')->whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $locked = Order::query()->with('technicianProfile.user')->whereKey($order->id)->lockForUpdate()->firstOrFail();
             $locked->forceFill([
                 'payment_status' => 'SUCCESS',
                 'payment_confirmed_at' => now(),
@@ -326,7 +326,7 @@ class OrderPaymentInvoiceController extends Controller
         }
 
         $result = DB::transaction(function () use ($order, $request) {
-            $locked = Order::query()->with('technicianProfile')->whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $locked = Order::query()->with('technicianProfile.user')->whereKey($order->id)->lockForUpdate()->firstOrFail();
             $locked->forceFill([
                 'status' => 'COMPLETED',
                 'completed_at' => now(),
@@ -338,12 +338,64 @@ class OrderPaymentInvoiceController extends Controller
 
             AuditLogger::log('ORDER_COMPLETED', 'orders', "Order {$locked->order_number} closed/completed by Super Admin.", $request->user(), Order::class, $locked->id, null, $request);
             if ($techUserId) {
-                NotificationService::notifyUser($techUserId, 'ORDER_COMPLETED', 'Order Completed', "Order {$locked->order_number} has been closed and marked COMPLETED.", 'success', '/technician/orders');
+                $note = NotificationService::notifyUser(
+                    $techUserId,
+                    'ORDER_COMPLETED',
+                    'Order Completed',
+                    "Order {$locked->order_number} has been closed and marked COMPLETED. Your consolidated invoice is attached.",
+                    'success',
+                    "/technician/orders/{$locked->id}",
+                    sendEmail: false,
+                );
                 $this->chatService->postPrivateOrderMessage(
                     $request->user(),
                     $techUserId,
-                    "🎉 Order {$locked->order_number} is now COMPLETED and closed. Thank you for ordering with PARTSPHERE!",
+                    "Order {$locked->order_number} is now COMPLETED and closed. Thank you for ordering with PARTSPHERE!",
                 );
+
+                // Send ONE order-completed email to the Technician with the consolidated invoice PDF attached
+                $techUser = $locked->technicianProfile?->user;
+                if ($techUser && ! empty($techUser->email)) {
+                    $pdfBinary = null;
+                    $pdfFilename = null;
+                    if ($invoice) {
+                        if (! $invoice->pdf_path || ! Storage::disk(PrivateMediaService::DISK)->exists($invoice->pdf_path)) {
+                            $this->invoiceService->renderAndStorePdf($invoice);
+                            $invoice->refresh();
+                        }
+                        if ($invoice->pdf_path && Storage::disk(PrivateMediaService::DISK)->exists($invoice->pdf_path)) {
+                            $pdfBinary = Storage::disk(PrivateMediaService::DISK)->get($invoice->pdf_path);
+                            $pdfFilename = "{$invoice->invoice_number}.pdf";
+                        }
+                    }
+
+                    $frontendBase = rtrim((string) config('partsphere.frontend_url', 'http://localhost:5173'), '/');
+                    $emailResult = NotificationService::sendBrandedEmailSafely(
+                        toEmail: $techUser->email,
+                        recipientName: $techUser->name,
+                        eventTitle: "Order {$locked->order_number} Completed",
+                        eventMessage: "Your order {$locked->order_number} has been completed and closed. Please find your consolidated invoice attached as a PDF.",
+                        eventType: 'ORDER_COMPLETED',
+                        severity: 'success',
+                        ctaUrl: "{$frontendBase}/technician/orders/{$locked->id}",
+                        ctaLabel: 'View Order Details',
+                        details: array_filter([
+                            'Order Number' => $locked->order_number,
+                            'Invoice Number' => $invoice?->invoice_number,
+                            'Total Amount' => 'Rs. '.number_format((float) $locked->grand_total, 2),
+                            'Status' => 'COMPLETED',
+                        ]),
+                        exactSubject: "PARTSPHERE – Order {$locked->order_number} Completed & Invoice",
+                        pdfBinary: $pdfBinary,
+                        pdfFilename: $pdfFilename,
+                    );
+
+                    $note->forceFill([
+                        'email_delivery_status' => $emailResult['status'],
+                        'email_sent_at' => in_array($emailResult['status'], ['SENT', 'LOGGED'], true) ? now() : null,
+                        'email_error' => $emailResult['error'],
+                    ])->save();
+                }
             }
 
             return ['order' => $locked->fresh(), 'invoice' => $invoice];

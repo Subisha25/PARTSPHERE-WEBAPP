@@ -179,7 +179,7 @@ export function LoginPage() {
                 <Input
                   label="Email Address"
                   type="email"
-                  placeholder="name@partsphere.in"
+                  placeholder="Enter your email address"
                   autoComplete="email"
                   required
                   leftIcon={<Mail className="h-4 w-4" />}

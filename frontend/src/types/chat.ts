@@ -2,11 +2,21 @@ export interface ChatUserSummary {
   id: number;
   name: string;
   email: string | null;
+  mobile?: string | null;
   role: string;
+  has_profile_photo?: boolean;
   workshop_name?: string | null;
   city?: string | null;
   is_online: boolean;
   last_seen_at?: string | null;
+  conversation_id?: number | null;
+  unread_count?: number;
+  latest_message?: {
+    id: number;
+    body: string | null;
+    created_at: string | null;
+  } | null;
+  last_message_at?: string | null;
 }
 
 export interface ChatConversation {

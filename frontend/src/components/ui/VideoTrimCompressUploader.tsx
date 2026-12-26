@@ -15,6 +15,7 @@ interface VideoTrimCompressUploaderProps {
   label: string;
   buttonLabel: string;
   disabled?: boolean;
+  hasSavedVideo?: boolean;
   onStateChange?: (stage: VideoUploadStage) => void;
   onSelectionInvalidated?: () => void;
   onReadyToUpload: (
@@ -28,6 +29,7 @@ export function VideoTrimCompressUploader({
   label,
   buttonLabel,
   disabled = false,
+  hasSavedVideo = false,
   onStateChange,
   onSelectionInvalidated,
   onReadyToUpload,
@@ -92,6 +94,9 @@ export function VideoTrimCompressUploader({
       setStatusText(
         `Compressed & uploaded (${formatDuration(processed.durationSeconds)}) • ${formatFileSize(processed.originalBytes)} → ${formatFileSize(processed.compressedBytes)}`,
       );
+      // Clear local compressed preview immediately after upload succeeds so ONLY the parent's persisted video player renders
+      URL.revokeObjectURL(nextCompUrl);
+      setCompressedUrl(null);
       setNeedsTrim(false);
       setSourceFile(null);
       if (sourceUrl) {
@@ -267,9 +272,10 @@ export function VideoTrimCompressUploader({
       )}
 
       {statusText && <p className="text-[11px] font-medium text-[#147D72]">{statusText}</p>}
-      {compressedUrl && (stage === 'uploading' || stage === 'done') && (
+      {/* Show temporary compressed preview ONLY while uploading a first video (never alongside a persisted uploaded player) */}
+      {compressedUrl && stage === 'uploading' && !hasSavedVideo && (
         <div className="space-y-1">
-          <p className="text-[10px] font-medium text-[#5A6B7C]">Compressed Preview:</p>
+          <p className="text-[10px] font-medium text-[#5A6B7C]">Compressed Preview (uploading...):</p>
           <video src={compressedUrl} controls playsInline className="w-full max-h-40 rounded-lg border border-[#E2EAE6] bg-black object-contain" />
         </div>
       )}

@@ -240,7 +240,7 @@ export function TechnicianCataloguePage() {
                       <p className="text-sm font-bold text-[#102A35] truncate">{p.name}</p>
                       <p className="text-[11px] text-[#5A6B7C]">{p.category_name}{p.subcategory_name ? ` → ${p.subcategory_name}` : ''}</p>
                     </div>
-                    <Badge variant={p.stock_status === 'LOW_STOCK' ? 'champagne' : 'emerald'}>
+                    <Badge variant={p.stock_status === 'OUT_OF_STOCK' ? 'danger' : 'emerald'}>
                       {p.available_quantity} {p.unit}
                     </Badge>
                   </div>

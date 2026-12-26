@@ -152,12 +152,14 @@ export function VendorRegisterPage() {
                 <Input
                   name="mobile"
                   label="Mobile Number"
+                  inputMode="numeric"
+                  maxLength={10}
                   required
                   placeholder="10-digit Indian mobile number"
                   value={mobile}
                   error={errors.mobile}
                   onChange={(e) => {
-                    setMobile(e.target.value);
+                    setMobile(e.target.value.replace(/\D+/g, '').slice(0, 10));
                     setErrors((p) => ({ ...p, mobile: '' }));
                   }}
                 />

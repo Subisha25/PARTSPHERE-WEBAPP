@@ -247,11 +247,17 @@ class FulfilmentAndDisputeController extends Controller
 
                 $actor = $request->user();
                 $orderNum = $lockedOrder->order_number;
-                DB::afterCommit(function () use ($actor, $techUserId, $orderNum, $shipSummary, $orderDetailUrl) {
+                $packingVidId = PackingEvidence::query()
+                    ->where('order_id', $lockedOrder->id)
+                    ->where('evidence_type', 'PACKING_VIDEO')
+                    ->latest('id')
+                    ->value('id');
+                $videoTag = $packingVidId ? " [[PACKING_VIDEO:{$packingVidId}]]" : '';
+                DB::afterCommit(function () use ($actor, $techUserId, $orderNum, $shipSummary, $orderDetailUrl, $videoTag) {
                     $this->chatService->postPrivateOrderMessage(
                         $actor,
                         $techUserId,
-                        "📦 Order {$orderNum} has been SHIPPED{$shipSummary}. Open your Order Details to watch the packing video and confirm delivery: {$orderDetailUrl}",
+                        "📦 Order {$orderNum} has been SHIPPED{$shipSummary}. View Order Details: {$orderDetailUrl}{$videoTag}",
                     );
                 });
 
@@ -405,11 +411,18 @@ class FulfilmentAndDisputeController extends Controller
             $actor = $request->user();
             $techUid = $profile->user_id;
             $orderNum = $order->order_number;
-            DB::afterCommit(function () use ($actor, $techUid, $orderNum) {
+            $adminOrderUrl = "/admin/orders/{$order->id}";
+            $unboxVidId = DeliveryEvidence::query()
+                ->where('order_id', $order->id)
+                ->where('evidence_type', 'UNBOXING_VIDEO')
+                ->latest('id')
+                ->value('id');
+            $videoTag = $unboxVidId ? " [[UNBOXING_VIDEO:{$unboxVidId}]]" : '';
+            DB::afterCommit(function () use ($actor, $techUid, $orderNum, $adminOrderUrl, $videoTag) {
                 $this->chatService->postPrivateOrderMessage(
                     $actor,
                     $techUid,
-                    "✅ Delivery confirmed for order {$orderNum}. Unboxing video & review submitted. Status: DELIVERED.",
+                    "✅ Delivery confirmed for order {$orderNum}. Unboxing video & review submitted. Status: DELIVERED. {$adminOrderUrl}{$videoTag}",
                 );
             });
         });

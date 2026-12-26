@@ -90,17 +90,19 @@ class AdminVendorController extends Controller
      */
     public function store(Request $request): JsonResponse
     {
+        $hasShop = $request->has('has_shop') ? $request->boolean('has_shop') : true;
+
         $validated = $request->validate([
             'full_name' => ['required', 'string', 'min:2', 'max:150'],
-            'shop_name' => ['required', 'string', 'min:2', 'max:180'],
-            'mobile' => ['required', 'string', 'min:8', 'max:20'],
-            'alternate_mobile' => ['nullable', 'string', 'max:20'],
+            'shop_name' => [$hasShop ? 'required' : 'nullable', 'string', 'min:2', 'max:180'],
+            'mobile' => ['required', 'string', 'regex:/^\d{10}$/'],
+            'alternate_mobile' => ['nullable', 'string', 'regex:/^\d{10}$/'],
             'email' => ['nullable', 'email', 'max:255'],
             'address' => ['required', 'string', 'min:5', 'max:1000'],
             'city' => ['required', 'string', 'max:100'],
             'district' => ['nullable', 'string', 'max:100'],
             'state' => ['required', 'string', 'max:100'],
-            'pincode' => ['nullable', 'string', 'max:12'],
+            'pincode' => ['required', 'string', 'regex:/^\d{6}$/'],
             'business_type' => ['nullable', 'string', 'max:120'],
             'products_supplied' => ['nullable', 'string', 'max:2000'],
             'categories_supplied' => ['nullable', 'string', 'max:1500'],
@@ -108,19 +110,57 @@ class AdminVendorController extends Controller
             'gstin' => ['nullable', 'string', 'max:20'],
             'physical_visit_date' => ['nullable', 'date'],
             'admin_verification_notes' => ['nullable', 'string', 'max:2000'],
+            'has_shop' => ['nullable', 'boolean'],
+            'supplier_photo' => ['nullable', 'file', 'max:5120', 'mimes:jpg,jpeg,png,webp'],
+            'shop_photo' => ['nullable', 'file', 'max:5120', 'mimes:jpg,jpeg,png,webp'],
+            'business_proof' => ['nullable', 'file', 'max:5120', 'mimes:jpg,jpeg,png,webp,pdf'],
+        ], [
+            'mobile.regex' => 'Enter a valid 10-digit Indian mobile number.',
+            'alternate_mobile.regex' => 'Enter a valid 10-digit alternate mobile number.',
+            'pincode.regex' => 'Enter a valid 6-digit Indian pincode.',
+            'shop_name.required' => 'Shop Name is required when the supplier has a shop.',
         ]);
 
         $code = 'SUP-'.now()->format('Y').'-'.strtoupper(Str::random(5));
 
-        $vendor = Vendor::query()->create([
-            ...$validated,
-            'vendor_code' => $code,
-            'status' => 'VERIFIED',
-            'application_source' => 'ADMIN',
-            'created_by' => $request->user()->id,
-            'verified_by' => $request->user()->id,
-            'verified_at' => now(),
-        ]);
+        $vendorData = collect($validated)
+            ->except(['has_shop', 'supplier_photo', 'shop_photo', 'business_proof'])
+            ->all();
+        if (empty($vendorData['shop_name'])) {
+            $vendorData['shop_name'] = $validated['full_name'];
+        }
+
+        $vendor = DB::transaction(function () use ($vendorData, $code, $request) {
+            $vendor = Vendor::query()->create([
+                ...$vendorData,
+                'vendor_code' => $code,
+                'status' => 'VERIFIED',
+                'application_source' => 'ADMIN',
+                'created_by' => $request->user()->id,
+                'verified_by' => $request->user()->id,
+                'verified_at' => now(),
+            ]);
+
+            $fileMap = [
+                'supplier_photo' => ['type' => 'IDENTITY_PROOF', 'mode' => 'image'],
+                'shop_photo' => ['type' => 'SHOP_PHOTO', 'mode' => 'image'],
+                'business_proof' => ['type' => 'GST_CERTIFICATE', 'mode' => 'doc'],
+            ];
+            foreach ($fileMap as $field => $cfg) {
+                if ($request->hasFile($field)) {
+                    $saved = $this->mediaService->store($request->file($field), "vendors/{$vendor->id}", $cfg['mode']);
+                    VendorDocument::query()->create([
+                        'vendor_id' => $vendor->id,
+                        'document_type' => $cfg['type'],
+                        ...$saved,
+                        'capture_source' => 'UPLOAD',
+                        'uploaded_by' => $request->user()->id,
+                    ]);
+                }
+            }
+
+            return $vendor;
+        });
 
         AuditLogger::log('SUPPLIER_CREATED', 'suppliers', "Created active supplier {$vendor->shop_name} ({$code}) directly by Super Admin.", $request->user(), Vendor::class, $vendor->id, null, $request);
 
@@ -142,7 +182,7 @@ class AdminVendorController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Supplier created and activated. Suppliers do not receive login access.',
-            'data' => $vendor,
+            'data' => $vendor->fresh('documents'),
         ], 201);
     }
 
@@ -246,14 +286,14 @@ class AdminVendorController extends Controller
         $validated = $request->validate([
             'full_name' => ['sometimes', 'string', 'min:2', 'max:150'],
             'shop_name' => ['sometimes', 'string', 'min:2', 'max:180'],
-            'mobile' => ['sometimes', 'string', 'min:8', 'max:20'],
-            'alternate_mobile' => ['nullable', 'string', 'max:20'],
+            'mobile' => ['sometimes', 'string', 'regex:/^\d{10}$/'],
+            'alternate_mobile' => ['nullable', 'string', 'regex:/^\d{10}$/'],
             'email' => ['nullable', 'email', 'max:255'],
             'address' => ['sometimes', 'string', 'min:5', 'max:1000'],
             'city' => ['sometimes', 'string', 'max:100'],
             'district' => ['nullable', 'string', 'max:100'],
             'state' => ['sometimes', 'string', 'max:100'],
-            'pincode' => ['nullable', 'string', 'max:12'],
+            'pincode' => ['nullable', 'string', 'regex:/^\d{6}$/'],
             'business_type' => ['nullable', 'string', 'max:120'],
             'products_supplied' => ['nullable', 'string', 'max:2000'],
             'categories_supplied' => ['nullable', 'string', 'max:1500'],
@@ -261,6 +301,10 @@ class AdminVendorController extends Controller
             'gstin' => ['nullable', 'string', 'max:20'],
             'physical_visit_date' => ['nullable', 'date'],
             'admin_verification_notes' => ['nullable', 'string', 'max:2000'],
+        ], [
+            'mobile.regex' => 'Enter a valid 10-digit Indian mobile number.',
+            'alternate_mobile.regex' => 'Enter a valid 10-digit alternate mobile number.',
+            'pincode.regex' => 'Enter a valid 6-digit Indian pincode.',
         ]);
 
         $vendor->fill($validated)->save();
@@ -437,22 +481,43 @@ class AdminVendorController extends Controller
      */
     public function verifyWithDetails(Request $request, Vendor $vendor): JsonResponse
     {
+        $hasShop = $request->boolean('has_shop');
         $v = $request->validate([
             'decision' => ['required', 'string', 'in:VERIFIED,REJECTED'],
-            'address' => ['nullable', 'string', 'max:1000'],
+            'address' => [$request->input('decision') === 'VERIFIED' ? 'required' : 'nullable', 'string', 'min:5', 'max:1000'],
+            'city' => [$request->input('decision') === 'VERIFIED' ? 'required' : 'nullable', 'string', 'max:100'],
+            'state' => [$request->input('decision') === 'VERIFIED' ? 'required' : 'nullable', 'string', 'max:100'],
+            'pincode' => [$request->input('decision') === 'VERIFIED' ? 'required' : 'nullable', 'string', 'regex:/^\d{6}$/'],
+            'physical_visit_date' => ['nullable', 'date'],
             'has_shop' => ['nullable', 'boolean'],
-            'shop_name' => ['nullable', 'string', 'max:180', 'required_if:has_shop,1,true'],
-            'shop_details' => ['nullable', 'string', 'max:2000'],
+            'shop_name' => [$request->input('decision') === 'VERIFIED' && $hasShop ? 'required' : 'nullable', 'string', 'min:2', 'max:180'],
             'notes' => ['nullable', 'string', 'max:1500', 'required_if:decision,REJECTED'],
             'supplier_photo' => ['nullable', 'file', 'max:5120', 'mimes:jpg,jpeg,png,webp'],
             'shop_photo' => ['nullable', 'file', 'max:5120', 'mimes:jpg,jpeg,png,webp'],
             'business_proof' => ['nullable', 'file', 'max:5120', 'mimes:jpg,jpeg,png,webp,pdf'],
         ], [
-            'shop_name.required_if' => 'Shop Name is required when the supplier has a shop.',
+            'shop_name.required' => 'Shop Name is required when the supplier has a shop.',
+            'pincode.regex' => 'Enter a valid 6-digit Indian pincode.',
             'notes.required_if' => 'A rejection reason is required.',
         ]);
 
-        DB::transaction(function () use ($vendor, $v, $request) {
+        if ($v['decision'] === 'VERIFIED') {
+            $existingTypes = $vendor->documents()->pluck('document_type')->all();
+            $hasSupplierPhoto = $request->hasFile('supplier_photo') || in_array('IDENTITY_PROOF', $existingTypes, true);
+            $hasBusinessProof = $request->hasFile('business_proof') || in_array('GST_CERTIFICATE', $existingTypes, true);
+            if (! $hasSupplierPhoto || ! $hasBusinessProof) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Both Supplier Photo and at least one Business Proof document are required to approve.',
+                    'errors' => array_filter([
+                        'supplier_photo' => ! $hasSupplierPhoto ? ['Supplier Photo is required.'] : null,
+                        'business_proof' => ! $hasBusinessProof ? ['Business Proof is required.'] : null,
+                    ]),
+                ], 422);
+            }
+        }
+
+        DB::transaction(function () use ($vendor, $v, $hasShop, $request) {
             $updates = [
                 'status' => $v['decision'],
                 'admin_verification_notes' => $v['notes'] ?? null,
@@ -460,11 +525,22 @@ class AdminVendorController extends Controller
             if (! empty($v['address'])) {
                 $updates['address'] = trim($v['address']);
             }
-            if (! empty($v['shop_name'])) {
-                $updates['shop_name'] = trim($v['shop_name']);
+            if (! empty($v['city'])) {
+                $updates['city'] = trim($v['city']);
             }
-            if (! empty($v['shop_details'])) {
-                $updates['business_details'] = trim($v['shop_details']);
+            if (! empty($v['state'])) {
+                $updates['state'] = trim($v['state']);
+            }
+            if (! empty($v['pincode'])) {
+                $updates['pincode'] = trim($v['pincode']);
+            }
+            if (array_key_exists('physical_visit_date', $v) && $v['physical_visit_date']) {
+                $updates['physical_visit_date'] = $v['physical_visit_date'];
+            }
+            if ($hasShop && ! empty($v['shop_name'])) {
+                $updates['shop_name'] = trim($v['shop_name']);
+            } elseif (! $hasShop) {
+                $updates['shop_name'] = $vendor->full_name;
             }
             if ($v['decision'] === 'VERIFIED') {
                 $updates['verified_at'] = now();
@@ -501,7 +577,7 @@ class AdminVendorController extends Controller
                 $request->user(),
                 Vendor::class,
                 $vendor->id,
-                ['has_shop' => $request->boolean('has_shop'), 'notes' => $v['notes'] ?? null],
+                ['has_shop' => $hasShop, 'notes' => $v['notes'] ?? null],
                 $request,
             );
         });

@@ -12,7 +12,12 @@ class AdminDashboardController extends Controller
 {
     public function index(): JsonResponse
     {
-        $warehouseQty = (int) DB::table('warehouse_stock')->sum('quantity_on_hand');
+        $warehouseOnHand = (int) DB::table('warehouse_stock')->sum('quantity_on_hand');
+        $warehouseReserved = (int) DB::table('warehouse_stock')->sum('quantity_reserved');
+        $warehouseDamaged = (int) DB::table('warehouse_stock')->sum('quantity_damaged');
+        $warehouseQty = (int) DB::table('warehouse_stock')
+            ->selectRaw('COALESCE(SUM(CASE WHEN quantity_on_hand - quantity_reserved - quantity_damaged > 0 THEN quantity_on_hand - quantity_reserved - quantity_damaged ELSE 0 END), 0) as total')
+            ->value('total');
         $warehouseValue = (float) DB::table('warehouse_stock')
             ->selectRaw('COALESCE(SUM(quantity_on_hand * average_cost_price), 0) as total')
             ->value('total');
@@ -73,6 +78,7 @@ class AdminDashboardController extends Controller
                     'total_technicians' => DB::table('technician_profiles')->whereNull('deleted_at')->count(),
                     'pending_verifications' => DB::table('technician_profiles')
                         ->whereNull('deleted_at')
+                        ->whereNotNull('submitted_at')
                         ->whereIn('verification_status', ['PENDING', 'UNDER_REVIEW', 'MORE_INFO_REQUIRED'])
                         ->count(),
                     'verified_technicians' => DB::table('technician_profiles')
@@ -82,9 +88,8 @@ class AdminDashboardController extends Controller
                     'total_vendors' => DB::table('vendors')->whereNull('deleted_at')->count(),
                     'verified_vendors' => DB::table('vendors')->whereNull('deleted_at')->where('status', 'VERIFIED')->count(),
                     'total_parts' => DB::table('parts')->whereNull('deleted_at')->count(),
-                    'active_parts' => DB::table('parts')->whereNull('deleted_at')->where('is_active', true)->where('stock_status', '!=', 'OUT_OF_STOCK')->count(),
+                    'active_parts' => DB::table('parts')->whereNull('deleted_at')->where('is_active', true)->count(),
                     'out_of_stock_parts' => DB::table('parts')->whereNull('deleted_at')->where('stock_status', 'OUT_OF_STOCK')->count(),
-                    'low_stock_items' => DB::table('parts')->whereNull('deleted_at')->where('stock_status', 'LOW_STOCK')->count(),
                     'our_stock_parts' => DB::table('parts')->whereNull('deleted_at')->where('part_source', 'OUR_STOCK')->count(),
                     'supplier_stock_parts' => DB::table('parts')->whereNull('deleted_at')->where('part_source', 'SUPPLIER_STOCK')->count(),
                     'pending_parts_requests' => DB::table('parts_requests')
@@ -126,6 +131,9 @@ class AdminDashboardController extends Controller
                         ->where('status', 'VERIFIED')
                         ->count(),
                     'total_warehouse_stock' => $warehouseQty,
+                    'warehouse_on_hand' => $warehouseOnHand,
+                    'warehouse_reserved' => $warehouseReserved,
+                    'warehouse_damaged' => $warehouseDamaged,
                     'vendor_stock' => $vendorQty,
                     'pending_procurement' => DB::table('purchase_orders')
                         ->whereNull('deleted_at')
