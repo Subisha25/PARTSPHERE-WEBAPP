@@ -55,8 +55,8 @@ class PasswordResetController extends Controller
             Mail::to($user->email)->send(new PartsphereNotificationMail(
                 eventType: 'PASSWORD_RESET',
                 recipientName: $user->name,
-                heading: 'Reset Your PARTSPHERE Password',
-                bodyText: 'We received a request to reset the password for your PARTSPHERE account. Click the button below to choose a new password. This link expires in 60 minutes and can only be used once.',
+                heading: 'Reset Your VRepair Password',
+                bodyText: 'We received a request to reset the password for your VRepair account. Click the button below to choose a new password. This link expires in 60 minutes and can only be used once.',
                 referenceNumber: null,
                 details: [
                     'Account Email' => $user->email,
@@ -65,7 +65,7 @@ class PasswordResetController extends Controller
                 ctaLabel: 'Reset Password',
                 ctaUrl: $resetUrl,
                 severity: 'info',
-                exactSubject: 'PARTSPHERE – Password Reset Request',
+                exactSubject: 'VRepair – Password Reset Request',
             ));
         } catch (\Throwable $e) {
             // Never log the reset token or SMTP secrets

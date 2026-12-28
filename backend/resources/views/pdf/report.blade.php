@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>PARTSPHERE {{ ucfirst($type) }} Report</title>
+  <title>VRepair {{ ucfirst($type) }} Report</title>
   <style>
     body { font-family: DejaVu Sans, sans-serif; font-size: 9px; color: #243447; margin: 18px; }
     .hdr { border-bottom: 2px solid #102A35; padding-bottom: 8px; margin-bottom: 12px; }
@@ -16,8 +16,8 @@
 </head>
 <body>
   <div class="hdr">
-    <div class="brand">PARTSPHERE — {{ strtoupper(str_replace('-', ' ', $type)) }} REPORT</div>
-    <div class="sub">Generated {{ now()->format('d M Y, h:i A') }} • Verified Parts. Trusted Supply.</div>
+    <div class="brand">VRepair — {{ strtoupper(str_replace('-', ' ', $type)) }} REPORT</div>
+    <div class="sub">Generated {{ now()->format('d M Y, h:i A') }} • Verified Parts. Trusted Repairs.</div>
   </div>
 
   @if(count($rows) === 0)

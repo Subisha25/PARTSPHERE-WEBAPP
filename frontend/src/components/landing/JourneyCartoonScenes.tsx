@@ -258,14 +258,14 @@ function SpeechBubble({ x, y, text, accent = '#147D72' }: { x: number; y: number
 }
 
 /* =========================================================
-   6 CUSTOM ANIMATED PARTSPHERE AI-CARTOON SCENES
+   6 CUSTOM ANIMATED VRepair AI-CARTOON SCENES
    ========================================================= */
 
 export function JourneyCartoonScene({ mood }: { mood: SceneMood }) {
   const reduced = useReducedMotion();
 
   return (
-    <svg viewBox="0 0 460 300" className="w-full h-full select-none" role="img" aria-label={`Animated PARTSPHERE cartoon scene for ${mood}`}>
+    <svg viewBox="0 0 460 300" className="w-full h-full select-none" role="img" aria-label={`Animated VRepair cartoon scene for ${mood}`}>
       <FloatingDefs />
       {/* Bright Airy Studio Backdrop */}
       <rect width="460" height="300" rx="22" fill="url(#stageSky)" />
@@ -459,7 +459,7 @@ export function JourneyCartoonScene({ mood }: { mood: SceneMood }) {
             <rect x="344" y="170" width="38" height="22" rx="6" fill="#E8F4F2" stroke="#102A35" strokeWidth="2" />
             <rect x="238" y="172" width="76" height="10" rx="5" fill="#D9B77E" />
             <text x="238" y="200" fontSize="11" fontWeight="900" fill="#FFFFFF" fontFamily="Plus Jakarta Sans, sans-serif">
-              PARTSPHERE
+              VRepair
             </text>
             {/* Spinning Wheels */}
             <circle cx="258" cy="222" r="18" fill="#102A35" stroke="#FFFFFF" strokeWidth="3" />

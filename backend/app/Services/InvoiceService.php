@@ -59,8 +59,8 @@ class InvoiceService
             ->pluck('value', 'key');
 
         $companySnapshot = [
-            'name' => $settings['company_name'] ?? 'PARTSPHERE',
-            'tagline' => $settings['company_tagline'] ?? 'Verified Parts. Trusted Supply.',
+            'name' => $settings['company_name'] ?? 'VRepair',
+            'tagline' => $settings['company_tagline'] ?? 'Verified Parts. Trusted Repairs.',
             'gstin' => $settings['company_gstin'] ?? '',
             'address' => $settings['company_address'] ?? '',
         ];

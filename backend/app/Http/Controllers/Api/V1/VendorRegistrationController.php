@@ -102,7 +102,7 @@ class VendorRegistrationController extends Controller
             toEmail: $vendor->email,
             recipientName: $vendor->full_name,
             eventTitle: 'Supplier Registration Received',
-            eventMessage: "Thank you for registering with PARTSPHERE. Your supplier application ({$vendor->vendor_code}) has been submitted for Super Admin verification. Note: Suppliers do not receive login credentials.",
+            eventMessage: "Thank you for registering with VRepair. Your supplier application ({$vendor->vendor_code}) has been submitted for Super Admin verification. Note: Suppliers do not receive login credentials.",
             eventType: 'SUPPLIER_APPLICATION_SUBMITTED',
             severity: 'info',
             details: [

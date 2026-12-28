@@ -66,7 +66,7 @@ export function AdminReportsPage() {
       const url = URL.createObjectURL(res.data);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `partsphere-${type}-report.${format}`;
+      a.download = `vrepair-${type}-report.${format}`;
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {

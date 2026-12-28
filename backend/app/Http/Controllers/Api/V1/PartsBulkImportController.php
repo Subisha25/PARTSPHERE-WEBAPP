@@ -83,7 +83,7 @@ class PartsBulkImportController extends Controller
         $help = $spreadsheet->createSheet();
         $help->setTitle('Instructions');
         $lines = [
-            ['PARTSPHERE Excel Bulk Import Guide'],
+            ['VRepair Excel Bulk Import Guide'],
             ['Mandatory Columns', 'part_name, category, subcategory, description, condition, quantity, unit, selling_price'],
             ['part_source', 'Use OUR_STOCK (default) or SUPPLIER_STOCK. If SUPPLIER_STOCK, supplier_id (e.g. SUP-2026-XXXXX or numeric ID) of a VERIFIED supplier is required.'],
             ['condition', 'NEW, OEM_NEW, AFTERMARKET_NEW, REFURBISHED, USED_TESTED'],
@@ -104,7 +104,7 @@ class PartsBulkImportController extends Controller
         return response()->streamDownload(function () use ($spreadsheet) {
             $writer = new Xlsx($spreadsheet);
             $writer->save('php://output');
-        }, 'partsphere-parts-import-template.xlsx', [
+        }, 'vrepair-parts-import-template.xlsx', [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         ]);
     }

@@ -51,17 +51,17 @@ class ProfileAndSecurityTest extends TestCase
         // Email change without current_password fails (422)
         $this->asToken($token)->putJson('/api/v1/profile', [
             'name' => 'Admin Updated',
-            'email' => 'newadmin@partsphere.in',
+            'email' => 'newsubisha2002.m@gmail.com',
             'mobile' => '9999999901',
         ])->assertStatus(422);
 
         // Email change WITH valid current_password succeeds
         $this->asToken($token)->putJson('/api/v1/profile', [
             'name' => 'Admin Updated',
-            'email' => 'newadmin@partsphere.in',
+            'email' => 'newsubisha2002.m@gmail.com',
             'mobile' => '9999999901',
             'current_password' => 'OldStrongPass@123',
-        ])->assertOk()->assertJsonPath('data.email', 'newadmin@partsphere.in');
+        ])->assertOk()->assertJsonPath('data.email', 'newsubisha2002.m@gmail.com');
 
         // Profile response must NEVER expose password hash
         $res = $this->asToken($token)->getJson('/api/v1/profile')->assertOk();

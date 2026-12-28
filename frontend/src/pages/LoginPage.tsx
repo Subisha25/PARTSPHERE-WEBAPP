@@ -98,7 +98,7 @@ export function LoginPage() {
           />
 
           <div className="relative z-10 flex items-center justify-between">
-            <Link to="/" aria-label="Back to PARTSPHERE home">
+            <Link to="/" aria-label="Back to VRepair home">
               <BrandLogo inverted />
             </Link>
             <Link
@@ -118,7 +118,7 @@ export function LoginPage() {
           >
             <div className="inline-flex items-center gap-2 rounded-full border border-[#D9B77E]/45 bg-[#D9B77E]/12 px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#D9B77E]">
               <ShieldCheck className="h-3.5 w-3.5" />
-              Verified Parts. Trusted Supply.
+              Verified Parts. Trusted Repairs.
             </div>
             <h1 className="font-display text-4xl xl:text-[46px] font-bold text-white leading-[1.08] tracking-[-0.025em]">
               Welcome to a Smarter
@@ -130,7 +130,7 @@ export function LoginPage() {
           </motion.div>
 
           <div className="relative z-10 flex items-center justify-between text-[11px] text-[#B8C7CC]/80 border-t border-white/15 pt-5">
-            <span>PARTSPHERE Automotive B2B Platform</span>
+            <span>VRepair Appliance Parts B2B Platform</span>
             <span className="text-[#D9B77E]">Protected Role-Based Access</span>
           </div>
         </div>
@@ -162,7 +162,7 @@ export function LoginPage() {
                   Secure Sign In
                 </p>
                 <h2 className="font-display text-2xl font-bold text-[#102A35] tracking-[-0.02em]">
-                  Sign in to PARTSPHERE
+                  Sign in to VRepair
                 </h2>
                 <p className="text-xs text-[#5A6B7C] mt-1">
                   Authorized access for Super Admin and registered Technicians.

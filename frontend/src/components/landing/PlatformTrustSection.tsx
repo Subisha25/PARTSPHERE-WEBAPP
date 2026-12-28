@@ -29,7 +29,7 @@ export function PlatformTrustSection() {
             </Reveal>
             <Reveal delay={0.14}>
               <p className="text-sm sm:text-base text-[#5A6B7C] leading-relaxed">
-                Before any technician submits a parts request or any supplier supplies stock, Sphere Parts requires clear, admin-reviewed verification backed by private document storage.
+                Before any technician submits a parts request or any supplier supplies stock, VRepair requires clear, admin-reviewed verification backed by private document storage.
               </p>
             </Reveal>
             <ul className="space-y-2.5 text-sm text-[#243447] pt-1">

@@ -324,7 +324,7 @@ class SmsOtpService
             ->post($endpoint, [
                 'to' => $mobile,
                 'sender_id' => $senderId,
-                'message' => "Your PARTSPHERE verification OTP is {$plainOtp}. It expires in {$expiryMinutes} minutes. Do not share this code.",
+                'message' => "Your VRepair verification OTP is {$plainOtp}. It expires in {$expiryMinutes} minutes. Do not share this code.",
             ]);
 
         if (! $response->successful()) {

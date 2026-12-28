@@ -27,8 +27,8 @@
     <table class="meta-table">
       <tr>
         <td style="width: 58%;">
-          <div class="brand">{{ $invoice->company_snapshot['name'] ?? 'PARTSPHERE' }}</div>
-          <div class="tagline">{{ $invoice->company_snapshot['tagline'] ?? 'Verified Parts. Trusted Supply.' }}</div>
+          <div class="brand">{{ $invoice->company_snapshot['name'] ?? 'VRepair' }}</div>
+          <div class="tagline">{{ $invoice->company_snapshot['tagline'] ?? 'Verified Parts. Trusted Repairs.' }}</div>
           @if(!empty($invoice->company_snapshot['address']))
             <div style="margin-top:4px;">{{ $invoice->company_snapshot['address'] }}</div>
           @endif
@@ -125,9 +125,9 @@
   <div class="note">
     <strong>Single Consolidated Order Invoice:</strong> Generated upon order confirmation and updated automatically with packing, shipped, delivery, courier, and payment confirmation status.
     @if($isFinal)
-      Payment has been confirmed as <strong>SUCCESS</strong> by PARTSPHERE Super Admin.
+      Payment has been confirmed as <strong>SUCCESS</strong> by VRepair Super Admin.
     @else
-      Payment status is currently <strong>PENDING</strong> until confirmed by PARTSPHERE Super Admin.
+      Payment status is currently <strong>PENDING</strong> until confirmed by VRepair Super Admin.
     @endif
   </div>
 </body>

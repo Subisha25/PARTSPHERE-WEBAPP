@@ -96,7 +96,7 @@ export function SettingsPage() {
     resetTheme();
     setLivePreviewEnabled(false);
     setError(null);
-    showToast('success', 'Theme Reset', 'Default PARTSPHERE theme tokens have been restored.');
+    showToast('success', 'Theme Reset', 'Default VRepair theme tokens have been restored.');
   };
 
   const handleSaveTheme = async () => {
@@ -321,7 +321,7 @@ export function SettingsPage() {
                     className="px-4 py-3 text-white flex flex-wrap items-center justify-between gap-2"
                     style={{ backgroundColor: draft.header_bg }}
                   >
-                    <span className="text-sm font-bold tracking-wide">PARTSPHERE</span>
+                    <span className="text-sm font-bold tracking-wide">VRepair</span>
                     <span
                       className="text-[11px] px-2.5 py-0.5 rounded-full font-semibold"
                       style={{ backgroundColor: draft.accent_color, color: '#07151B' }}

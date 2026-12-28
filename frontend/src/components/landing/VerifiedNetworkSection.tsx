@@ -61,7 +61,7 @@ export function VerifiedNetworkSection() {
           </Reveal>
           <Reveal delay={0.14}>
             <p className="text-sm sm:text-base text-[#CBD8D2] leading-relaxed">
-              PARTSPHERE eliminates informal guesswork in spare-parts sourcing by enforcing accountable verification gates across buyers, suppliers, stock ownership, and fulfilment.
+              VRepair eliminates informal guesswork in spare-parts sourcing by enforcing accountable verification gates across buyers, suppliers, stock ownership, and fulfilment.
             </p>
           </Reveal>
 

@@ -87,11 +87,11 @@ class AdminEmailController extends Controller
             ], 422);
         }
 
-        if ($recipient === 'admin@partsphere.in') {
+        if ($recipient === 'subisha2002.m@gmail.com') {
             return response()->json([
                 'success' => false,
-                'message' => 'admin@partsphere.in is not a valid Super Admin recipient email.',
-                'errors' => ['recipient_email' => ['Use a valid deliverable recipient email instead of admin@partsphere.in.']],
+                'message' => 'subisha2002.m@gmail.com is not a valid Super Admin recipient email.',
+                'errors' => ['recipient_email' => ['Use a valid deliverable recipient email instead of subisha2002.m@gmail.com.']],
             ], 422);
         }
 
@@ -101,7 +101,7 @@ class AdminEmailController extends Controller
             $mailable = new PartsphereNotificationMail(
                 recipientName: $request->user()->name,
                 eventTitle: 'SMTP Test Email',
-                eventMessage: 'This test email verifies that PARTSPHERE outbound mail notifications are configured and working properly.',
+                eventMessage: 'This test email verifies that VRepair outbound mail notifications are configured and working properly.',
                 eventType: 'SYSTEM_MAIL_TEST',
                 severity: 'success',
                 referenceNumber: 'TEST-'.now()->format('Ymd-His'),
@@ -111,7 +111,7 @@ class AdminEmailController extends Controller
                     'Environment' => app()->environment(),
                 ],
                 ctaUrl: config('partsphere.frontend_url', 'http://localhost:5173'),
-                ctaLabel: 'Open PARTSPHERE Console',
+                ctaLabel: 'Open VRepair Console',
             );
 
             Mail::to($recipient)->send($mailable);

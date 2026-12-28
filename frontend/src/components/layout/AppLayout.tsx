@@ -678,7 +678,7 @@ export function AppLayout({
         open={confirmLogout}
         onClose={() => setConfirmLogout(false)}
         onConfirm={handleLogout}
-        title="Sign out of PARTSPHERE?"
+        title="Sign out of VRepair?"
         description="Your current API access token will be revoked immediately on the server."
         confirmLabel="Sign out"
         variant="primary"

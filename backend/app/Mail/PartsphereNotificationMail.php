@@ -48,7 +48,7 @@ class PartsphereNotificationMail extends Mailable
             return new Envelope(subject: $this->exactSubject);
         }
 
-        $prefix = 'PARTSPHERE';
+        $prefix = 'VRepair';
         $subject = $this->referenceNumber
             ? "[{$prefix}] {$this->eventTitle} ({$this->referenceNumber})"
             : "[{$prefix}] {$this->eventTitle}";
@@ -70,7 +70,7 @@ class PartsphereNotificationMail extends Mailable
                 'details' => $this->details,
                 // ONLY render a CTA button when an explicit URL was passed by the caller!
                 'ctaUrl' => $this->ctaUrl,
-                'ctaLabel' => $this->ctaLabel ?: 'Open PARTSPHERE',
+                'ctaLabel' => $this->ctaLabel ?: 'Open VRepair',
             ],
         );
     }

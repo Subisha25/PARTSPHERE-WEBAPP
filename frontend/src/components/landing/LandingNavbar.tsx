@@ -135,7 +135,7 @@ export function LandingNavbar() {
               href="#home"
               onClick={(e) => handleNavClick(e, '#home')}
               className="shrink-0 flex items-center justify-center px-3"
-              aria-label="PARTSPHERE Home"
+              aria-label="VRepair Home"
             >
               <BrandLogo inverted={!overLight} />
             </a>
@@ -154,7 +154,7 @@ export function LandingNavbar() {
               href="#home"
               onClick={(e) => handleNavClick(e, '#home')}
               className="shrink-0"
-              aria-label="PARTSPHERE Home"
+              aria-label="VRepair Home"
             >
               <BrandLogo inverted={!overLight} />
             </a>

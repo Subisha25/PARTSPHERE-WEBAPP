@@ -136,7 +136,7 @@ export function FloatingChatWidget() {
             setMinimized(false);
           }
         }}
-        aria-label="Open PARTSPHERE Communication"
+        aria-label="Open VRepair Communication"
         className="pointer-events-auto relative h-13 w-13 rounded-full bg-[#102A35] hover:bg-[#147D72] text-white border-2 border-[#35B7A1]/70 shadow-[0_10px_28px_-6px_rgba(16,42,53,0.45)] flex items-center justify-center transition-all duration-200 hover:scale-105 cursor-pointer"
       >
         {open && !minimized ? (

@@ -230,7 +230,7 @@ export function HeroSection() {
               className="inline-flex items-center gap-2.5 rounded-full border border-[#35B7A1]/35 bg-[#0C222B]/80 backdrop-blur-md px-4 py-1.5 text-[11px] font-mono font-semibold uppercase tracking-[0.16em] text-[#35B7A1] mb-6"
             >
               <span className="h-1.5 w-1.5 rounded-full bg-[#D9B77E] animate-pulse" />
-              Sphere Parts • AC, Fridge &amp; Washing Machine Spares
+              VRepair • AC, Fridge &amp; Washing Machine Spares
             </motion.div>
 
             {/* Single-glyph staggered character headline — zero duplicate text */}
@@ -332,7 +332,7 @@ export function HeroSection() {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ delay: 1.05 }}
-        aria-label="Scroll to About Sphere Parts"
+        aria-label="Scroll to About VRepair"
         className="absolute bottom-6 left-1/2 -translate-x-1/2 z-10 hidden sm:flex flex-col items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.2em] text-[#9FB3AA] hover:text-[#35B7A1] transition-colors"
       >
         <span>Scroll</span>

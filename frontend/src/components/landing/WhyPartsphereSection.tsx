@@ -16,7 +16,7 @@ export function WhyPartsphereSection() {
       <div className="max-w-[1320px] mx-auto px-5 sm:px-8">
         <div className="max-w-2xl mb-14">
           <Reveal>
-            <SectionEyebrow>Why PARTSPHERE</SectionEyebrow>
+            <SectionEyebrow>Why VRepair</SectionEyebrow>
           </Reveal>
           <Reveal delay={0.08}>
             <h2 className="font-display text-3xl sm:text-4xl lg:text-[42px] font-bold text-[#102A35] mt-4 tracking-[-0.025em]">

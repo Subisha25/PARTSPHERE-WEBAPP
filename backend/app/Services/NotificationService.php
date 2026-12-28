@@ -166,11 +166,11 @@ class NotificationService
         }
 
         if ($primaryNotification) {
-            self::dispatchEmailSafely($primaryNotification, $centralEmail, 'PARTSPHERE Super Admin');
+            self::dispatchEmailSafely($primaryNotification, $centralEmail, 'VRepair Super Admin');
         } else {
             self::sendBrandedEmailSafely(
                 toEmail: $centralEmail,
-                recipientName: 'PARTSPHERE Super Admin',
+                recipientName: 'VRepair Super Admin',
                 eventTitle: $title,
                 eventMessage: $message,
                 eventType: $eventType,
@@ -193,7 +193,7 @@ class NotificationService
         try {
             if ($recipientEmailOverride !== null) {
                 $toEmail = $recipientEmailOverride;
-                $toName = $recipientNameOverride ?? 'PARTSPHERE User';
+                $toName = $recipientNameOverride ?? 'VRepair User';
             } else {
                 $user = User::query()->select(['id', 'name', 'email'])->find($notification->user_id);
                 if (! $user || empty($user->email)) {

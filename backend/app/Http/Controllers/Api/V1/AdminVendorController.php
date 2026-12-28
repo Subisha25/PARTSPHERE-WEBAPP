@@ -169,7 +169,7 @@ class AdminVendorController extends Controller
                 toEmail: $vendor->email,
                 recipientName: $vendor->full_name,
                 eventTitle: 'Supplier Profile Created & Active',
-                eventMessage: "Your business ({$vendor->shop_name}) has been registered as a verified supplier on PARTSPHERE by our administrator. Note: Suppliers do not require login access.",
+                eventMessage: "Your business ({$vendor->shop_name}) has been registered as a verified supplier on VRepair by our administrator. Note: Suppliers do not require login access.",
                 eventType: 'SUPPLIER_VERIFIED',
                 severity: 'success',
                 details: [
@@ -374,7 +374,7 @@ class AdminVendorController extends Controller
                 recipientName: $vendor->full_name,
                 eventTitle: $to === 'VERIFIED' ? 'Supplier Application Approved' : 'Supplier Application Rejected',
                 eventMessage: $to === 'VERIFIED'
-                    ? "Congratulations! {$vendor->shop_name} ({$vendor->vendor_code}) has been verified and activated as an approved PARTSPHERE supplier. Note: Suppliers do not require login credentials."
+                    ? "Congratulations! {$vendor->shop_name} ({$vendor->vendor_code}) has been verified and activated as an approved VRepair supplier. Note: Suppliers do not require login credentials."
                     : "Your supplier application for {$vendor->shop_name} ({$vendor->vendor_code}) was not approved. Reason: ".($vendor->rejection_reason ?? 'Not specified'),
                 eventType: $to === 'VERIFIED' ? 'SUPPLIER_VERIFIED' : 'SUPPLIER_REJECTED',
                 severity: $to === 'VERIFIED' ? 'success' : 'danger',
@@ -589,7 +589,7 @@ class AdminVendorController extends Controller
                 recipientName: $vendor->full_name,
                 eventTitle: $v['decision'] === 'VERIFIED' ? 'Supplier Application Approved' : 'Supplier Application Rejected',
                 eventMessage: $v['decision'] === 'VERIFIED'
-                    ? "Congratulations! {$vendor->shop_name} ({$vendor->vendor_code}) has been verified and activated as an approved PARTSPHERE supplier."
+                    ? "Congratulations! {$vendor->shop_name} ({$vendor->vendor_code}) has been verified and activated as an approved VRepair supplier."
                     : "Your supplier application ({$vendor->vendor_code}) was not approved. Reason: ".($vendor->rejection_reason ?? 'Not specified'),
                 eventType: $v['decision'] === 'VERIFIED' ? 'SUPPLIER_VERIFIED' : 'SUPPLIER_REJECTED',
                 severity: $v['decision'] === 'VERIFIED' ? 'success' : 'danger',

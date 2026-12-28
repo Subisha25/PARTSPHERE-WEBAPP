@@ -95,7 +95,7 @@ export function BrandIntroSection() {
               viewport={{ once: true, amount: 'some' }}
               transition={{ duration: 0.45, ease: EASE_PREMIUM }}
             >
-              <SectionEyebrow>About PARTSPHERE</SectionEyebrow>
+              <SectionEyebrow>About VRepair</SectionEyebrow>
             </motion.div>
 
             <motion.h2
@@ -118,7 +118,7 @@ export function BrandIntroSection() {
               transition={{ duration: 0.52, delay: 0.16, ease: EASE_PREMIUM }}
               className="text-[15.5px] sm:text-[17px] text-[var(--color-text-secondary)] leading-relaxed max-w-xl"
             >
-              AC, refrigerator, and washing machine repairs stop when one critical part is missing. PARTSPHERE replaces scattered phone calls by connecting technicians, verified suppliers, and Super Admin operations inside one structured spare-parts platform.
+              AC, refrigerator, and washing machine repairs stop when one critical part is missing. VRepair replaces scattered phone calls by connecting technicians, verified suppliers, and Super Admin operations inside one structured spare-parts platform.
             </motion.p>
 
             <motion.ul

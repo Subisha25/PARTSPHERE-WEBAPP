@@ -155,7 +155,7 @@ export function OurSparePartsPage() {
       <header className="sticky top-0 z-30 bg-[#0B1E26]/95 backdrop-blur-md border-b border-white/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-4">
-            <Link to="/" aria-label="PARTSPHERE Home">
+            <Link to="/" aria-label="VRepair Home">
               <BrandLogo inverted />
             </Link>
             <Link
@@ -385,7 +385,7 @@ export function OurSparePartsPage() {
       </main>
 
       <footer className="border-t border-[#E2EAE6] bg-white py-5 text-center text-xs text-[#5A6B7C]">
-        PARTSPHERE — Verified Parts. Trusted Supply. Need pricing?{' '}
+        VRepair — Verified Parts. Trusted Repairs. Need pricing?{' '}
         <Link to="/register" className="font-semibold text-[#147D72] hover:underline">
           Register as a Technician
         </Link>{' '}

@@ -29,7 +29,7 @@ class AccountActivationController extends Controller
         if ($user->activation_token_expires_at && $user->activation_token_expires_at->isPast()) {
             return response()->json([
                 'success' => false,
-                'message' => 'This activation link has expired. Please contact PARTSPHERE Super Admin for a new link.',
+                'message' => 'This activation link has expired. Please contact VRepair Super Admin for a new link.',
             ], 410);
         }
 

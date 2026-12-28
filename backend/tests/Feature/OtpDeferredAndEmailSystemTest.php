@@ -32,7 +32,7 @@ class OtpDeferredAndEmailSystemTest extends TestCase
     {
         $admin = User::query()->create([
             'name' => 'Mail Admin',
-            'email' => 'mail-admin@partsphere.in',
+            'email' => 'mail-subisha2002.m@gmail.com',
             'mobile' => '+91 9000000010',
             'role' => UserRole::SUPER_ADMIN,
             'is_active' => true,
@@ -202,10 +202,10 @@ class OtpDeferredAndEmailSystemTest extends TestCase
 
         Mail::assertSent(PartsphereNotificationMail::class, fn ($m) => $m->hasTo('qa@example.com'));
 
-        // admin@partsphere.in must be explicitly rejected as a recipient
+        // subisha2002.m@gmail.com must be explicitly rejected as a recipient
         $this->app['auth']->forgetGuards();
         $this->withHeaders(['Authorization' => "Bearer {$adminToken}"])
-            ->postJson('/api/v1/admin/mail/test', ['recipient_email' => 'admin@partsphere.in'])
+            ->postJson('/api/v1/admin/mail/test', ['recipient_email' => 'subisha2002.m@gmail.com'])
             ->assertStatus(422);
 
         // Verify duplicate prevention within 30 seconds

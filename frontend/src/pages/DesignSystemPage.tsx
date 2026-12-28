@@ -41,7 +41,7 @@ export function DesignSystemPage() {
         <div>
           <h1 className="text-xl font-bold text-[#102A35]">Design System</h1>
           <p className="text-xs text-[#5A6B7C] mt-0.5">
-            PARTSPHERE reusable component library and approved enterprise visual tokens.
+            VRepair reusable component library and approved enterprise visual tokens.
           </p>
         </div>
 

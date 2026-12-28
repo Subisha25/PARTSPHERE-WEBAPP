@@ -261,7 +261,7 @@ export function FinalCtaFooter() {
         <div className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
           <p className="inline-flex items-center gap-2 rounded-full border border-[#35B7A1]/40 bg-[#0D252F]/86 backdrop-blur-md px-4 py-1.5 text-[11px] font-mono font-semibold uppercase tracking-[0.18em] text-[#D9B77E] mb-5">
             <span className="h-1.5 w-1.5 rounded-full bg-[#35B7A1]" />
-            Verified Parts. Trusted Supply.
+            Verified Parts. Trusted Repairs.
           </p>
 
           <h2 className="font-display text-[clamp(2rem,4.9vw,4.15rem)] font-bold uppercase tracking-[-0.03em] leading-[1.03] text-white">
@@ -272,7 +272,7 @@ export function FinalCtaFooter() {
           </h2>
 
           <p className="text-sm sm:text-base lg:text-[17px] text-[#DCE6EA] mt-6 leading-relaxed max-w-2xl mx-auto select-text">
-            Join PARTSPHERE to source verified <strong className="text-white">Air Conditioner, Refrigerator &amp; Washing Machine</strong> spare parts, manage isolated stock ledgers, and track every order from request to delivery evidence.
+            Join VRepair to source verified <strong className="text-white">Air Conditioner, Refrigerator &amp; Washing Machine</strong> spare parts, manage isolated stock ledgers, and track every order from request to delivery evidence.
           </p>
 
           <div className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-[#C2D2CC]">
@@ -360,7 +360,7 @@ export function FinalCtaFooter() {
               </p>
               <div className="inline-flex items-center gap-2 rounded-full border border-[#35B7A1]/30 bg-[#147D72]/12 px-3 py-1 text-[10.5px] font-mono text-[#35B7A1]">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#D9B77E]" />
-                Verified Parts. Trusted Supply.
+                Verified Parts. Trusted Repairs.
               </div>
             </div>
 
@@ -424,8 +424,8 @@ export function FinalCtaFooter() {
 
           {/* BOTTOM BAR */}
           <div className="mt-12 pt-6 border-t border-white/10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-[11px] text-[#83969D]">
-            <span>© {CURRENT_YEAR} PARTSPHERE. All rights reserved.</span>
-            <span>Verified Parts. Trusted Supply.</span>
+            <span>© {CURRENT_YEAR} VRepair. All rights reserved.</span>
+            <span>Verified Parts. Trusted Repairs.</span>
           </div>
         </div>
       </footer>

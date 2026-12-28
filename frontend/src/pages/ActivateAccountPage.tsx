@@ -88,7 +88,7 @@ export function ActivateAccountPage() {
         <Card>
           <CardHeader
             title="Activate Your Account"
-            description="Set a secure password to finish activating your verified PARTSPHERE Technician account."
+            description="Set a secure password to finish activating your verified VRepair Technician account."
           />
           <CardContent>
             {checking ? (

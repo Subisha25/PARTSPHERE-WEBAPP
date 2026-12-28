@@ -350,7 +350,7 @@ class OrderPaymentInvoiceController extends Controller
                 $this->chatService->postPrivateOrderMessage(
                     $request->user(),
                     $techUserId,
-                    "Order {$locked->order_number} is now COMPLETED and closed. Thank you for ordering with PARTSPHERE!",
+                    "Order {$locked->order_number} is now COMPLETED and closed. Thank you for ordering with VRepair!",
                 );
 
                 // Send ONE order-completed email to the Technician with the consolidated invoice PDF attached
@@ -385,7 +385,7 @@ class OrderPaymentInvoiceController extends Controller
                             'Total Amount' => 'Rs. '.number_format((float) $locked->grand_total, 2),
                             'Status' => 'COMPLETED',
                         ]),
-                        exactSubject: "PARTSPHERE – Order {$locked->order_number} Completed & Invoice",
+                        exactSubject: "VRepair – Order {$locked->order_number} Completed & Invoice",
                         pdfBinary: $pdfBinary,
                         pdfFilename: $pdfFilename,
                     );

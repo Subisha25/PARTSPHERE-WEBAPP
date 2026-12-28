@@ -73,7 +73,7 @@ export function CapabilityMediaPanels() {
             </h2>
           </div>
           <p className="text-sm text-[#5A6B7C] max-w-md leading-relaxed">
-            Hover any panel to inspect motion previews and see how Sphere Parts organizes sourcing, inventory, and verification for home appliances.
+            Hover any panel to inspect motion previews and see how VRepair organizes sourcing, inventory, and verification for home appliances.
           </p>
         </div>
 

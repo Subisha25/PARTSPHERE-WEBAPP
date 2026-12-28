@@ -200,19 +200,19 @@ class AdminTechnicianController extends Controller
         $emailResult = NotificationService::sendBrandedEmailSafely(
             toEmail: $created['user']->email,
             recipientName: $created['user']->name,
-            eventTitle: 'Your PARTSPHERE Technician Account Credentials',
-            eventMessage: "Your workshop account ({$created['profile']->workshop_name}) has been created and approved by PARTSPHERE Super Admin. Use the temporary password below to sign in. You will be required to change this temporary password after your first login.",
+            eventTitle: 'Your VRepair Technician Account Credentials',
+            eventMessage: "Your workshop account ({$created['profile']->workshop_name}) has been created and approved by VRepair Super Admin. Use the temporary password below to sign in. You will be required to change this temporary password after your first login.",
             eventType: 'TECHNICIAN_APPROVED',
             severity: 'success',
             ctaUrl: $loginUrl,
-            ctaLabel: 'Sign In to PARTSPHERE',
+            ctaLabel: 'Sign In to VRepair',
             details: [
                 'Login Email' => $created['user']->email,
                 'Temporary Password' => $tempPassword,
                 'Login URL' => $loginUrl,
                 'Security Notice' => 'Password change is mandatory on first login.',
             ],
-            exactSubject: 'Your PARTSPHERE Technician Account is Approved',
+            exactSubject: 'Your VRepair Technician Account is Approved',
         );
 
         return response()->json([
@@ -494,18 +494,18 @@ class AdminTechnicianController extends Controller
                     toEmail: $user->email,
                     recipientName: $user->name,
                     eventTitle: 'Your Technician Account is Approved',
-                    eventMessage: "Congratulations! Your PARTSPHERE Technician application ({$profile->workshop_name}) has been approved by Super Admin. Sign in using your registered email and the generated password below. You can optionally change your password anytime from My Profile.",
+                    eventMessage: "Congratulations! Your VRepair Technician application ({$profile->workshop_name}) has been approved by Super Admin. Sign in using your registered email and the generated password below. You can optionally change your password anytime from My Profile.",
                     eventType: 'TECHNICIAN_APPROVED',
                     severity: 'success',
                     ctaUrl: $loginUrl,
-                    ctaLabel: 'Sign In to PARTSPHERE',
+                    ctaLabel: 'Sign In to VRepair',
                     details: [
                         'Login Email' => $user->email,
                         'Generated Password' => $tempPassword,
                         'Login URL' => $loginUrl,
                         'Tip' => 'You may optionally change your password from My Profile.',
                     ],
-                    exactSubject: 'Your PARTSPHERE Technician Account is Approved',
+                    exactSubject: 'Your VRepair Technician Account is Approved',
                 );
                 $emailStatus = $emailResult['status'];
                 $emailError = $emailResult['error'];
@@ -531,7 +531,7 @@ class AdminTechnicianController extends Controller
                     toEmail: $user->email,
                     recipientName: $user->name,
                     eventTitle: 'Technician Application Not Approved',
-                    eventMessage: "Thank you for applying to PARTSPHERE. Your technician registration ({$profile->workshop_name}) could not be approved at this time. Reason: {$reason}. You may review the issue and contact our team if you believe this was a mistake.",
+                    eventMessage: "Thank you for applying to VRepair. Your technician registration ({$profile->workshop_name}) could not be approved at this time. Reason: {$reason}. You may review the issue and contact our team if you believe this was a mistake.",
                     eventType: 'TECHNICIAN_REJECTED',
                     severity: 'danger',
                     ctaUrl: null,
@@ -541,7 +541,7 @@ class AdminTechnicianController extends Controller
                         'Status' => 'Rejected',
                         'Reason' => (string) $reason,
                     ],
-                    exactSubject: 'PARTSPHERE – Technician Application Update',
+                    exactSubject: 'VRepair – Technician Application Update',
                 );
                 $emailStatus = $emailResult['status'];
                 $emailError = $emailResult['error'];
@@ -627,18 +627,18 @@ class AdminTechnicianController extends Controller
             toEmail: $user->email,
             recipientName: $user->name,
             eventTitle: 'Your Technician Account is Approved',
-            eventMessage: "Congratulations! Your PARTSPHERE Technician application ({$profile->workshop_name}) has been approved by Super Admin. Sign in using your registered email and the generated password below. You can optionally change your password anytime from My Profile.",
+            eventMessage: "Congratulations! Your VRepair Technician application ({$profile->workshop_name}) has been approved by Super Admin. Sign in using your registered email and the generated password below. You can optionally change your password anytime from My Profile.",
             eventType: 'TECHNICIAN_APPROVED',
             severity: 'success',
             ctaUrl: $loginUrl,
-            ctaLabel: 'Sign In to PARTSPHERE',
+            ctaLabel: 'Sign In to VRepair',
             details: [
                 'Login Email' => $user->email,
                 'Generated Password' => $tempPassword,
                 'Login URL' => $loginUrl,
                 'Tip' => 'You may optionally change your password from My Profile.',
             ],
-            exactSubject: 'Your PARTSPHERE Technician Account is Approved',
+            exactSubject: 'Your VRepair Technician Account is Approved',
         );
 
         $latestNote->forceFill([

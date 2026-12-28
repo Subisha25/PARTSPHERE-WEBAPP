@@ -127,7 +127,7 @@ class AdminReportController extends Controller
 
         if ($export === 'csv') {
             $items = $rows->toArray();
-            $filename = "partsphere-{$type}-report-".now()->format('Ymd-His').'.csv';
+            $filename = "vrepair-{$type}-report-".now()->format('Ymd-His').'.csv';
 
             return response()->streamDownload(function () use ($items) {
                 $out = fopen('php://output', 'w');
@@ -147,7 +147,7 @@ class AdminReportController extends Controller
                 'rows' => $rows->toArray(),
             ])->setPaper('a4', 'landscape');
 
-            return $pdf->download("partsphere-{$type}-report-".now()->format('Ymd-His').'.pdf');
+            return $pdf->download("vrepair-{$type}-report-".now()->format('Ymd-His').'.pdf');
         }
 
         return response()->json([

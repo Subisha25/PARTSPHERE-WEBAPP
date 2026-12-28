@@ -305,30 +305,30 @@ class UniversalSpherePartsAndFixesTest extends TestCase
 
     public function test_super_admin_email_update_persists_and_allows_relogin(): void
     {
-        [$admin, $token] = $this->makeAdmin('old-admin@partsphere.in', 'OldSecret@123');
+        [$admin, $token] = $this->makeAdmin('old-subisha2002.m@gmail.com', 'OldSecret@123');
 
         // Missing password rejected
         $this->asToken($token)->putJson('/api/v1/profile', [
             'name' => 'Admin Tester',
-            'email' => 'new-admin@partsphere.in',
+            'email' => 'new-subisha2002.m@gmail.com',
             'mobile' => '9876543210',
         ])->assertStatus(422)->assertJsonValidationErrors(['current_password']);
 
         // Valid update with current password persists
         $res = $this->asToken($token)->putJson('/api/v1/profile', [
             'name' => 'Admin Updated',
-            'email' => 'new-admin@partsphere.in',
+            'email' => 'new-subisha2002.m@gmail.com',
             'mobile' => '9876543210',
             'current_password' => 'OldSecret@123',
         ]);
         $res->assertOk()
-            ->assertJsonPath('data.email', 'new-admin@partsphere.in')
+            ->assertJsonPath('data.email', 'new-subisha2002.m@gmail.com')
             ->assertJsonPath('data.name', 'Admin Updated');
         $this->assertArrayNotHasKey('password', $res->json('data'));
 
         $this->assertDatabaseHas('users', [
             'id' => $admin->id,
-            'email' => 'new-admin@partsphere.in',
+            'email' => 'new-subisha2002.m@gmail.com',
             'name' => 'Admin Updated',
         ]);
 
@@ -336,16 +336,16 @@ class UniversalSpherePartsAndFixesTest extends TestCase
         $this->app['auth']->forgetGuards();
         $this->withServerVariables(['REMOTE_ADDR' => '10.10.20.30'])
             ->postJson('/api/v1/auth/login', [
-                'email' => 'new-admin@partsphere.in',
+                'email' => 'new-subisha2002.m@gmail.com',
                 'password' => 'OldSecret@123',
             ])
             ->assertOk()
-            ->assertJsonPath('data.user.email', 'new-admin@partsphere.in');
+            ->assertJsonPath('data.user.email', 'new-subisha2002.m@gmail.com');
 
         // Old email fails login
         $this->withServerVariables(['REMOTE_ADDR' => '10.10.20.31'])
             ->postJson('/api/v1/auth/login', [
-                'email' => 'old-admin@partsphere.in',
+                'email' => 'old-subisha2002.m@gmail.com',
                 'password' => 'OldSecret@123',
             ])
             ->assertStatus(401);

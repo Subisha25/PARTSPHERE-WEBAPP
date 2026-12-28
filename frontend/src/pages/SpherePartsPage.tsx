@@ -478,7 +478,7 @@ export function SpherePartsPage() {
       const url = URL.createObjectURL(res.data);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'partsphere-parts-import-template.xlsx';
+      a.download = 'vrepair-parts-import-template.xlsx';
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
@@ -763,7 +763,7 @@ export function SpherePartsPage() {
       <div className="space-y-5 animate-fade-in">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-xl font-bold text-[#102A35] flex items-center gap-2"><Wrench className="h-5 w-5 text-[#147D72]" />SPHERE PARTS</h1>
+            <h1 className="text-xl font-bold text-[#102A35] flex items-center gap-2"><Wrench className="h-5 w-5 text-[#147D72]" />VRepair Parts</h1>
             <p className="text-xs text-[#5A6B7C] mt-0.5">Simple universal parts catalogue with Category → Subcategory, Our Stock &amp; Supplier Stock, and Excel Bulk Import.</p>
           </div>
           <div className="flex flex-wrap gap-2">

@@ -13,8 +13,8 @@
           <!-- Header -->
           <tr>
             <td style="background-color:#102A35;padding:22px 28px;border-bottom:3px solid #D9B77E;">
-              <div style="font-size:18px;font-weight:700;letter-spacing:1.5px;color:#FFFFFF;">PARTSPHERE</div>
-              <div style="font-size:11px;color:#35B7A1;margin-top:3px;letter-spacing:0.4px;">Verified Parts. Trusted Supply.</div>
+              <div style="font-size:18px;font-weight:700;letter-spacing:1.2px;color:#FFFFFF;"><span style="color:#35B7A1;">V</span>Repair</div>
+              <div style="font-size:11px;color:#35B7A1;margin-top:3px;letter-spacing:0.4px;">Verified Parts. Trusted Repairs.</div>
             </td>
           </tr>
 
@@ -82,8 +82,8 @@
           <!-- Footer -->
           <tr>
             <td style="padding:18px 28px;background-color:#F4F7F5;border-top:1px solid #E2EAE6;font-size:11px;line-height:1.5;color:#5A6B7C;">
-              <p style="margin:0 0 6px 0;">This is an automated notification from <strong>PARTSPHERE</strong>. Please do not reply with sensitive credentials or payment secrets.</p>
-              <p style="margin:0;color:#8292A1;">Verified Parts. Trusted Supply. • For security, identity documents and private attachments are never linked directly in email.</p>
+              <p style="margin:0 0 6px 0;">This is an automated notification from <strong>VRepair</strong>. Please do not reply with sensitive credentials or payment secrets.</p>
+              <p style="margin:0;color:#8292A1;">Verified Parts. Trusted Repairs. • For security, identity documents and private attachments are never linked directly in email.</p>
             </td>
           </tr>
         </table>

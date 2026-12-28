@@ -93,7 +93,7 @@ export function TechnicianDashboardPage() {
             <div className="flex items-start gap-2 mt-1">
               <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" />
               <span>
-                Your account status is currently <strong>{verificationStatus.replace(/_/g, ' ')}</strong>. Per PARTSPHERE policy, technicians cannot submit parts requests until Super Admin reviews mandatory documents and live camera captures and marks the account as <strong>VERIFIED</strong>.
+                Your account status is currently <strong>{verificationStatus.replace(/_/g, ' ')}</strong>. Per VRepair policy, technicians cannot submit parts requests until Super Admin reviews mandatory documents and live camera captures and marks the account as <strong>VERIFIED</strong>.
               </span>
             </div>
           </Alert>

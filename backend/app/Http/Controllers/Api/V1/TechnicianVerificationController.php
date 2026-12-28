@@ -294,7 +294,7 @@ class TechnicianVerificationController extends Controller
                     'Workshop' => $profile->workshop_name,
                     'Status' => 'Pending Super Admin Approval',
                 ],
-                exactSubject: 'PARTSPHERE – Technician Registration Received',
+                exactSubject: 'VRepair – Technician Registration Received',
             );
         }
 
