@@ -279,17 +279,29 @@ class OrderPaymentInvoiceController extends Controller
                 'payment_confirmed_by' => $request->user()->id,
             ])->save();
 
-            $invoice = $this->invoiceService->syncOrderInvoiceIfExists($locked->fresh(['shipment']));
+            $fresh = $locked->fresh(['shipment']);
+            $finalized = $this->invoiceService->finalizePaidInvoiceIfReady($fresh, $request->user());
+            $invoice = $finalized['invoice'] ?? $this->invoiceService->syncOrderInvoiceIfExists($fresh);
             $techUserId = $locked->technicianProfile?->user_id;
 
             AuditLogger::log('ORDER_PAYMENT_CONFIRMED', 'orders', "Payment confirmed SUCCESS for order {$locked->order_number}.", $request->user(), Order::class, $locked->id, null, $request);
             if ($techUserId) {
-                NotificationService::notifyUser($techUserId, 'PAYMENT_VERIFIED', 'Payment Confirmed', "Payment for order {$locked->order_number} has been confirmed as SUCCESS.", 'success', '/technician/orders');
-                $this->chatService->postPrivateOrderMessage(
-                    $request->user(),
-                    $techUserId,
-                    "💳 Payment confirmed as SUCCESS for order {$locked->order_number}. Your invoice payment status is now updated.",
-                );
+                $isDelivered = in_array($locked->status, ['DELIVERED', 'COMPLETED'], true);
+                if ($isDelivered && $invoice) {
+                    NotificationService::notifyUser($techUserId, 'PAYMENT_VERIFIED', 'Payment Confirmed & Final Invoice Ready', "You paid for order {$locked->order_number} successfully. Your final invoice {$invoice->invoice_number} is ready.", 'success', "/technician/orders/{$locked->id}", sendEmail: false);
+                    $this->chatService->postPrivateOrderMessage(
+                        $request->user(),
+                        $techUserId,
+                        "You paid for this order successfully. Order {$locked->order_number} is delivered and your final invoice is ready. [[INVOICE:{$invoice->id}]]",
+                    );
+                } else {
+                    NotificationService::notifyUser($techUserId, 'PAYMENT_VERIFIED', 'Payment Confirmed', "Payment for order {$locked->order_number} has been confirmed as SUCCESS. Awaiting delivery confirmation.", 'success', "/technician/orders/{$locked->id}", sendEmail: false);
+                    $this->chatService->postPrivateOrderMessage(
+                        $request->user(),
+                        $techUserId,
+                        "Payment confirmed as SUCCESS for order {$locked->order_number}. Your order is awaiting delivery confirmation.",
+                    );
+                }
             }
 
             return ['order' => $locked->fresh(), 'invoice' => $invoice];
@@ -333,72 +345,30 @@ class OrderPaymentInvoiceController extends Controller
                 'completed_by' => $request->user()->id,
             ])->save();
 
-            $invoice = $this->invoiceService->syncOrderInvoiceIfExists($locked->fresh(['shipment']));
+            $finalized = $this->invoiceService->finalizePaidInvoiceIfReady($locked->fresh(['shipment']), $request->user());
+            $invoice = $finalized['invoice'];
             $techUserId = $locked->technicianProfile?->user_id;
 
             AuditLogger::log('ORDER_COMPLETED', 'orders', "Order {$locked->order_number} closed/completed by Super Admin.", $request->user(), Order::class, $locked->id, null, $request);
             if ($techUserId) {
-                $note = NotificationService::notifyUser(
+                NotificationService::notifyUser(
                     $techUserId,
                     'ORDER_COMPLETED',
                     'Order Completed',
-                    "Order {$locked->order_number} has been closed and marked COMPLETED. Your consolidated invoice is attached.",
+                    "Order {$locked->order_number} has been closed and marked COMPLETED.",
                     'success',
                     "/technician/orders/{$locked->id}",
                     sendEmail: false,
                 );
+                $invTag = $invoice ? " [[INVOICE:{$invoice->id}]]" : '';
                 $this->chatService->postPrivateOrderMessage(
                     $request->user(),
                     $techUserId,
-                    "Order {$locked->order_number} is now COMPLETED and closed. Thank you for ordering with VRepair!",
+                    "Order {$locked->order_number} is now COMPLETED and closed. Your invoice is ready.{$invTag}",
                 );
-
-                // Send ONE order-completed email to the Technician with the consolidated invoice PDF attached
-                $techUser = $locked->technicianProfile?->user;
-                if ($techUser && ! empty($techUser->email)) {
-                    $pdfBinary = null;
-                    $pdfFilename = null;
-                    if ($invoice) {
-                        if (! $invoice->pdf_path || ! Storage::disk(PrivateMediaService::DISK)->exists($invoice->pdf_path)) {
-                            $this->invoiceService->renderAndStorePdf($invoice);
-                            $invoice->refresh();
-                        }
-                        if ($invoice->pdf_path && Storage::disk(PrivateMediaService::DISK)->exists($invoice->pdf_path)) {
-                            $pdfBinary = Storage::disk(PrivateMediaService::DISK)->get($invoice->pdf_path);
-                            $pdfFilename = "{$invoice->invoice_number}.pdf";
-                        }
-                    }
-
-                    $frontendBase = rtrim((string) config('partsphere.frontend_url', 'http://localhost:5173'), '/');
-                    $emailResult = NotificationService::sendBrandedEmailSafely(
-                        toEmail: $techUser->email,
-                        recipientName: $techUser->name,
-                        eventTitle: "Order {$locked->order_number} Completed",
-                        eventMessage: "Your order {$locked->order_number} has been completed and closed. Please find your consolidated invoice attached as a PDF.",
-                        eventType: 'ORDER_COMPLETED',
-                        severity: 'success',
-                        ctaUrl: "{$frontendBase}/technician/orders/{$locked->id}",
-                        ctaLabel: 'View Order Details',
-                        details: array_filter([
-                            'Order Number' => $locked->order_number,
-                            'Invoice Number' => $invoice?->invoice_number,
-                            'Total Amount' => 'Rs. '.number_format((float) $locked->grand_total, 2),
-                            'Status' => 'COMPLETED',
-                        ]),
-                        exactSubject: "VRepair – Order {$locked->order_number} Completed & Invoice",
-                        pdfBinary: $pdfBinary,
-                        pdfFilename: $pdfFilename,
-                    );
-
-                    $note->forceFill([
-                        'email_delivery_status' => $emailResult['status'],
-                        'email_sent_at' => in_array($emailResult['status'], ['SENT', 'LOGGED'], true) ? now() : null,
-                        'email_error' => $emailResult['error'],
-                    ])->save();
-                }
             }
 
-            return ['order' => $locked->fresh(), 'invoice' => $invoice];
+            return ['order' => $locked->fresh(), 'invoice' => $invoice?->fresh()];
         });
 
         return response()->json([
@@ -406,6 +376,80 @@ class OrderPaymentInvoiceController extends Controller
             'message' => 'Order marked as COMPLETED and closed.',
             'data' => $result,
         ]);
+    }
+
+    /**
+     * Safely retry sending the existing completed order invoice PDF without creating a duplicate invoice.
+     */
+    public function retryInvoiceEmail(Request $request, Order $order): JsonResponse
+    {
+        if ($order->status !== 'COMPLETED' || ($order->payment_status ?? 'PENDING') !== 'SUCCESS') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Invoice email can only be sent after order is COMPLETED and payment is SUCCESS.',
+            ], 422);
+        }
+
+        $order->load(['technicianProfile.user', 'invoices']);
+        $invoice = $order->invoices->first();
+        if (! $invoice) {
+            return response()->json(['success' => false, 'message' => 'No invoice found for this order.'], 404);
+        }
+
+        if ($invoice->email_delivery_status === 'SENT') {
+            return response()->json([
+                'success' => true,
+                'message' => 'Invoice email has already been sent.',
+                'data' => ['invoice' => $invoice],
+            ]);
+        }
+
+        $techUser = $order->technicianProfile?->user;
+        if (! $techUser || empty($techUser->email)) {
+            return response()->json(['success' => false, 'message' => 'Technician email address is missing.'], 422);
+        }
+
+        if (! $invoice->pdf_path || ! Storage::disk(PrivateMediaService::DISK)->exists($invoice->pdf_path)) {
+            $this->invoiceService->renderAndStorePdf($invoice);
+            $invoice->refresh();
+        }
+
+        $pdfBinary = Storage::disk(PrivateMediaService::DISK)->get($invoice->pdf_path);
+        $frontendBase = rtrim((string) config('partsphere.frontend_url', 'http://localhost:5173'), '/');
+
+        $emailResult = NotificationService::sendBrandedEmailSafely(
+            toEmail: $techUser->email,
+            recipientName: $techUser->name,
+            eventTitle: "Order {$order->order_number} Completed",
+            eventMessage: "Your order {$order->order_number} has been completed and closed. Please find your invoice attached as a PDF.",
+            eventType: 'ORDER_COMPLETED',
+            severity: 'success',
+            ctaUrl: "{$frontendBase}/technician/orders/{$order->id}",
+            ctaLabel: 'View Order Details',
+            details: array_filter([
+                'Order Number' => $order->order_number,
+                'Invoice Number' => $invoice->invoice_number,
+                'Tax Type' => $invoice->gst_applicable ? 'GST Tax Invoice' : 'Non-GST Invoice',
+                'Total Amount' => 'Rs. '.number_format((float) $order->grand_total, 2),
+            ]),
+            exactSubject: "VRepair – Order {$order->order_number} Completed & Invoice",
+            pdfBinary: $pdfBinary,
+            pdfFilename: "{$invoice->invoice_number}.pdf",
+        );
+
+        $invoice->forceFill([
+            'email_delivery_status' => $emailResult['status'],
+            'email_sent_at' => in_array($emailResult['status'], ['SENT', 'LOGGED'], true) ? now() : null,
+            'email_error' => $emailResult['error'],
+        ])->save();
+
+        $ok = in_array($emailResult['status'], ['SENT', 'LOGGED'], true);
+
+        return response()->json([
+            'success' => $ok,
+            'message' => $ok ? 'Invoice email dispatched.' : 'Invoice email delivery failed. Check SMTP settings.',
+            'data' => ['invoice' => $invoice->fresh(), 'email_result' => $emailResult],
+        ], $ok ? 200 : 502);
     }
 
     // --- Offline Payment Methods ---

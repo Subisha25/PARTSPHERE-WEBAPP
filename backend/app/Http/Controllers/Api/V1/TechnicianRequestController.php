@@ -12,7 +12,9 @@ use App\Models\Quotation;
 use App\Models\VehicleBrand;
 use App\Models\VehicleModel;
 use App\Models\VehicleVariant;
+use App\Services\AiAssistantService;
 use App\Services\AuditLogger;
+use App\Services\ChatService;
 use App\Services\InvoiceService;
 use App\Services\NotificationService;
 use App\Services\PrivateMediaService;
@@ -30,7 +32,60 @@ class TechnicianRequestController extends Controller
         private readonly PrivateMediaService $mediaService,
         private readonly StockService $stockService,
         private readonly InvoiceService $invoiceService,
+        private readonly AiAssistantService $aiService,
+        private readonly ChatService $chatService,
     ) {}
+
+    public function aiStatus(): JsonResponse
+    {
+        return response()->json([
+            'success' => true,
+            'message' => 'AI assistant status loaded.',
+            'data' => $this->aiService->status(),
+        ]);
+    }
+
+    public function aiAnalyze(Request $request): JsonResponse
+    {
+        $maxAudioKb = ((int) config('vrepair_ai.max_audio_upload_mb', 25)) * 1024;
+        $request->validate([
+            'language' => ['nullable', 'string', 'in:ta,en'],
+            'text' => ['nullable', 'string', 'max:2000'],
+            'audio' => ['nullable', 'file', "max:{$maxAudioKb}"],
+            'images' => ['nullable', 'array', 'max:6'],
+            'images.*' => ['file', 'max:5120', 'mimes:jpg,jpeg,png,webp'],
+        ]);
+
+        $language = (string) $request->input('language', 'ta');
+        $text = trim((string) $request->input('text', ''));
+        $transcriptResult = null;
+
+        if ($request->hasFile('audio')) {
+            $transcriptResult = $this->aiService->transcribeAudio($request->file('audio'), $language);
+            if (! empty($transcriptResult['transcript'])) {
+                $text = trim($text.' '.$transcriptResult['transcript']);
+            }
+        }
+
+        $images = $request->file('images', []) ?: [];
+        $analysis = $this->aiService->analyzePartRequest(is_array($images) ? $images : [$images], $text, $language);
+
+        return response()->json([
+            'success' => true,
+            'message' => $language === 'en' ? $analysis['message_en'] : $analysis['message_ta'],
+            'data' => [
+                'ai_configured' => $analysis['configured'],
+                'provider' => $analysis['provider'],
+                'parsed_source' => $analysis['parsed_source'] ?? 'none',
+                'transcript' => $transcriptResult['transcript'] ?? null,
+                'transcript_status' => $transcriptResult,
+                'extraction' => $analysis['extraction'],
+                'summary_line' => $analysis['summary_line'] ?? null,
+                'follow_up_ta' => $analysis['follow_up_ta'],
+                'follow_up_en' => $analysis['follow_up_en'],
+            ],
+        ]);
+    }
 
     public function referenceData(): JsonResponse
     {
@@ -128,7 +183,7 @@ class TechnicianRequestController extends Controller
         $profile = $user->technicianProfile;
 
         $v = $request->validate([
-            'equipment_name' => ['required_without:vehicle_brand_name', 'nullable', 'string', 'max:200'],
+            'equipment_name' => ['nullable', 'string', 'max:200'],
             'category_name' => ['nullable', 'string', 'max:150'],
             'subcategory_name' => ['nullable', 'string', 'max:150'],
             'brand' => ['nullable', 'string', 'max:120'],
@@ -142,12 +197,18 @@ class TechnicianRequestController extends Controller
             'variant_name' => ['nullable', 'string', 'max:120'],
             'engine_number' => ['nullable', 'string', 'max:80'],
             'chassis_number' => ['nullable', 'string', 'max:80'],
-            'urgency' => ['required', 'string', 'in:LOW,NORMAL,HIGH,URGENT'],
+            'urgency' => ['nullable', 'string', 'in:LOW,NORMAL,HIGH,URGENT'],
             'expected_budget' => ['nullable', 'numeric', 'min:0'],
             'remarks' => ['nullable', 'string', 'max:2000'],
             'delivery_address' => ['nullable', 'string', 'max:1000'],
             'contact_name' => ['nullable', 'string', 'max:120'],
             'contact_mobile' => ['nullable', 'string', 'max:20'],
+            'submission_mode' => ['nullable', 'string', 'in:FORM,VOICE_AI'],
+            'request_language' => ['nullable', 'string', 'in:ta,en'],
+            'voice_transcript' => ['nullable', 'string', 'max:4000'],
+            'ai_extraction' => ['nullable', 'array'],
+            'ai_provider' => ['nullable', 'string', 'max:40'],
+            'client_request_key' => ['nullable', 'string', 'max:64'],
             'items' => ['required', 'array', 'min:1', 'max:25'],
             'items.*.part_category_id' => ['nullable', 'exists:part_categories,id'],
             'items.*.equipment_name' => ['nullable', 'string', 'max:200'],
@@ -156,14 +217,31 @@ class TechnicianRequestController extends Controller
             'items.*.matched_part_id' => ['nullable', 'integer', 'exists:parts,id'],
             'items.*.is_manual_part' => ['nullable', 'boolean'],
             'items.*.model_type' => ['nullable', 'string', 'max:150'],
-            'items.*.part_name' => ['required', 'string', 'max:200'],
+            'items.*.part_name' => ['nullable', 'string', 'max:200'],
             'items.*.brand' => ['nullable', 'string', 'max:120'],
             'items.*.part_number' => ['nullable', 'string', 'max:100'],
-            'items.*.required_quantity' => ['required', 'integer', 'min:1', 'max:500'],
+            'items.*.required_quantity' => ['nullable', 'integer', 'min:1', 'max:500'],
             'items.*.expected_budget' => ['nullable', 'numeric', 'min:0'],
             'items.*.condition_preference' => ['nullable', 'string', 'max:40'],
             'items.*.description' => ['nullable', 'string', 'max:1500'],
+            'items.*.ai_suggested_fields' => ['nullable', 'array'],
         ]);
+
+        // Idempotency guard: avoid duplicate requests on double-clicks
+        if (! empty($v['client_request_key'])) {
+            $existing = PartsRequest::query()
+                ->with('items')
+                ->where('client_request_key', $v['client_request_key'])
+                ->where('technician_profile_id', $profile->id)
+                ->first();
+            if ($existing) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Parts request already submitted.',
+                    'data' => $existing,
+                ], 200);
+            }
+        }
 
         // Auto-snapshot from the authenticated Technician's saved profile (never overwrite profile!)
         $profileAddress = implode(', ', array_filter([
@@ -188,12 +266,12 @@ class TechnicianRequestController extends Controller
         $created = DB::transaction(function () use ($v, $profile, $request, $contactName, $contactMobile, $deliveryAddress) {
             $reqNo = 'PR-'.now()->format('Ymd').'-'.strtoupper(Str::random(5));
 
-            $equip = $v['equipment_name'] ?? trim(($v['vehicle_brand_name'] ?? '').' '.($v['vehicle_model_name'] ?? ''));
+            $equip = $v['equipment_name'] ?? trim(($v['category_name'] ?? '').' '.($v['vehicle_brand_name'] ?? ($v['brand'] ?? '')).' '.($v['vehicle_model_name'] ?? ($v['model_type'] ?? '')));
 
             $pr = PartsRequest::query()->create([
                 'request_number' => $reqNo,
                 'technician_profile_id' => $profile->id,
-                'equipment_name' => $equip ?: null,
+                'equipment_name' => $equip ?: 'General Appliance',
                 'category_name' => $v['category_name'] ?? null,
                 'subcategory_name' => $v['subcategory_name'] ?? null,
                 'brand' => $v['brand'] ?? ($v['vehicle_brand_name'] ?? null),
@@ -207,16 +285,27 @@ class TechnicianRequestController extends Controller
                 'variant_name' => $v['variant_name'] ?? null,
                 'engine_number' => $v['engine_number'] ?? null,
                 'chassis_number' => $v['chassis_number'] ?? null,
-                'urgency' => $v['urgency'],
+                'urgency' => $v['urgency'] ?? 'NORMAL',
                 'expected_budget' => $v['expected_budget'] ?? null,
                 'remarks' => $v['remarks'] ?? null,
                 'delivery_address' => $deliveryAddress,
                 'contact_name' => $contactName,
                 'contact_mobile' => $contactMobile,
                 'status' => 'SUBMITTED',
+                'submission_mode' => $v['submission_mode'] ?? 'FORM',
+                'request_language' => $v['request_language'] ?? 'ta',
+                'voice_transcript' => $v['voice_transcript'] ?? null,
+                'ai_extraction' => $v['ai_extraction'] ?? null,
+                'ai_provider' => $v['ai_provider'] ?? null,
+                'client_request_key' => $v['client_request_key'] ?? null,
             ]);
 
             foreach ($v['items'] as $item) {
+                $partName = trim((string) ($item['part_name'] ?? ''));
+                if ($partName === '') {
+                    $partName = trim(($item['category_name'] ?? ($v['category_name'] ?? 'Spare Part')).' (Image / Voice Request)');
+                }
+
                 PartsRequestItem::query()->create([
                     'parts_request_id' => $pr->id,
                     'part_category_id' => $item['part_category_id'] ?? null,
@@ -226,18 +315,34 @@ class TechnicianRequestController extends Controller
                     'matched_part_id' => $item['matched_part_id'] ?? null,
                     'is_manual_part' => (bool) ($item['is_manual_part'] ?? empty($item['matched_part_id'])),
                     'model_type' => $item['model_type'] ?? ($v['model_type'] ?? null),
-                    'part_name' => $item['part_name'],
-                    'brand' => $item['brand'] ?? null,
+                    'part_name' => $partName,
+                    'brand' => $item['brand'] ?? ($v['brand'] ?? null),
                     'part_number' => $item['part_number'] ?? null,
-                    'required_quantity' => $item['required_quantity'],
+                    'required_quantity' => max(1, (int) ($item['required_quantity'] ?? 1)),
                     'expected_budget' => $item['expected_budget'] ?? null,
                     'condition_preference' => $item['condition_preference'] ?? 'ANY',
                     'description' => $item['description'] ?? null,
+                    'ai_suggested_fields' => $item['ai_suggested_fields'] ?? null,
                 ]);
             }
 
             AuditLogger::log('PARTS_REQUEST_SUBMITTED', 'requests', "Parts request {$reqNo} submitted by {$profile->workshop_name}.", $request->user(), PartsRequest::class, $pr->id, null, $request);
             NotificationService::notifySuperAdmins('PARTS_REQUEST_SUBMITTED', 'New Parts Request', "{$profile->workshop_name} submitted {$reqNo} ({$equip}).", 'warning', '/admin/parts-requests');
+
+            $actor = $request->user();
+            $techUserId = $actor->id;
+            $prId = $pr->id;
+            $firstPart = $v['items'][0]['part_name'] ?? 'Spare Part';
+            $firstBrand = $v['items'][0]['brand'] ?? ($v['brand'] ?? '');
+            $firstQty = max(1, (int) ($v['items'][0]['required_quantity'] ?? 1));
+            $label = trim("{$firstBrand} {$firstPart}");
+            DB::afterCommit(function () use ($actor, $techUserId, $reqNo, $label, $firstQty, $prId) {
+                $this->chatService->postPrivateOrderMessage(
+                    $actor,
+                    $techUserId,
+                    "New Parts Request – {$reqNo} | {$label} | Qty: {$firstQty} [[PARTS_REQUEST:{$prId}]]",
+                );
+            });
 
             return $pr->load('items');
         });
@@ -284,6 +389,91 @@ class TechnicianRequestController extends Controller
         abort_unless($photo, 404);
 
         return $this->mediaService->stream($photo['file_path'], $photo['original_name'], $photo['mime_type']);
+    }
+
+    public function uploadVoiceRecording(Request $request, PartsRequest $partsRequest): JsonResponse
+    {
+        abort_unless($partsRequest->technician_profile_id === $request->user()->technicianProfile->id, 403);
+        $maxAudioKb = ((int) config('vrepair_ai.max_audio_upload_mb', 25)) * 1024;
+
+        $request->validate([
+            'file' => ['required', 'file', "max:{$maxAudioKb}"],
+            'item_id' => ['nullable', 'integer'],
+            'image_id' => ['nullable', 'string', 'max:64'],
+            'transcript' => ['nullable', 'string', 'max:2000'],
+            'duration_seconds' => ['nullable', 'numeric', 'min:0', 'max:600'],
+        ]);
+
+        try {
+            $stored = $this->mediaService->store($request->file('file'), "requests/{$partsRequest->id}/voice", 'audio');
+        } catch (InvalidArgumentException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        }
+
+        $voiceRecord = [
+            'id' => Str::uuid()->toString(),
+            'file_path' => $stored['file_path'],
+            'original_name' => $stored['original_name'],
+            'mime_type' => $stored['mime_type'],
+            'file_size' => $stored['file_size'],
+            'item_id' => $request->input('item_id') ? (int) $request->input('item_id') : null,
+            'image_id' => $request->input('image_id') ?: null,
+            'transcript' => $request->input('transcript') ?: null,
+            'duration_seconds' => $request->input('duration_seconds') ? (float) $request->input('duration_seconds') : null,
+            'uploaded_at' => now()->toIso8601String(),
+        ];
+
+        $recordings = $partsRequest->voice_recordings ?? [];
+        $recordings[] = $voiceRecord;
+        $partsRequest->forceFill(['voice_recordings' => $recordings])->save();
+
+        if (! empty($voiceRecord['item_id'])) {
+            $item = PartsRequestItem::query()
+                ->where('parts_request_id', $partsRequest->id)
+                ->find($voiceRecord['item_id']);
+            if ($item) {
+                $notes = $item->voice_notes ?? [];
+                $notes[] = $voiceRecord;
+                $item->forceFill(['voice_notes' => $notes])->save();
+            }
+        }
+
+        // Link the same private audio file directly to the ONE consolidated [[PARTS_REQUEST:{id}]] chat message
+        $tag = "[[PARTS_REQUEST:{$partsRequest->id}]]";
+        $chatMsg = \App\Models\Message::query()
+            ->where('body', 'like', "%{$tag}%")
+            ->whereHas('conversation.participants', fn ($q) => $q->where('user_id', $request->user()->id))
+            ->latest('id')
+            ->first();
+        if ($chatMsg) {
+            $alreadyLinked = \App\Models\MessageAttachment::query()
+                ->where('message_id', $chatMsg->id)
+                ->where('file_path', $stored['file_path'])
+                ->exists();
+            if (! $alreadyLinked) {
+                \App\Models\MessageAttachment::query()->create([
+                    'message_id' => $chatMsg->id,
+                    'disk' => $stored['disk'],
+                    'file_path' => $stored['file_path'],
+                    'original_name' => $stored['original_name'],
+                    'mime_type' => $stored['mime_type'],
+                    'file_size' => $stored['file_size'],
+                ]);
+            }
+        }
+
+        return response()->json(['success' => true, 'message' => 'Voice recording saved.', 'data' => $voiceRecord], 201);
+    }
+
+    public function streamVoiceRecording(Request $request, PartsRequest $partsRequest, string $voiceId): StreamedResponse
+    {
+        $user = $request->user();
+        abort_unless($user->isSuperAdmin() || $partsRequest->technician_profile_id === $user->technicianProfile?->id, 403);
+
+        $rec = collect($partsRequest->voice_recordings ?? [])->firstWhere('id', $voiceId);
+        abort_unless($rec, 404);
+
+        return $this->mediaService->stream($rec['file_path'], $rec['original_name'], $rec['mime_type']);
     }
 
     // --- Quotations (Technician side) ---
@@ -340,6 +530,18 @@ class TechnicianRequestController extends Controller
                     AuditLogger::log('QUOTATION_REJECTED', 'quotations', "Quotation {$quotation->quotation_number} rejected by technician.", $request->user(), Quotation::class, $quotation->id, null, $request);
                     NotificationService::notifySuperAdmins('QUOTATION_REJECTED', 'Quotation Rejected', "Technician rejected {$quotation->quotation_number}. No order created.", 'warning', '/admin/parts-requests');
 
+                    $actor = $request->user();
+                    $techUid = $actor->id;
+                    $qNo = $quotation->quotation_number;
+                    $qId = $quotation->id;
+                    DB::afterCommit(function () use ($actor, $techUid, $qNo, $qId) {
+                        $this->chatService->postPrivateOrderMessage(
+                            $actor,
+                            $techUid,
+                            "❌ Quotation {$qNo} was REJECTED by technician. [[QUOTATION:{$qId}]]",
+                        );
+                    });
+
                     return ['quotation' => $quotation->fresh(), 'order' => null, 'invoice' => null, 'proforma_invoice' => null];
                 }
 
@@ -365,13 +567,17 @@ class TechnicianRequestController extends Controller
                 }
 
                 $orderNo = 'ORD-'.now()->format('Ymd').'-'.strtoupper(Str::random(5));
+                $gstApplicable = (bool) ($lockedQuote->gst_applicable ?? ((float) $lockedQuote->gst_total > 0));
+                $buyerGstin = trim((string) ($lockedQuote->gstin ?: ($lockedQuote->partsRequest?->technicianProfile?->gstin ?? '')));
                 $order = Order::query()->create([
                     'order_number' => $orderNo,
                     'quotation_id' => $lockedQuote->id,
                     'parts_request_id' => $lockedQuote->parts_request_id,
                     'technician_profile_id' => $lockedQuote->technician_profile_id,
                     'subtotal' => $lockedQuote->subtotal,
-                    'gst_total' => $lockedQuote->gst_total,
+                    'gst_applicable' => $gstApplicable,
+                    'gstin' => $buyerGstin !== '' ? strtoupper($buyerGstin) : null,
+                    'gst_total' => $gstApplicable ? $lockedQuote->gst_total : 0,
                     'courier_charges' => $lockedQuote->courier_charges,
                     'discount_amount' => $lockedQuote->discount_amount,
                     'grand_total' => $lockedQuote->grand_total,
@@ -432,6 +638,18 @@ class TechnicianRequestController extends Controller
                 AuditLogger::log('QUOTATION_ACCEPTED', 'quotations', "Quotation {$lockedQuote->quotation_number} accepted. Order {$orderNo} and Invoice {$singleInvoice->invoice_number} generated.", $request->user(), Order::class, $order->id, null, $request);
                 NotificationService::notifySuperAdmins('QUOTATION_ACCEPTED', 'Quotation Accepted & Order Confirmed', "Order {$orderNo} confirmed. Invoice {$singleInvoice->invoice_number} generated (Payment PENDING).", 'success', "/admin/orders/{$order->id}");
                 NotificationService::notifyUser($request->user()->id, 'ORDER_CONFIRMED', 'Order Confirmed & Invoice Ready', "Order {$orderNo} is confirmed. Invoice {$singleInvoice->invoice_number} is available under My Orders.", 'success', '/technician/orders');
+
+                $actor = $request->user();
+                $techUid = $actor->id;
+                $qNo = $lockedQuote->quotation_number;
+                $ordId = $order->id;
+                DB::afterCommit(function () use ($actor, $techUid, $qNo, $orderNo, $ordId) {
+                    $this->chatService->postPrivateOrderMessage(
+                        $actor,
+                        $techUid,
+                        "✅ Quotation {$qNo} ACCEPTED! Order {$orderNo} confirmed. [[ORDER:{$ordId}]]",
+                    );
+                });
 
                 return ['quotation' => $lockedQuote->fresh(), 'order' => $order->load('items'), 'invoice' => $singleInvoice, 'proforma_invoice' => $singleInvoice];
             });

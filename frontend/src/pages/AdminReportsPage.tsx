@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Download, FileSpreadsheet, RefreshCw } from 'lucide-react';
 import { api } from '../lib/api';
-import { extractApiError } from '../lib/utils';
+import { extractApiError, formatCurrency } from '../lib/utils';
 import type { ApiResponse } from '../types';
 import { AppLayout } from '../components/layout/AppLayout';
 import { Alert, Button, Card, CardContent, DataTable, Input, Select } from '../components/ui';
 
 const REPORT_OPTIONS = [
+  { value: 'invoices', label: 'Invoices Report (GST / Non-GST)' },
   { value: 'orders', label: 'Orders Report' },
   { value: 'parts-requests', label: 'Parts Requests Report' },
   { value: 'quotations', label: 'Quotations Report' },
@@ -16,29 +17,47 @@ const REPORT_OPTIONS = [
   { value: 'vendors', label: 'Suppliers Report' },
 ];
 
+interface InvoiceSummary {
+  invoice_count: number;
+  gst_count: number;
+  non_gst_count: number;
+  total_subtotal: number;
+  total_gst: number;
+  total_courier: number;
+  total_discount: number;
+  total_grand_total: number;
+}
+
 export function AdminReportsPage() {
-  const [type, setType] = useState('orders');
+  const [type, setType] = useState('invoices');
+  const [gstFilter, setGstFilter] = useState<'all' | 'gst' | 'non_gst'>('all');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [status, setStatus] = useState('');
   const [search, setSearch] = useState('');
   const [rows, setRows] = useState<Array<Record<string, unknown>>>([]);
+  const [summary, setSummary] = useState<InvoiceSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const load = async () => {
+  const load = async (overrideGst?: 'all' | 'gst' | 'non_gst') => {
     setLoading(true);
     setError(null);
+    const activeGst = overrideGst ?? gstFilter;
     try {
-      const res = await api.get<ApiResponse<Array<Record<string, unknown>>>>(`/admin/reports/${type}`, {
+      const res = await api.get<
+        ApiResponse<Array<Record<string, unknown>>> & { meta?: { summary?: InvoiceSummary } }
+      >(`/admin/reports/${type}`, {
         params: {
           from: from || undefined,
           to: to || undefined,
           status: status || undefined,
           search: search.trim() || undefined,
+          gst_filter: type === 'invoices' ? activeGst : undefined,
         },
       });
       setRows(res.data.data);
+      setSummary(type === 'invoices' ? (res.data.meta?.summary ?? null) : null);
     } catch (err) {
       setError(extractApiError(err));
     } finally {
@@ -49,9 +68,9 @@ export function AdminReportsPage() {
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [type]);
+  }, [type, gstFilter]);
 
-  const exportFile = async (format: 'csv' | 'pdf') => {
+  const exportFile = async (format: 'xlsx' | 'csv' | 'pdf') => {
     try {
       const res = await api.get<Blob>(`/admin/reports/${type}`, {
         params: {
@@ -59,6 +78,7 @@ export function AdminReportsPage() {
           to: to || undefined,
           status: status || undefined,
           search: search.trim() || undefined,
+          gst_filter: type === 'invoices' ? gstFilter : undefined,
           export: format,
         },
         responseType: 'blob',
@@ -66,7 +86,7 @@ export function AdminReportsPage() {
       const url = URL.createObjectURL(res.data);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `vrepair-${type}-report.${format}`;
+      a.download = `vrepair-${type}${type === 'invoices' ? `-${gstFilter}` : ''}-report.${format}`;
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
@@ -83,21 +103,67 @@ export function AdminReportsPage() {
           <div>
             <h1 className="text-xl font-bold text-[#102A35] flex items-center gap-2">
               <FileSpreadsheet className="h-5 w-5 text-[#147D72]" />
-              Reports
+              VRepair Reports
             </h1>
             <p className="text-xs text-[#5A6B7C] mt-0.5">
-              Filter by date, status, or keyword and export to CSV or PDF.
+              Filter by invoice tax type (GST / Non-GST), date, status, or keyword and export to Excel (.xlsx), CSV, or PDF.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {type === 'invoices' && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => void exportFile('xlsx')}
+                leftIcon={<FileSpreadsheet className="h-3.5 w-3.5" />}
+              >
+                Export Excel (.xlsx)
+              </Button>
+            )}
             <Button variant="outline" size="sm" onClick={() => void exportFile('csv')} leftIcon={<Download className="h-3.5 w-3.5" />}>
               Export CSV
             </Button>
-            <Button variant="secondary" size="sm" onClick={() => void exportFile('pdf')} leftIcon={<Download className="h-3.5 w-3.5" />}>
+            <Button variant="outline" size="sm" onClick={() => void exportFile('pdf')} leftIcon={<Download className="h-3.5 w-3.5" />}>
               Export PDF
             </Button>
           </div>
         </div>
+
+        {/* GST / Non-GST Invoice Filter Tabs */}
+        {type === 'invoices' && (
+          <div className="inline-flex flex-wrap rounded-xl border border-[#E2EAE6] bg-white p-1 gap-1">
+            {[
+              { key: 'all' as const, label: 'All Invoices' },
+              { key: 'gst' as const, label: 'GST Invoices' },
+              { key: 'non_gst' as const, label: 'Non-GST Invoices' },
+            ].map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setGstFilter(tab.key)}
+                className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                  gstFilter === tab.key
+                    ? 'bg-[#102A35] text-white'
+                    : 'text-[#5A6B7C] hover:bg-[#F4F7F5]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Live Invoice Totals Summary */}
+        {type === 'invoices' && summary && (
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            <Card><CardContent className="p-3"><p className="text-[10.5px] text-[#5A6B7C]">Invoices</p><p className="text-lg font-bold text-[#102A35] font-mono">{summary.invoice_count}</p></CardContent></Card>
+            <Card><CardContent className="p-3"><p className="text-[10.5px] text-[#5A6B7C]">Subtotal</p><p className="text-sm font-bold text-[#102A35] font-mono">{formatCurrency(summary.total_subtotal)}</p></CardContent></Card>
+            <Card><CardContent className="p-3"><p className="text-[10.5px] text-[#5A6B7C]">GST Total</p><p className="text-sm font-bold text-[#147D72] font-mono">{formatCurrency(summary.total_gst)}</p></CardContent></Card>
+            <Card><CardContent className="p-3"><p className="text-[10.5px] text-[#5A6B7C]">Courier</p><p className="text-sm font-bold text-[#102A35] font-mono">{formatCurrency(summary.total_courier)}</p></CardContent></Card>
+            <Card><CardContent className="p-3"><p className="text-[10.5px] text-[#5A6B7C]">Discount</p><p className="text-sm font-bold text-[#102A35] font-mono">{formatCurrency(summary.total_discount)}</p></CardContent></Card>
+            <Card><CardContent className="p-3"><p className="text-[10.5px] text-[#5A6B7C]">Grand Total</p><p className="text-sm font-bold text-[#102A35] font-mono">{formatCurrency(summary.total_grand_total)}</p></CardContent></Card>
+          </div>
+        )}
 
         <Card>
           <CardContent className="p-4 grid sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
@@ -109,16 +175,23 @@ export function AdminReportsPage() {
               value={status}
               onChange={(e) => setStatus(e.target.value)}
               placeholder="All"
-              options={[
-                { value: 'CONFIRMED', label: 'CONFIRMED' },
-                { value: 'SHIPPED', label: 'SHIPPED' },
-                { value: 'DELIVERED', label: 'DELIVERED' },
-                { value: 'COMPLETED', label: 'COMPLETED' },
-                { value: 'ACCEPTED', label: 'ACCEPTED' },
-                { value: 'REJECTED', label: 'REJECTED' },
-              ]}
+              options={
+                type === 'invoices'
+                  ? [
+                      { value: 'PENDING', label: 'PENDING' },
+                      { value: 'SUCCESS', label: 'PAID / SUCCESS' },
+                    ]
+                  : [
+                      { value: 'CONFIRMED', label: 'CONFIRMED' },
+                      { value: 'SHIPPED', label: 'SHIPPED' },
+                      { value: 'DELIVERED', label: 'DELIVERED' },
+                      { value: 'COMPLETED', label: 'COMPLETED' },
+                      { value: 'ACCEPTED', label: 'ACCEPTED' },
+                      { value: 'REJECTED', label: 'REJECTED' },
+                    ]
+              }
             />
-            <Input label="Search" placeholder="Technician, SKU..." value={search} onChange={(e) => setSearch(e.target.value)} />
+            <Input label="Search" placeholder="Invoice, Order, Tech..." value={search} onChange={(e) => setSearch(e.target.value)} />
             <Button variant="primary" onClick={() => void load()} leftIcon={<RefreshCw className="h-3.5 w-3.5" />}>
               Run Report
             </Button>
@@ -129,13 +202,13 @@ export function AdminReportsPage() {
 
         <DataTable<Record<string, unknown>>
           data={rows}
-          rowKey={(r) => String(r.id ?? r.order_number ?? r.request_number ?? r.quotation_number ?? r.part_number ?? JSON.stringify(r))}
+          rowKey={(r) => `${String(r.invoice_number ?? r.id ?? r.order_number ?? r.request_number ?? r.quotation_number ?? r.part_number ?? '')}-${String(r.part_name ?? '')}-${String(r.quantity ?? '')}-${String(r.unit_price ?? '')}`}
           loading={loading}
           emptyTitle="No records for this report"
           columns={keys.map((k) => ({
             key: k,
             header: k.replace(/_/g, ' '),
-            render: (r) => <span className="text-xs font-mono">{r[k] === null || r[k] === undefined ? '—' : String(r[k])}</span>,
+            render: (r) => <span className="text-xs font-mono">{r[k] === null || r[k] === undefined || r[k] === '' ? '—' : String(r[k])}</span>,
           }))}
         />
       </div>

@@ -111,10 +111,10 @@ export async function trimAndCompressVideo(
   const video = document.createElement('video');
   video.src = objectUrl;
   video.playsInline = true;
-  video.muted = true; // Needed for autoplay; audio is still optional below
   video.preload = 'auto';
 
   let stream: MediaStream | null = null;
+  let audioCtx: AudioContext | null = null;
   let rafId = 0;
 
   try {
@@ -145,7 +145,33 @@ export async function trimAndCompressVideo(
       throw new Error('Your browser does not support canvas stream capture for video compression.');
     }
 
-    stream = canvas.captureStream(24);
+    const canvasStream = canvas.captureStream(24);
+    const combinedTracks: MediaStreamTrack[] = [...canvasStream.getVideoTracks()];
+
+    // Preserve synchronized audio track via Web Audio API (falls back safely if unsupported)
+    try {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (AudioCtx) {
+        audioCtx = new AudioCtx();
+        if (audioCtx.state === 'suspended') {
+          void audioCtx.resume().catch(() => undefined);
+        }
+        const source = audioCtx.createMediaElementSource(video);
+        const dest = audioCtx.createMediaStreamDestination();
+        source.connect(dest);
+        // Do NOT connect to audioCtx.destination so processing runs silently without playing out loud!
+        dest.stream.getAudioTracks().forEach((tr) => combinedTracks.push(tr));
+        video.muted = false;
+      } else {
+        video.muted = true;
+      }
+    } catch {
+      video.muted = true;
+    }
+
+    stream = new MediaStream(combinedTracks);
     const recorder = new MediaRecorder(stream, {
       mimeType: chosenMime,
       videoBitsPerSecond: 1_100_000, // ~1.1 Mbps ≈ <= 2.1 MB for 15 seconds
@@ -213,6 +239,9 @@ export async function trimAndCompressVideo(
     video.pause();
     video.src = '';
     stream?.getTracks().forEach((t) => t.stop());
+    if (audioCtx) {
+      void audioCtx.close().catch(() => undefined);
+    }
     URL.revokeObjectURL(objectUrl);
   }
 }

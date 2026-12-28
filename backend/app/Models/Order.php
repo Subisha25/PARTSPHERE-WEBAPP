@@ -14,7 +14,7 @@ class Order extends Model
 
     protected $fillable = [
         'order_number', 'quotation_id', 'parts_request_id',
-        'technician_profile_id', 'subtotal', 'gst_total', 'courier_charges',
+        'technician_profile_id', 'subtotal', 'gst_applicable', 'gstin', 'gst_total', 'courier_charges',
         'discount_amount', 'grand_total', 'delivery_address', 'contact_name',
         'contact_mobile', 'status', 'payment_status', 'confirmed_at', 'packed_at',
         'payment_verified_at', 'payment_confirmed_at', 'payment_confirmed_by',
@@ -26,6 +26,7 @@ class Order extends Model
     {
         return [
             'subtotal' => 'decimal:2',
+            'gst_applicable' => 'boolean',
             'gst_total' => 'decimal:2',
             'courier_charges' => 'decimal:2',
             'discount_amount' => 'decimal:2',

@@ -14,7 +14,7 @@ class Quotation extends Model
 
     protected $fillable = [
         'quotation_number', 'parts_request_id', 'technician_profile_id',
-        'revision_number', 'parent_quotation_id', 'subtotal', 'gst_total',
+        'revision_number', 'parent_quotation_id', 'subtotal', 'gst_applicable', 'gstin', 'gst_total',
         'courier_charges', 'discount_amount', 'grand_total', 'valid_until',
         'status', 'terms_and_conditions', 'admin_notes',
         'technician_response_notes', 'sent_at', 'responded_at', 'created_by',
@@ -25,6 +25,7 @@ class Quotation extends Model
         return [
             'revision_number' => 'integer',
             'subtotal' => 'decimal:2',
+            'gst_applicable' => 'boolean',
             'gst_total' => 'decimal:2',
             'courier_charges' => 'decimal:2',
             'discount_amount' => 'decimal:2',

@@ -80,6 +80,10 @@ class InvoiceService
 
         $paymentStatus = ($order->payment_status ?? 'PENDING') === 'SUCCESS' ? 'SUCCESS' : 'PENDING';
 
+        $gstApplicable = (bool) ($order->gst_applicable ?? ((float) $order->gst_total > 0));
+        $buyerGstinRaw = trim((string) ($order->gstin ?: ($profile?->gstin ?? '')));
+        $invoiceGstin = $buyerGstinRaw !== '' ? strtoupper($buyerGstinRaw) : null;
+
         $invoice = Invoice::query()->create([
             'invoice_number' => $invoiceNumber,
             'invoice_type' => $type,
@@ -89,7 +93,9 @@ class InvoiceService
             'company_snapshot' => $companySnapshot,
             'buyer_snapshot' => $buyerSnapshot,
             'subtotal' => $order->subtotal,
-            'gst_total' => $order->gst_total,
+            'gst_applicable' => $gstApplicable,
+            'gstin' => $invoiceGstin,
+            'gst_total' => $gstApplicable ? $order->gst_total : 0,
             'courier_charges' => $order->courier_charges,
             'discount_amount' => $order->discount_amount,
             'grand_total' => $order->grand_total,
@@ -102,6 +108,7 @@ class InvoiceService
             'courier_company' => $order->shipment?->courier_company,
             'tracking_number' => $order->shipment?->tracking_number,
             'is_locked' => $paymentStatus === 'SUCCESS',
+            'email_delivery_status' => 'PENDING',
             'generated_by' => $actor?->id,
         ]);
 
@@ -113,9 +120,9 @@ class InvoiceService
                 'hsn_code' => $item->part?->hsn_code,
                 'quantity' => $item->quantity,
                 'unit_price' => $item->unit_price,
-                'gst_rate' => $item->gst_rate,
-                'gst_amount' => $item->gst_amount,
-                'line_total' => $item->line_total,
+                'gst_rate' => $gstApplicable ? $item->gst_rate : 0,
+                'gst_amount' => $gstApplicable ? $item->gst_amount : 0,
+                'line_total' => $gstApplicable ? $item->line_total : round(((int) $item->quantity) * ((float) $item->unit_price), 2),
             ]);
         }
 
@@ -162,14 +169,110 @@ class InvoiceService
         return $this->syncFromOrder($invoice, $order);
     }
 
+    /**
+     * Atomically finalize the SINGLE paid invoice ONLY when BOTH:
+     *   - payment_status === 'SUCCESS'
+     *   - status is 'DELIVERED' or 'COMPLETED'
+     * Safe to call from confirmPayment, confirmDelivery, and completeOrder (idempotent — never creates duplicates or resends sent emails).
+     *
+     * @return array{invoice: ?Invoice, finalized_now: bool}
+     */
+    public function finalizePaidInvoiceIfReady(Order $order, ?User $actor = null): array
+    {
+        $freshOrder = Order::query()->with(['technicianProfile.user', 'shipment'])->find($order->id);
+        if (! $freshOrder) {
+            return ['invoice' => null, 'finalized_now' => false];
+        }
+
+        $isPaid = strtoupper((string) ($freshOrder->payment_status ?? 'PENDING')) === 'SUCCESS';
+        $isDelivered = in_array(strtoupper((string) $freshOrder->status), ['DELIVERED', 'COMPLETED'], true);
+
+        if (! $isPaid || ! $isDelivered) {
+            return ['invoice' => null, 'finalized_now' => false];
+        }
+
+        $invoice = Invoice::query()->where('order_id', $freshOrder->id)->latest('id')->lockForUpdate()->first();
+        if (! $invoice) {
+            $invoice = $this->generate($freshOrder, 'ORDER', $actor);
+        }
+
+        $alreadyLocked = (bool) $invoice->is_locked && $invoice->payment_status === 'SUCCESS';
+        $invoice = $this->syncFromOrder($invoice, $freshOrder);
+        if (! $invoice->is_locked) {
+            $invoice->forceFill(['is_locked' => true, 'payment_status' => 'SUCCESS'])->save();
+        }
+
+        // Send invoice PDF email at most once (never duplicate on repeated payment/delivery calls)
+        if ($invoice->email_delivery_status !== 'SENT') {
+            $techUser = $freshOrder->technicianProfile?->user;
+            if ($techUser && ! empty($techUser->email)) {
+                if (! $invoice->pdf_path || ! Storage::disk(PrivateMediaService::DISK)->exists($invoice->pdf_path)) {
+                    $this->renderAndStorePdf($invoice);
+                    $invoice->refresh();
+                }
+                $pdfBinary = Storage::disk(PrivateMediaService::DISK)->exists($invoice->pdf_path)
+                    ? Storage::disk(PrivateMediaService::DISK)->get($invoice->pdf_path)
+                    : null;
+                $frontendBase = rtrim((string) config('partsphere.frontend_url', 'http://localhost:5173'), '/');
+
+                $emailResult = NotificationService::sendBrandedEmailSafely(
+                    toEmail: $techUser->email,
+                    recipientName: $techUser->name,
+                    eventTitle: "Order {$freshOrder->order_number} Paid & Delivered",
+                    eventMessage: "You paid for this order successfully and delivery is confirmed. Your final invoice PDF is attached.",
+                    eventType: 'ORDER_COMPLETED',
+                    severity: 'success',
+                    ctaUrl: "{$frontendBase}/technician/orders/{$freshOrder->id}",
+                    ctaLabel: 'View Order Details',
+                    details: array_filter([
+                        'Order Number' => $freshOrder->order_number,
+                        'Invoice Number' => $invoice->invoice_number,
+                        'Tax Type' => $invoice->gst_applicable ? 'GST Tax Invoice' : 'Non-GST Invoice',
+                        'Total Amount' => 'Rs. '.number_format((float) $freshOrder->grand_total, 2),
+                        'Payment Status' => 'SUCCESS',
+                    ]),
+                    exactSubject: "VRepair – Order {$freshOrder->order_number} Final Invoice",
+                    pdfBinary: $pdfBinary,
+                    pdfFilename: "{$invoice->invoice_number}.pdf",
+                );
+
+                $invoice->forceFill([
+                    'email_delivery_status' => $emailResult['status'],
+                    'email_sent_at' => in_array($emailResult['status'], ['SENT', 'LOGGED'], true) ? now() : null,
+                    'email_error' => $emailResult['error'],
+                ])->save();
+            }
+        }
+
+        return ['invoice' => $invoice->fresh('items'), 'finalized_now' => ! $alreadyLocked];
+    }
+
     public function renderAndStorePdf(Invoice $invoice): string
     {
-        $invoice->loadMissing(['items', 'order.items.part', 'order.shipment']);
+        $invoice->loadMissing(['items', 'order.items.part', 'order.quotation.items', 'order.shipment']);
+
+        // Embed uploaded quotation part images safely as base64 thumbnails for DomPDF
+        $itemImages = [];
+        $qItems = $invoice->order?->quotation?->items ?? collect();
+        foreach ($invoice->items as $idx => $invItem) {
+            $qi = $qItems->get($idx);
+            $firstPhoto = collect($qi?->actual_part_photos ?? [])->first();
+            if ($firstPhoto && ! empty($firstPhoto['file_path']) && Storage::disk(PrivateMediaService::DISK)->exists($firstPhoto['file_path'])) {
+                $mime = $firstPhoto['mime_type'] ?? 'image/jpeg';
+                $raw = Storage::disk(PrivateMediaService::DISK)->get($firstPhoto['file_path']);
+                if ($raw && strlen($raw) < 2_500_000) {
+                    $itemImages[$idx] = 'data:'.$mime.';base64,'.base64_encode($raw);
+                }
+            }
+        }
 
         $isPaid = in_array(strtoupper((string) $invoice->payment_status), ['SUCCESS', 'PAID'], true);
+        $gstApplicable = (bool) ($invoice->gst_applicable ?? ((float) $invoice->gst_total > 0));
         $pdf = Pdf::loadView('pdf.invoice', [
             'invoice' => $invoice,
             'isFinal' => $isPaid,
+            'gstApplicable' => $gstApplicable,
+            'itemImages' => $itemImages,
         ])->setPaper('a4', 'portrait');
 
         $folder = in_array($invoice->invoice_type, ['PROFORMA', 'FINAL', 'ORDER'], true) ? $invoice->invoice_type : 'ORDER';

@@ -43,6 +43,7 @@ export interface ChatAttachment {
   mime_type: string;
   file_size: number;
   is_image: boolean;
+  is_audio?: boolean;
 }
 
 export interface ChatMessage {

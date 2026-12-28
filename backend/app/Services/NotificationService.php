@@ -247,7 +247,7 @@ class NotificationService
             // Log only safe summary without credentials, body, or personal documents.
             $safeError = Str::limit(preg_replace('/(password|secret|key)=\S+/i', '$1=[REDACTED]', $e->getMessage()) ?? 'Mail transport error.', 450);
 
-            Log::warning('PARTSPHERE email delivery failed', [
+            Log::warning('VRepair email delivery failed', [
                 'notification_id' => $notification->id,
                 'event_type' => $notification->event_type,
                 'mailer' => config('mail.default'),
@@ -306,7 +306,7 @@ class NotificationService
             return ['status' => $status, 'error' => null];
         } catch (Throwable $e) {
             $safeError = Str::limit(preg_replace('/(password|secret|key)=\S+/i', '$1=[REDACTED]', $e->getMessage()) ?? 'Mail transport error.', 450);
-            Log::warning('PARTSPHERE direct email delivery failed', [
+            Log::warning('VRepair direct email delivery failed', [
                 'event_type' => $eventType,
                 'mailer' => config('mail.default'),
                 'error' => $safeError,

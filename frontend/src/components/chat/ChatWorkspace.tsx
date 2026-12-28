@@ -6,6 +6,7 @@ import {
   Download,
   FileText,
   MessageSquarePlus,
+  Mic,
   Paperclip,
   Pin,
   Reply,
@@ -14,11 +15,20 @@ import {
   UserMinus,
   UserPlus,
   Users,
+  Volume2,
   X,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../lib/api';
 import { cn, extractApiError, formatDateTime } from '../../lib/utils';
+import { VoiceRecorder, type RecordedVoice } from '../ui/VoiceRecorder';
+import { TamilVoiceRequestPanel } from '../technician/TamilVoiceAssistant';
+import {
+  ChatInvoiceCard,
+  ChatOrderCard,
+  ChatPartsRequestCard,
+  ChatQuotationCard,
+} from './ChatLifecycleCards';
 import type { ApiResponse } from '../../types';
 import type {
   ChatAttachment,
@@ -69,20 +79,41 @@ function ChatOrderVideoEmbed({ kind, id }: { kind: 'PACKING_VIDEO' | 'UNBOXING_V
   );
 }
 
-function renderChatBodyWithLinksAndVideo(body: string, isMine: boolean) {
+function renderChatBodyWithLinksAndVideo(
+  body: string,
+  isMine: boolean,
+  isAdmin: boolean,
+  refreshTick: number,
+  onLifecycleChanged: () => void,
+) {
   const vidRegex = /\[\[(PACKING_VIDEO|UNBOXING_VIDEO):(\d+)\]\]/g;
+  const tagRegex = /\[\[(PARTS_REQUEST|QUOTATION|ORDER|INVOICE):(\d+)\]\]/g;
   const embeds: Array<{ kind: 'PACKING_VIDEO' | 'UNBOXING_VIDEO'; id: number }> = [];
-  const cleaned = body.replace(vidRegex, (_, kind: 'PACKING_VIDEO' | 'UNBOXING_VIDEO', idStr: string) => {
-    embeds.push({ kind, id: Number(idStr) });
-    return '';
-  }).trim();
+  const cards: Array<{ kind: 'PARTS_REQUEST' | 'QUOTATION' | 'ORDER' | 'INVOICE'; id: number }> = [];
+
+  const cleaned = body
+    .replace(vidRegex, (_, kind: 'PACKING_VIDEO' | 'UNBOXING_VIDEO', idStr: string) => {
+      embeds.push({ kind, id: Number(idStr) });
+      return '';
+    })
+    .replace(tagRegex, (_, kind: 'PARTS_REQUEST' | 'QUOTATION' | 'ORDER' | 'INVOICE', idStr: string) => {
+      cards.push({ kind, id: Number(idStr) });
+      return '';
+    })
+    .trim();
+
+  // Also infer ORDER card automatically from /technician/orders/{id} or /admin/orders/{id} links in dispatch/delivery messages
+  const orderLinkMatch = cleaned.match(/\/(?:technician|admin)\/orders\/(\d+)/);
+  if (orderLinkMatch && !cards.some((c) => c.kind === 'ORDER' && c.id === Number(orderLinkMatch[1]))) {
+    cards.push({ kind: 'ORDER', id: Number(orderLinkMatch[1]) });
+  }
 
   const linkRegex = /(\/(?:technician|admin)\/orders\/\d+)/g;
   const parts = cleaned.split(linkRegex);
 
   return (
     <>
-      {cleaned && (
+      {cleaned && cards.length === 0 && (
         <p className="text-xs leading-relaxed whitespace-pre-wrap break-words">
           {parts.map((seg, i) =>
             /^\/(?:technician|admin)\/orders\/\d+$/.test(seg) ? (
@@ -102,6 +133,34 @@ function renderChatBodyWithLinksAndVideo(body: string, isMine: boolean) {
       {embeds.map((em) => (
         <ChatOrderVideoEmbed key={`${em.kind}-${em.id}`} kind={em.kind} id={em.id} />
       ))}
+      {cards.map((c) => {
+        if (c.kind === 'PARTS_REQUEST') {
+          return <ChatPartsRequestCard key={`${c.kind}-${c.id}`} id={c.id} isAdmin={isAdmin} refreshTick={refreshTick} />;
+        }
+        if (c.kind === 'QUOTATION') {
+          return (
+            <ChatQuotationCard
+              key={`${c.kind}-${c.id}`}
+              id={c.id}
+              isAdmin={isAdmin}
+              refreshTick={refreshTick}
+              onChanged={onLifecycleChanged}
+            />
+          );
+        }
+        if (c.kind === 'ORDER') {
+          return (
+            <ChatOrderCard
+              key={`${c.kind}-${c.id}`}
+              id={c.id}
+              isAdmin={isAdmin}
+              refreshTick={refreshTick}
+              onChanged={onLifecycleChanged}
+            />
+          );
+        }
+        return <ChatInvoiceCard key={`${c.kind}-${c.id}`} id={c.id} />;
+      })}
     </>
   );
 }
@@ -110,8 +169,10 @@ function AuthorizedAttachment({ att }: { att: ChatAttachment }) {
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
 
+  const isAudio = Boolean(att.is_audio) || att.mime_type?.startsWith('audio/') || /\.(webm|ogg|mp3|wav|m4a|aac)$/i.test(att.original_name);
+
   useEffect(() => {
-    if (!att.is_image) return undefined;
+    if (!att.is_image && !isAudio) return undefined;
     let active = true;
     let url: string | null = null;
     api
@@ -128,7 +189,7 @@ function AuthorizedAttachment({ att }: { att: ChatAttachment }) {
       active = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [att.id, att.is_image]);
+  }, [att.id, att.is_image, isAudio]);
 
   const handleDownload = async () => {
     setDownloading(true);
@@ -149,6 +210,25 @@ function AuthorizedAttachment({ att }: { att: ChatAttachment }) {
       setDownloading(false);
     }
   };
+
+  if (isAudio) {
+    return (
+      <div className="mt-1.5 rounded-lg border border-current/20 bg-black/10 px-2.5 py-2 space-y-1 max-w-[260px]">
+        <div className="flex items-center justify-between gap-2 text-[10px] font-medium">
+          <span className="inline-flex items-center gap-1 truncate">
+            <Volume2 className="h-3 w-3 shrink-0" />
+            <span className="truncate">{att.original_name}</span>
+          </span>
+          <span className="opacity-75 shrink-0">{formatBytes(att.file_size)}</span>
+        </div>
+        {blobUrl ? (
+          <audio controls src={blobUrl} className="w-full h-7" aria-label={att.original_name} />
+        ) : (
+          <p className="text-[10px] opacity-75">Loading voice message...</p>
+        )}
+      </div>
+    );
+  }
 
   if (att.is_image) {
     return (
@@ -216,6 +296,11 @@ export function ChatWorkspace({
   const [msgSearch, setMsgSearch] = useState('');
   const [draft, setDraft] = useState('');
   const [files, setFiles] = useState<File[]>([]);
+  const [pendingVoice, setPendingVoice] = useState<RecordedVoice | null>(null);
+  const [voicePanelOpen, setVoicePanelOpen] = useState(false);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [refreshTick, setRefreshTick] = useState(0);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
@@ -345,6 +430,7 @@ export function ChatWorkspace({
         setHasMore(d.has_more);
         setTypingUsers(d.typing_users);
         if (mode === 'GROUP') setPinned(d.pinned_messages);
+        if (!opts?.beforeId) setRefreshTick((t) => t + 1);
 
         if (!opts?.beforeId && d.messages.length > 0 && !msgSearch) {
           const lastId = d.messages[d.messages.length - 1].id;
@@ -410,18 +496,23 @@ export function ChatWorkspace({
     }
   };
 
-  const handleSend = async (e?: React.FormEvent) => {
-    e?.preventDefault();
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages.length, activeId]);
+
+  const sendPayload = async (bodyText: string, voiceToAttach: RecordedVoice | null, extraFiles: File[] = []) => {
     if (!activeId || sending) return;
-    if (!draft.trim() && files.length === 0) return;
+    if (!bodyText.trim() && extraFiles.length === 0 && !voiceToAttach) return;
 
     setSending(true);
     setError(null);
+    setVoiceError(null);
     try {
       const fd = new FormData();
-      if (draft.trim()) fd.append('body', draft.trim());
+      if (bodyText.trim()) fd.append('body', bodyText.trim());
       if (replyTo) fd.append('reply_to_id', String(replyTo.id));
-      files.forEach((f) => fd.append('attachments[]', f));
+      extraFiles.forEach((f) => fd.append('attachments[]', f));
+      if (voiceToAttach) fd.append('attachments[]', voiceToAttach.file);
 
       const res = await api.post<ApiResponse<ChatMessage>>(
         `/chat/conversations/${activeId}/messages`,
@@ -432,7 +523,12 @@ export function ChatWorkspace({
       setMessages((prev) => [...prev, res.data.data]);
       setDraft('');
       setFiles([]);
+      if (voiceToAttach && pendingVoice?.id === voiceToAttach.id) {
+        URL.revokeObjectURL(pendingVoice.url);
+        setPendingVoice(null);
+      }
       setReplyTo(null);
+      setVoicePanelOpen(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
       onUnreadChangedRef.current?.();
     } catch (err) {
@@ -440,6 +536,12 @@ export function ChatWorkspace({
     } finally {
       setSending(false);
     }
+  };
+
+  const handleSend = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const bodyText = draft.trim() || (pendingVoice?.transcript ?? '');
+    await sendPayload(bodyText, pendingVoice, files);
   };
 
   const handlePinToggle = async (msg: ChatMessage) => {
@@ -569,7 +671,7 @@ export function ChatWorkspace({
       )}
 
       {/* Main Thread Area */}
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col">
         {/* Thread Header */}
         <div className="px-3.5 py-2.5 border-b border-[#E2EAE6] bg-white flex items-center justify-between gap-2 shrink-0">
           <div className="min-w-0">
@@ -650,7 +752,7 @@ export function ChatWorkspace({
 
         {/* Messages Feed + Optional Members Drawer */}
         <div className="flex-1 min-h-0 flex relative overflow-hidden">
-          <div className="flex-1 overflow-y-auto px-3.5 py-3 space-y-2.5 bg-[#F4F7F5]/55">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3.5 py-3 space-y-2.5 bg-[#F4F7F5]/55">
             {loading ? (
               <p className="text-center text-xs text-[#8292A1] py-8">Loading messages...</p>
             ) : !activeId ? (
@@ -728,11 +830,23 @@ export function ChatWorkspace({
                           </div>
                         )}
 
-                        {m.body && renderChatBodyWithLinksAndVideo(m.body, m.is_mine)}
+                        {m.body &&
+                          renderChatBodyWithLinksAndVideo(
+                            m.body,
+                            m.is_mine,
+                            isAdmin,
+                            refreshTick,
+                            () => {
+                              setRefreshTick((t) => t + 1);
+                              if (activeId) void loadMessages(activeId);
+                            },
+                          )}
 
-                        {m.attachments.map((att) => (
-                          <AuthorizedAttachment key={att.id} att={att} />
-                        ))}
+                        {/* Suppress raw duplicate attachment player when consolidated [[PARTS_REQUEST:id]] card renders the same audio */}
+                        {!(m.body && /\[\[PARTS_REQUEST:\d+\]\]/.test(m.body)) &&
+                          m.attachments.map((att) => (
+                            <AuthorizedAttachment key={att.id} att={att} />
+                          ))}
 
                         <div
                           className={cn(
@@ -781,6 +895,7 @@ export function ChatWorkspace({
                   </p>
                 )}
                 <div ref={endRef} />
+                <div ref={messagesEndRef} />
               </>
             )}
           </div>
@@ -821,6 +936,77 @@ export function ChatWorkspace({
           )}
         </div>
 
+        {/* Shared Unified Voice Request Drawer (independently scrollable, never hides buttons!) */}
+        {activeId && voicePanelOpen && (
+          <div className="shrink-0 max-h-[68%] overflow-y-auto overscroll-contain border-t border-[#147D72]/35 bg-white p-3 space-y-2 shadow-[0_-8px_24px_-12px_rgba(16,42,53,0.18)]">
+            <div className="flex items-center justify-between gap-2 pb-1">
+              <span className="text-xs font-bold text-[#102A35]">
+                {!isAdmin && mode === 'DIRECT'
+                  ? 'Voice Spare Part Request'
+                  : 'Record Voice Message'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setVoicePanelOpen(false)}
+                aria-label="Close voice panel"
+                className="p-1 rounded-full bg-[#F4F7F5] text-[#5A6B7C] hover:text-[#102A35] cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            {!isAdmin && mode === 'DIRECT' ? (
+              <TamilVoiceRequestPanel
+                compact
+                onCancel={() => setVoicePanelOpen(false)}
+                onSubmitted={() => {
+                  // Do NOT post a duplicate text-only message! Reload the single backend [[PARTS_REQUEST:id]] message (with audio + images).
+                  setVoicePanelOpen(false);
+                  setRefreshTick((t) => t + 1);
+                  if (activeId) void loadMessages(activeId);
+                }}
+              />
+            ) : (
+              <div className="space-y-2">
+                <VoiceRecorder
+                  compact
+                  language="ta"
+                  enableAiFallback={!isAdmin}
+                  disabled={sending}
+                  value={pendingVoice}
+                  onRecorded={(voice) => {
+                    if (pendingVoice && pendingVoice.url !== voice.url) {
+                      URL.revokeObjectURL(pendingVoice.url);
+                    }
+                    setPendingVoice(voice);
+                    setVoiceError(null);
+                  }}
+                  onClear={() => {
+                    if (pendingVoice) URL.revokeObjectURL(pendingVoice.url);
+                    setPendingVoice(null);
+                  }}
+                  onError={(msg) => setVoiceError(msg)}
+                />
+                {pendingVoice && (
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      disabled={sending}
+                      onClick={() =>
+                        void sendPayload(pendingVoice.transcript?.trim() || '', pendingVoice, files)
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#147D72] hover:bg-[#0F665D] text-white px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                      Send Voice Message
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Reply / File Preview + Composer */}
         {activeId && (
           <form onSubmit={(e) => void handleSend(e)} className="border-t border-[#E2EAE6] bg-white p-2.5 shrink-0 space-y-2">
@@ -850,12 +1036,36 @@ export function ChatWorkspace({
               </div>
             )}
 
-            <div className="flex items-center gap-2">
+            {voiceError && (
+              <div className="rounded-lg bg-red-50 border border-red-200 px-2.5 py-1.5 text-[11px] text-[#B42318]">
+                {voiceError}
+              </div>
+            )}
+
+            {pendingVoice && !voicePanelOpen && (
+              <div className="flex items-center gap-2 rounded-lg bg-[var(--color-accent-soft)] border border-[var(--color-secondary)]/30 px-2.5 py-1.5">
+                <Volume2 className="h-3.5 w-3.5 text-[var(--color-secondary)] shrink-0" />
+                <audio controls src={pendingVoice.url} className="h-7 flex-1 min-w-0" aria-label="Voice message preview" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    URL.revokeObjectURL(pendingVoice.url);
+                    setPendingVoice(null);
+                  }}
+                  title="Delete recording"
+                  className="p-1 text-[#B42318] hover:bg-red-50 rounded cursor-pointer shrink-0"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+
+            <div className="flex items-center gap-1.5">
               <input
                 ref={fileInputRef}
                 type="file"
                 multiple
-                accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"
+                accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,audio/*"
                 onChange={(e) => {
                   const list = Array.from(e.target.files ?? []).slice(0, 5);
                   setFiles(list);
@@ -866,20 +1076,43 @@ export function ChatWorkspace({
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 title="Attach image or document"
+                aria-label="Attach image or document"
                 className="p-2 rounded-lg border border-[#E2EAE6] text-[#5A6B7C] hover:bg-[#F4F7F5] hover:text-[#147D72] cursor-pointer shrink-0"
               >
                 <Paperclip className="h-4 w-4" />
               </button>
+              <button
+                type="button"
+                onClick={() => setVoicePanelOpen((v) => !v)}
+                disabled={sending}
+                title="மைக் அழுத்தி தமிழில் பேசுங்கள்"
+                aria-label="Record Tamil voice request"
+                className={cn(
+                  'p-2 rounded-lg border transition-colors cursor-pointer shrink-0 disabled:opacity-50',
+                  voicePanelOpen
+                    ? 'border-[#147D72] bg-[#147D72] text-white'
+                    : 'border-[#CBD8D2] bg-white text-[#147D72] hover:bg-[#E8F4F2]',
+                )}
+              >
+                <Mic className="h-4 w-4" />
+              </button>
               <input
                 value={draft}
                 onChange={(e) => handleDraftChange(e.target.value)}
-                placeholder={mode === 'GROUP' ? 'Message All Technicians...' : 'Type a private message...'}
+                placeholder={
+                  mode === 'GROUP'
+                    ? 'Message All Technicians...'
+                    : isAdmin
+                      ? 'Type or record message...'
+                      : 'தமிழில் பேசுங்கள் / Type message...'
+                }
                 className="flex-1 min-w-0 rounded-lg border border-[#CBD8D2] px-3 py-2 text-xs focus:outline-none focus:border-[#147D72]"
               />
               <button
                 type="submit"
-                disabled={sending || (!draft.trim() && files.length === 0)}
-                className="inline-flex items-center justify-center rounded-lg bg-[#147D72] text-white px-3.5 py-2 text-xs font-semibold hover:bg-[#0F665D] disabled:opacity-50 cursor-pointer shrink-0"
+                disabled={sending || (!draft.trim() && files.length === 0 && !pendingVoice)}
+                aria-label="Send message"
+                className="inline-flex items-center justify-center rounded-lg bg-[#147D72] text-white px-3 py-2 text-xs font-semibold hover:bg-[#0F665D] disabled:opacity-50 cursor-pointer shrink-0"
               >
                 <Send className="h-4 w-4" />
               </button>

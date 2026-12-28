@@ -51,6 +51,7 @@ class RegisterTechnicianRequest extends FormRequest
             'years_of_experience' => ['required', 'integer', 'min:0', 'max:70'],
             'business_details' => ['nullable', 'string', 'max:2000'],
             'gstin' => ['nullable', 'string', 'regex:/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/'],
+            'terms_accepted' => ['accepted'],
         ];
     }
 
@@ -62,6 +63,7 @@ class RegisterTechnicianRequest extends FormRequest
             'email.unique' => 'An account with this email address is already registered.',
             'pincode.regex' => 'Enter a valid 6-digit pincode.',
             'gstin.regex' => 'Enter a valid 15-character GSTIN format.',
+            'terms_accepted.accepted' => 'தொடர VRepair Terms & Conditions மற்றும் Privacy Policy-ஐ ஏற்க வேண்டும். (Please accept Terms & Conditions and Privacy Policy.)',
         ];
     }
 }

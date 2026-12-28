@@ -93,6 +93,8 @@ class TechnicianRegistrationController extends Controller
                 'business_details' => $validated['business_details'] ?? null,
                 'gstin' => $validated['gstin'] ?? null,
                 'verification_status' => VerificationStatus::PENDING,
+                'terms_accepted_at' => now(),
+                'terms_version' => (string) config('vrepair_ai.terms_version', 'v1.0'),
             ]);
 
             $note = $otpRequired

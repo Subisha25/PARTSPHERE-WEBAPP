@@ -56,7 +56,7 @@ export function FloatingChatWidget() {
   return (
     <div className="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2.5 pointer-events-none">
       {open && !minimized && (
-        <div className="pointer-events-auto w-[calc(100vw-2rem)] sm:w-[385px] h-[min(520px,calc(100vh-6rem))] rounded-2xl border border-[#CBD8D2] bg-white shadow-[0_20px_50px_-14px_rgba(16,42,53,0.38)] flex flex-col overflow-hidden animate-fade-in">
+        <div className="pointer-events-auto w-[calc(100vw-1.5rem)] sm:w-[420px] h-[min(640px,calc(100dvh-5.5rem))] max-h-[calc(100dvh-5.5rem)] rounded-2xl border border-[#CBD8D2] bg-white shadow-[0_20px_50px_-14px_rgba(16,42,53,0.38)] flex flex-col overflow-hidden animate-fade-in">
           {/* Widget Header */}
           <div className="bg-[#102A35] text-white px-3.5 py-2.5 flex items-center justify-between gap-2 shrink-0">
             <div className="flex items-center gap-1.5">

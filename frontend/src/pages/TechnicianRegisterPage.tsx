@@ -30,6 +30,7 @@ import {
   CardHeader,
   FileUpload,
   Input,
+  Modal,
   Textarea,
   useToast,
 } from '../components/ui';
@@ -246,8 +247,18 @@ export function TechnicianRegisterPage() {
     setStep(2);
   };
 
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [termsError, setTermsError] = useState<string | null>(null);
+  const [legalModal, setLegalModal] = useState<'terms' | 'privacy' | null>(null);
+
   const handleCreateAccount = async (values: DetailsFormValues) => {
     if (busy) return;
+    if (!termsAccepted) {
+      setTermsError('தொடர Terms & Conditions மற்றும் Privacy Policy-ஐ ஏற்றுக்கொள்ளவும்.');
+      showToast('error', 'Acceptance Required', 'Please accept the Terms & Conditions and Privacy Policy.');
+      return;
+    }
+    setTermsError(null);
     if (otpRequired && !otpToken) {
       setStepError('Please verify your mobile number via OTP first.');
       setStep(1);
@@ -260,6 +271,7 @@ export function TechnicianRegisterPage() {
       const payload = {
         ...values,
         mobile,
+        terms_accepted: true,
         latitude: shopLocation ? shopLocation.latitude : null,
         longitude: shopLocation ? shopLocation.longitude : null,
         selected_address: shopLocation ? shopLocation.selectedAddress : null,
@@ -588,18 +600,82 @@ export function TechnicianRegisterPage() {
                   <Input label="Business Details (Optional)" placeholder="Vehicle specialties, bays, services..." error={errors.business_details?.message} {...register('business_details')} />
                 </div>
 
-                <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#E2EAE6]">
-                  <Button
-                    type="submit"
-                    variant="secondary"
-                    size="lg"
-                    isLoading={busy}
-                    rightIcon={<ArrowRight className="h-4 w-4" />}
-                  >
-                    Create Account &amp; Upload Documents
-                  </Button>
+                <div className="space-y-3 pt-3 border-t border-[var(--color-border)]">
+                  <label className="flex items-start gap-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-page-bg)]/60 p-3 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={termsAccepted}
+                      onChange={(e) => {
+                        setTermsAccepted(e.target.checked);
+                        if (e.target.checked) setTermsError(null);
+                      }}
+                      className="h-4 w-4 mt-0.5 accent-[var(--color-secondary)] shrink-0"
+                    />
+                    <span className="text-xs text-[var(--color-text-secondary)] leading-relaxed">
+                      <strong>நான் வழங்கிய தகவல்கள் சரியானவை என்பதை உறுதிப்படுத்துகிறேன்.</strong>
+                      <br />
+                      VRepair{' '}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          setLegalModal('terms');
+                        }}
+                        className="underline font-semibold text-[var(--color-link)] cursor-pointer"
+                      >
+                        Terms &amp; Conditions
+                      </button>{' '}
+                      மற்றும்{' '}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          setLegalModal('privacy');
+                        }}
+                        className="underline font-semibold text-[var(--color-link)] cursor-pointer"
+                      >
+                        Privacy Policy
+                      </button>
+                      -ஐ படித்து ஏற்றுக்கொள்கிறேன்.
+                    </span>
+                  </label>
+                  {termsError && <p className="text-xs text-[#B42318] font-medium">{termsError}</p>}
+
+                  <div className="flex items-center justify-end gap-2.5">
+                    <Button
+                      type="submit"
+                      variant="secondary"
+                      size="lg"
+                      isLoading={busy}
+                      disabled={!termsAccepted}
+                      rightIcon={<ArrowRight className="h-4 w-4" />}
+                    >
+                      Create Account &amp; Upload Documents
+                    </Button>
+                  </div>
                 </div>
               </form>
+              <Modal
+                open={legalModal !== null}
+                onClose={() => setLegalModal(null)}
+                title={legalModal === 'privacy' ? 'VRepair Privacy Policy' : 'VRepair Terms & Conditions'}
+              >
+                <div className="space-y-3 text-xs text-[var(--color-text-secondary)] leading-relaxed">
+                  {legalModal === 'privacy' ? (
+                    <>
+                      <p>VRepair stores technician KYC documents, part photos, and optional voice recordings privately for order verification and fulfilment only.</p>
+                      <p>Private identity documents are never shared with external AI services or exposed via public links.</p>
+                      <p>You may request corrections to your workshop details through My Profile or Super Admin support.</p>
+                    </>
+                  ) : (
+                    <>
+                      <p>By registering on VRepair, you confirm that your workshop information and submitted documents are genuine and accurate.</p>
+                      <p>Accounts are activated after Super Admin verification. Orders, quotations, taxes, and returns follow the approved quotation terms.</p>
+                      <p>Version: v1.0</p>
+                    </>
+                  )}
+                </div>
+              </Modal>
             </CardContent>
           </Card>
         )}

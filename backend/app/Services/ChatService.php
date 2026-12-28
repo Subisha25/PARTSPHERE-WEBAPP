@@ -292,7 +292,7 @@ class ChatService
 
             $conv = $this->getOrCreateDirectConversation($admin, $technician);
 
-            // Deduplicate identical event message within 30 seconds
+            // Deduplicate identical event message within 30 seconds OR duplicate lifecycle entity tag (e.g. [[PARTS_REQUEST:12]])
             $exists = Message::query()
                 ->where('conversation_id', $conv->id)
                 ->where('body', $body)
@@ -300,6 +300,12 @@ class ChatService
                 ->exists();
             if ($exists) {
                 return;
+            }
+            if (preg_match('/\[\[(PARTS_REQUEST|QUOTATION|UNBOXING_VIDEO|INVOICE):(\d+)\]\]/', $body, $tm)) {
+                $tagNeedle = "[[{$tm[1]}:{$tm[2]}]]";
+                if (Message::query()->where('conversation_id', $conv->id)->where('body', 'like', "%{$tagNeedle}%")->exists()) {
+                    return;
+                }
             }
 
             Message::query()->create([

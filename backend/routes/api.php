@@ -47,9 +47,9 @@ Route::prefix('v1')->group(function () {
 
         return response()->json([
             'success' => $dbConnected,
-            'message' => $dbConnected ? 'PARTSPHERE API is healthy.' : 'Database connection unavailable.',
+            'message' => $dbConnected ? 'VRepair API is healthy.' : 'Database connection unavailable.',
             'data' => [
-                'app' => config('app.name', 'PARTSPHERE'),
+                'app' => config('app.name', 'VRepair'),
                 'version' => 'v1',
                 'phase' => 7,
                 'database_connected' => $dbConnected,
@@ -134,6 +134,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/packing-evidence/{evidence}/file', [FulfilmentAndDisputeController::class, 'streamPackingEvidence'])->whereNumber('evidence');
         Route::get('/delivery-evidence/{evidence}/file', [FulfilmentAndDisputeController::class, 'streamDeliveryEvidence'])->whereNumber('evidence');
         Route::get('/parts-requests/{partsRequest}/items/{item}/photos/{photoId}', [TechnicianRequestController::class, 'streamItemPhoto'])->whereNumber(['partsRequest', 'item']);
+        Route::get('/parts-requests/{partsRequest}/voice/{voiceId}', [TechnicianRequestController::class, 'streamVoiceRecording'])->whereNumber('partsRequest');
         Route::get('/quotations/{quotation}/items/{item}/photos/{photoId}', [AdminRequestAndQuotationController::class, 'streamActualPartPhoto'])->whereNumber(['quotation', 'item']);
 
         // Communication: Direct Chat (Admin <-> Technician) & Group Chat (All Technicians)
@@ -245,6 +246,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/parts-requests/{partsRequest}', [AdminRequestAndQuotationController::class, 'requestShow'])->whereNumber('partsRequest');
             Route::post('/parts-requests/{partsRequest}/status', [AdminRequestAndQuotationController::class, 'updateRequestStatus'])->whereNumber('partsRequest');
             Route::post('/parts-requests/{partsRequest}/items/{item}/match-part', [AdminRequestAndQuotationController::class, 'matchRequestItemPart'])->whereNumber(['partsRequest', 'item']);
+            Route::post('/parts-requests/{partsRequest}/items/{item}/correct-details', [AdminRequestAndQuotationController::class, 'correctRequestItemDetails'])->whereNumber(['partsRequest', 'item']);
             Route::get('/quotations', [AdminRequestAndQuotationController::class, 'quotationsIndex']);
             Route::post('/quotations', [AdminRequestAndQuotationController::class, 'storeQuotation']);
             Route::post('/quotations/{quotation}/items/{item}/photo', [AdminRequestAndQuotationController::class, 'uploadActualPartPhoto'])->whereNumber(['quotation', 'item']);
@@ -260,6 +262,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/orders/{order}', [OrderPaymentInvoiceController::class, 'showAdminOrder'])->whereNumber('order');
             Route::post('/orders/{order}/confirm-payment', [OrderPaymentInvoiceController::class, 'confirmPayment'])->whereNumber('order');
             Route::post('/orders/{order}/complete', [OrderPaymentInvoiceController::class, 'completeOrder'])->whereNumber('order');
+            Route::post('/orders/{order}/retry-invoice-email', [OrderPaymentInvoiceController::class, 'retryInvoiceEmail'])->whereNumber('order');
             Route::get('/payments', [OrderPaymentInvoiceController::class, 'adminPayments']);
             Route::post('/payments/{payment}/verify', [OrderPaymentInvoiceController::class, 'verifyPayment'])->whereNumber('payment');
             Route::get('/invoices', [OrderPaymentInvoiceController::class, 'adminInvoices']);
@@ -291,12 +294,15 @@ Route::prefix('v1')->group(function () {
 
             // Strictly VERIFIED technicians only!
             Route::middleware('verified.technician')->group(function () {
+                Route::get('/ai/status', [TechnicianRequestController::class, 'aiStatus']);
+                Route::post('/ai/analyze', [TechnicianRequestController::class, 'aiAnalyze'])->middleware('throttle:30,1');
                 Route::get('/profile-snapshot', [TechnicianRequestController::class, 'profileSnapshot']);
                 Route::get('/parts-requests/access-check', [TechnicianVerificationController::class, 'partsRequestAccessCheck']);
                 Route::get('/parts-requests', [TechnicianRequestController::class, 'index']);
                 Route::post('/parts-requests', [TechnicianRequestController::class, 'store']);
                 Route::get('/parts-requests/{partsRequest}', [TechnicianRequestController::class, 'show'])->whereNumber('partsRequest');
                 Route::post('/parts-requests/{partsRequest}/items/{item}/photo', [TechnicianRequestController::class, 'uploadItemPhoto'])->whereNumber(['partsRequest', 'item']);
+                Route::post('/parts-requests/{partsRequest}/voice', [TechnicianRequestController::class, 'uploadVoiceRecording'])->whereNumber('partsRequest');
 
                 Route::get('/quotations', [TechnicianRequestController::class, 'quotations']);
                 Route::post('/quotations/{quotation}/respond', [TechnicianRequestController::class, 'respondToQuotation'])->whereNumber('quotation');

@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   CheckCircle2,
   ClipboardList,
   CreditCard,
   FileText,
+  Mic,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
@@ -15,6 +16,7 @@ import { api } from '../lib/api';
 import { extractApiError, formatDateTime, formatNumber } from '../lib/utils';
 import type { ApiResponse, TechnicianDashboardData } from '../types';
 import { AppLayout } from '../components/layout/AppLayout';
+import { TamilVoiceAssistant } from '../components/technician/TamilVoiceAssistant';
 import {
   Alert,
   Button,
@@ -26,7 +28,10 @@ import {
 } from '../components/ui';
 
 export function TechnicianDashboardPage() {
+  const navigate = useNavigate();
   const [data, setData] = useState<TechnicianDashboardData | null>(null);
+  const [categories, setCategories] = useState<string[]>(['Air Conditioners', 'Washing Machines', 'Refrigerators']);
+  const [voiceOpen, setVoiceOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,8 +39,13 @@ export function TechnicianDashboardPage() {
     setLoading(true);
     setError(null);
     try {
-      const response = await api.get<ApiResponse<TechnicianDashboardData>>('/technician/dashboard');
+      const [response, treeRes] = await Promise.all([
+        api.get<ApiResponse<TechnicianDashboardData>>('/technician/dashboard'),
+        api.get<ApiResponse<Array<{ name: string }>>>('/categories/tree'),
+      ]);
       setData(response.data.data);
+      const catNames = (treeRes.data.data ?? []).map((c) => c.name);
+      if (catNames.length > 0) setCategories(catNames);
     } catch (err) {
       setError(extractApiError(err, 'Failed to load technician dashboard.'));
     } finally {
@@ -51,7 +61,7 @@ export function TechnicianDashboardPage() {
   const isVerified = data?.can_request_parts === true;
 
   const stats = [
-    { label: 'Pending Requests', value: data?.counts.parts_requests ?? 0, icon: ClipboardList, to: '/technician/requests' },
+    { label: 'Pending Requests', value: data?.counts.parts_requests ?? 0, icon: ClipboardList, to: '/technician/parts-requests' },
     { label: 'Active Quotations', value: data?.counts.active_quotations ?? 0, icon: FileText, to: '/technician/quotations' },
     { label: 'Confirmed Orders', value: data?.counts.active_orders ?? 0, icon: ShoppingCart, to: '/technician/orders' },
     { label: 'Shipped Orders', value: data?.counts.dispatched_orders ?? 0, icon: Truck, to: '/technician/orders' },
@@ -65,8 +75,8 @@ export function TechnicianDashboardPage() {
       <div className="space-y-6 animate-fade-in">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <h1 className="text-xl font-bold text-[#102A35]">Technician Workspace</h1>
-            <p className="text-xs text-[#5A6B7C] mt-0.5">
+            <h1 className="text-xl font-bold text-[var(--color-heading)]">Technician Workspace</h1>
+            <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
               {data?.profile?.workshop_name
                 ? `${data.profile.workshop_name} • ${data.profile.city}, ${data.profile.state}`
                 : 'Track verification status, spare parts requests, quotations, and deliveries.'}
@@ -98,12 +108,58 @@ export function TechnicianDashboardPage() {
             </div>
           </Alert>
         ) : (
-          <Alert variant="success" title="Account Verified">
-            <div className="flex items-center gap-2 mt-0.5">
-              <ShieldCheck className="h-4 w-4 shrink-0" />
-              <span>Your workshop account is verified and eligible for spare parts procurement requests.</span>
+          /* Prominent Tamil-First Dual Request Options */
+          <Card className="border-[var(--color-secondary)]/35 overflow-hidden">
+            <div className="bg-gradient-to-r from-[var(--color-primary)] to-[var(--color-secondary)] px-5 py-4 text-white">
+              <h2 className="text-lg font-bold">எப்படி Spare Part வேண்டும்?</h2>
+              <p className="text-xs text-white/85 mt-0.5">
+                உங்களுக்கு எளிதான முறையைத் தேர்ந்தெடுக்கவும் — தமிழில் பேசி அல்லது எளிய படிவத்தில் ஆர்டர் செய்யலாம்.
+              </p>
             </div>
-          </Alert>
+            <CardContent className="p-5 grid sm:grid-cols-2 gap-4">
+              <button
+                type="button"
+                onClick={() => setVoiceOpen(true)}
+                className="group flex items-center gap-4 rounded-2xl border-2 border-[var(--color-secondary)]/45 bg-[var(--color-accent-soft)]/60 hover:bg-[var(--color-accent-soft)] p-5 text-left transition-all cursor-pointer"
+              >
+                <div className="h-14 w-14 rounded-2xl bg-[var(--color-secondary)] text-white flex items-center justify-center shrink-0 shadow-md group-hover:scale-105 transition-transform">
+                  <Mic className="h-7 w-7" />
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-secondary)]">
+                    Tamil Voice Request
+                  </span>
+                  <div className="text-base font-bold text-[var(--color-heading)] mt-0.5">
+                    பேசி Spare Part ஆர்டர் செய்யுங்கள்
+                  </div>
+                  <p className="text-xs text-[var(--color-text-muted)] mt-1">
+                    மைக் அழுத்தி தமிழில் பேசி, படங்கள் சேர்த்து ஒரே கிளிக்கில் Request அனுப்பலாம்.
+                  </p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => navigate('/technician/parts-requests')}
+                className="group flex items-center gap-4 rounded-2xl border-2 border-[var(--color-border-strong)] bg-white hover:border-[var(--color-primary)]/50 p-5 text-left transition-all cursor-pointer"
+              >
+                <div className="h-14 w-14 rounded-2xl bg-[var(--color-primary)] text-white flex items-center justify-center shrink-0 shadow-md group-hover:scale-105 transition-transform">
+                  <ClipboardList className="h-7 w-7" />
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-text-muted)]">
+                    Simple Form
+                  </span>
+                  <div className="text-base font-bold text-[var(--color-heading)] mt-0.5">
+                    படிவம் மூலம் ஆர்டர் செய்யுங்கள்
+                  </div>
+                  <p className="text-xs text-[var(--color-text-muted)] mt-1">
+                    Part Name, Brand, Quantity &amp; படம் மட்டும் போட்டு உடனே Request செய்யலாம்.
+                  </p>
+                </div>
+              </button>
+            </CardContent>
+          </Card>
         )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -159,6 +215,15 @@ export function TechnicianDashboardPage() {
           </CardContent>
         </Card>
       </div>
+
+      <TamilVoiceAssistant
+        open={voiceOpen}
+        onClose={() => setVoiceOpen(false)}
+        categories={categories}
+        onSubmitted={() => {
+          void loadData();
+        }}
+      />
     </AppLayout>
   );
 }

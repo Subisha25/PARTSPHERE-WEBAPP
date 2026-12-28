@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -79,7 +79,7 @@ interface FullOrder {
   };
   suppliers: Array<{ id: number; supplier_code: string; shop_name: string; mobile: string; city: string; state: string }>;
   items: OrderItemDetail[];
-  invoices: Array<{ id: number; invoice_number: string; invoice_type: string; payment_status: string; grand_total: string; invoice_date: string; packed_date?: string | null; shipped_date?: string | null; delivered_date?: string | null }>;
+  invoices: Array<{ id: number; invoice_number: string; invoice_type: string; payment_status: string; gst_applicable?: boolean; gstin?: string | null; email_delivery_status?: string; email_sent_at?: string | null; grand_total: string; invoice_date: string; packed_date?: string | null; shipped_date?: string | null; delivered_date?: string | null }>;
   packing_evidence: EvidenceItem[];
   delivery_evidence: EvidenceItem[];
   shipment?: { courier_company: string; tracking_number: string; dispatch_date: string | null; estimated_delivery_date: string | null; status: string } | null;
@@ -166,13 +166,21 @@ function PartImageCell({ item, orderId }: { item: OrderItemDetail; orderId: numb
 
 export function AdminOrderDetailPage() {
   const { id } = useParams();
+  const [searchParams] = useSearchParams();
   const { showToast } = useToast();
+  const packingSectionRef = useRef<HTMLDivElement>(null);
+  const highlightPacking = searchParams.get('focus') === 'packing';
   const [order, setOrder] = useState<FullOrder | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   // Packing video upload state handled by VideoTrimCompressUploader
   const [uploadingVideo, setUploadingVideo] = useState(false);
+
+  useEffect(() => {
+    if (!highlightPacking || loading || !packingSectionRef.current) return;
+    packingSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [highlightPacking, loading]);
 
   // Shipment form state (defaults to today ONLY for unshipped orders!)
   const [shippedDate, setShippedDate] = useState<string>(getTodayDateString());
@@ -405,11 +413,44 @@ export function AdminOrderDetailPage() {
                   )}
                   <div className="flex justify-between font-bold text-[#102A35] pt-1 border-t border-[#E2EAE6]"><span>Grand Total</span><span className="font-mono">{formatCurrency(Number(order.grand_total))}</span></div>
                   {primaryInvoice && (
-                    <div className="pt-2 space-y-1">
+                    <div className="pt-2 space-y-1.5">
                       <p className="font-mono text-[10px] text-[#5A6B7C]">Invoice: {primaryInvoice.invoice_number}</p>
-                      <Button variant="outline" size="sm" onClick={() => void handleDownloadInvoice(primaryInvoice.id, primaryInvoice.invoice_number)} leftIcon={<Download className="h-3.5 w-3.5" />}>
-                        Download Invoice
-                      </Button>
+                      <div className="flex flex-wrap gap-1.5">
+                        <Badge variant={primaryInvoice.gst_applicable === false ? 'neutral' : 'info'}>
+                          {primaryInvoice.gst_applicable === false ? 'Non-GST Invoice' : 'GST Tax Invoice'}
+                        </Badge>
+                        {primaryInvoice.email_delivery_status && (
+                          <Badge variant={primaryInvoice.email_delivery_status === 'SENT' ? 'emerald' : primaryInvoice.email_delivery_status === 'FAILED' ? 'danger' : 'champagne'}>
+                            Email: {primaryInvoice.email_delivery_status}
+                          </Badge>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        <Button variant="outline" size="sm" onClick={() => void handleDownloadInvoice(primaryInvoice.id, primaryInvoice.invoice_number)} leftIcon={<Download className="h-3.5 w-3.5" />}>
+                          Download Invoice
+                        </Button>
+                        {order.status === 'COMPLETED' && primaryInvoice.email_delivery_status !== 'SENT' && (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            isLoading={busyAction === 'retry-email'}
+                            onClick={async () => {
+                              setBusyAction('retry-email');
+                              try {
+                                await api.post(`/admin/orders/${order.id}/retry-invoice-email`);
+                                showToast('success', 'Invoice Sent', 'Invoice PDF emailed to technician.');
+                                await loadOrder();
+                              } catch (err) {
+                                showToast('error', 'Email Failed', extractApiError(err, 'Could not resend invoice email.'));
+                              } finally {
+                                setBusyAction(null);
+                              }
+                            }}
+                          >
+                            Retry Email
+                          </Button>
+                        )}
+                      </div>
                     </div>
                   )}
                 </CardContent>
@@ -425,7 +466,14 @@ export function AdminOrderDetailPage() {
               <CardContent className="space-y-4">
                 <div className="grid lg:grid-cols-3 gap-4">
                   {/* Packing Video & Shipment */}
-                  <div className="rounded-xl border border-[#E2EAE6] bg-[#F4F7F5]/45 p-3.5 space-y-3">
+                  <div
+                    ref={packingSectionRef}
+                    className={`rounded-xl border p-3.5 space-y-3 transition-all ${
+                      highlightPacking
+                        ? 'border-[#147D72] ring-2 ring-[#147D72]/35 bg-[#E8F4F2]/45'
+                        : 'border-[#E2EAE6] bg-[#F4F7F5]/45'
+                    }`}
+                  >
                     <p className="text-xs font-bold text-[#102A35] flex items-center gap-1.5">
                       <Truck className="h-4 w-4 text-[#147D72]" />
                       Packing Video &amp; Shipment

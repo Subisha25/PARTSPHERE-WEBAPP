@@ -11,7 +11,7 @@ class PartsRequestItem extends Model
         'parts_request_id', 'part_category_id', 'equipment_name', 'category_name', 'subcategory_name',
         'model_type', 'matched_part_id', 'is_manual_part', 'part_name', 'brand', 'part_number',
         'required_quantity', 'expected_budget', 'condition_preference',
-        'description', 'photos', 'compatibility_verified',
+        'description', 'photos', 'ai_suggested_fields', 'voice_notes', 'compatibility_verified',
     ];
 
     protected function casts(): array
@@ -20,6 +20,8 @@ class PartsRequestItem extends Model
             'required_quantity' => 'integer',
             'expected_budget' => 'decimal:2',
             'photos' => 'array',
+            'ai_suggested_fields' => 'array',
+            'voice_notes' => 'array',
             'compatibility_verified' => 'boolean',
             'is_manual_part' => 'boolean',
         ];

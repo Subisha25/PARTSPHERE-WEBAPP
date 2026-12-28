@@ -31,6 +31,20 @@ class PrivateMediaService
         'video/quicktime' => 'mov',
     ];
 
+    private const AUDIO_MIMES = [
+        'audio/webm' => 'webm',
+        'video/webm' => 'webm',
+        'audio/ogg' => 'ogg',
+        'application/ogg' => 'ogg',
+        'audio/mpeg' => 'mp3',
+        'audio/mp3' => 'mp3',
+        'audio/wav' => 'wav',
+        'audio/x-wav' => 'wav',
+        'audio/mp4' => 'm4a',
+        'audio/x-m4a' => 'm4a',
+        'audio/aac' => 'aac',
+    ];
+
     private const BLOCKED_EXTENSIONS = [
         'php', 'phtml', 'phar', 'php3', 'php4', 'php5', 'php7', 'php8',
         'exe', 'bat', 'cmd', 'sh', 'bash', 'ps1', 'vbs', 'js', 'mjs',
@@ -50,8 +64,9 @@ class PrivateMediaService
         $mimeMap = match ($mode) {
             'image' => self::IMAGE_MIMES,
             'video' => self::VIDEO_MIMES,
+            'audio' => self::AUDIO_MIMES,
             'media' => array_merge(self::IMAGE_MIMES, self::VIDEO_MIMES),
-            'all' => array_merge(self::DOC_MIMES, self::VIDEO_MIMES),
+            'all' => array_merge(self::DOC_MIMES, self::VIDEO_MIMES, self::AUDIO_MIMES),
             default => self::DOC_MIMES,
         };
 

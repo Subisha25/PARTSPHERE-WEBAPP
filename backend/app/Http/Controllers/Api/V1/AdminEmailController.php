@@ -140,7 +140,7 @@ class AdminEmailController extends Controller
         } catch (Throwable $e) {
             $safeError = Str::limit(preg_replace('/(password|secret|key)=\S+/i', '$1=[REDACTED]', $e->getMessage()) ?? 'SMTP error.', 400);
 
-            Log::error('PARTSPHERE SMTP test failed', [
+            Log::error('VRepair SMTP test failed', [
                 'mailer' => $mailer,
                 'error' => $safeError,
             ]);

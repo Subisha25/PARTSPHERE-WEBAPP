@@ -18,7 +18,9 @@ class PartsRequest extends Model
         'manufacturing_year', 'variant_name', 'engine_number', 'chassis_number',
         'urgency', 'expected_budget', 'remarks', 'delivery_address',
         'contact_name', 'contact_mobile', 'status', 'admin_notes',
-        'assigned_to', 'reviewed_at',
+        'assigned_to', 'reviewed_at', 'submission_mode', 'request_language',
+        'voice_transcript', 'voice_recordings', 'ai_extraction', 'ai_provider',
+        'client_request_key',
     ];
 
     protected function casts(): array
@@ -27,6 +29,8 @@ class PartsRequest extends Model
             'manufacturing_year' => 'integer',
             'expected_budget' => 'decimal:2',
             'reviewed_at' => 'datetime',
+            'voice_recordings' => 'array',
+            'ai_extraction' => 'array',
         ];
     }
 

@@ -45,6 +45,13 @@ export function VideoTrimCompressUploader({
   const [trimStart, setTrimStart] = useState<number>(0);
   const [needsTrim, setNeedsTrim] = useState(false);
 
+  const [pendingUpload, setPendingUpload] = useState<{
+    file: File;
+    url: string;
+    durationSeconds: number;
+    originalBytes: number;
+    compressedBytes: number;
+  } | null>(null);
   const [stage, setStage] = useState<VideoUploadStage>('idle');
   const [progress, setProgress] = useState(0);
   const [statusText, setStatusText] = useState<string | null>(null);
@@ -59,8 +66,80 @@ export function VideoTrimCompressUploader({
     return () => {
       if (sourceUrl) URL.revokeObjectURL(sourceUrl);
       if (compressedUrl) URL.revokeObjectURL(compressedUrl);
+      if (pendingUpload?.url) URL.revokeObjectURL(pendingUpload.url);
     };
-  }, [sourceUrl, compressedUrl]);
+  }, [sourceUrl, compressedUrl, pendingUpload?.url]);
+
+  const prepareAutoTrim = async (file: File, start: number, end: number) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setErrorText(null);
+    setStatusText(null);
+    try {
+      updateStage('compressing');
+      setProgress(0);
+      const processed = await trimAndCompressVideo(file, start, end, (pct) => setProgress(pct));
+      if (pendingUpload?.url) URL.revokeObjectURL(pendingUpload.url);
+      const nextUrl = URL.createObjectURL(processed.file);
+      setPendingUpload({
+        file: processed.file,
+        url: nextUrl,
+        durationSeconds: processed.durationSeconds,
+        originalBytes: processed.originalBytes,
+        compressedBytes: processed.compressedBytes,
+      });
+      setNeedsTrim(false);
+      updateStage('needs_trim'); // awaiting explicit Upload Video confirmation
+      setStatusText(
+        `Auto-trimmed to ${formatDuration(processed.durationSeconds)} (${formatFileSize(processed.originalBytes)} → ${formatFileSize(processed.compressedBytes)}). Preview and click Upload Video.`,
+      );
+    } catch (err) {
+      updateStage('error');
+      setErrorText(
+        err instanceof Error
+          ? `${err.message} Please manually trim the video to 15 seconds or shorter and try again.`
+          : 'Auto-trim failed. Please manually trim the video to 15 seconds or shorter.',
+      );
+    } finally {
+      busyRef.current = false;
+    }
+  };
+
+  const confirmPendingUpload = async () => {
+    if (!pendingUpload || busyRef.current) return;
+    busyRef.current = true;
+    setErrorText(null);
+    try {
+      updateStage('uploading');
+      setProgress(0);
+      await onReadyToUpload(
+        pendingUpload.file,
+        {
+          durationSeconds: pendingUpload.durationSeconds,
+          originalBytes: pendingUpload.originalBytes,
+          compressedBytes: pendingUpload.compressedBytes,
+        },
+        (pct) => setProgress(pct),
+      );
+      updateStage('done');
+      setProgress(100);
+      setStatusText(
+        `Uploaded (${formatDuration(pendingUpload.durationSeconds)}) • ${formatFileSize(pendingUpload.originalBytes)} → ${formatFileSize(pendingUpload.compressedBytes)}`,
+      );
+      URL.revokeObjectURL(pendingUpload.url);
+      setPendingUpload(null);
+      setSourceFile(null);
+      if (sourceUrl) {
+        URL.revokeObjectURL(sourceUrl);
+        setSourceUrl(null);
+      }
+    } catch (err) {
+      updateStage('error');
+      setErrorText(err instanceof Error ? err.message : 'Upload failed.');
+    } finally {
+      busyRef.current = false;
+    }
+  };
 
   const runCompressAndUpload = async (file: File, start: number, end: number) => {
     if (busyRef.current) return;
@@ -145,8 +224,9 @@ export function VideoTrimCompressUploader({
       setTrimStart(0);
 
       if (meta.duration > MAX_VIDEO_DURATION_SECONDS + 0.05) {
+        // Automatically prepare a 15-second version with audio for preview before upload!
         setNeedsTrim(true);
-        updateStage('needs_trim');
+        await prepareAutoTrim(file, 0, MAX_VIDEO_DURATION_SECONDS);
       } else {
         setNeedsTrim(false);
         await runCompressAndUpload(file, 0, Math.min(meta.duration, MAX_VIDEO_DURATION_SECONDS));
@@ -272,6 +352,52 @@ export function VideoTrimCompressUploader({
       )}
 
       {statusText && <p className="text-[11px] font-medium text-[#147D72]">{statusText}</p>}
+
+      {/* Preview Auto-Trimmed Video (<= 15s with audio) before uploading */}
+      {pendingUpload && !isWorking && (
+        <div className="rounded-xl border border-[#147D72]/40 bg-[#E8F4F2]/55 p-3 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] font-semibold text-[#102A35]">
+            <span>Preview Trimmed Video ({formatDuration(pendingUpload.durationSeconds)})</span>
+            <span className="font-mono text-[#5A6B7C]">Original: {formatDuration(sourceDuration)}</span>
+          </div>
+          <video
+            src={pendingUpload.url}
+            controls
+            playsInline
+            className="w-full max-h-44 rounded-lg border border-[#CBD8D2] bg-black object-contain"
+          />
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => void confirmPendingUpload()}
+              leftIcon={<Upload className="h-3.5 w-3.5" />}
+            >
+              Upload Video
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                URL.revokeObjectURL(pendingUpload.url);
+                setPendingUpload(null);
+                setSourceFile(null);
+                if (sourceUrl) {
+                  URL.revokeObjectURL(sourceUrl);
+                  setSourceUrl(null);
+                }
+                updateStage('idle');
+                setStatusText(null);
+              }}
+            >
+              Cancel / Replace Video
+            </Button>
+          </div>
+        </div>
+      )}
+
       {/* Show temporary compressed preview ONLY while uploading a first video (never alongside a persisted uploaded player) */}
       {compressedUrl && stage === 'uploading' && !hasSavedVideo && (
         <div className="space-y-1">

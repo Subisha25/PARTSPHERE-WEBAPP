@@ -11,6 +11,7 @@ use App\Models\Setting;
 use App\Models\VendorStock;
 use App\Models\WarehouseStock;
 use App\Services\AuditLogger;
+use App\Services\ChatService;
 use App\Services\NotificationService;
 use App\Services\PrivateMediaService;
 use Illuminate\Http\JsonResponse;
@@ -22,7 +23,10 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminRequestAndQuotationController extends Controller
 {
-    public function __construct(private readonly PrivateMediaService $mediaService) {}
+    public function __construct(
+        private readonly PrivateMediaService $mediaService,
+        private readonly ChatService $chatService,
+    ) {}
 
     public function requestsIndex(Request $request): JsonResponse
     {
@@ -32,7 +36,8 @@ class AdminRequestAndQuotationController extends Controller
 
         $q = PartsRequest::query()
             ->with([
-                'technicianProfile:id,workshop_name,city,state',
+                'technicianProfile:id,user_id,workshop_name,city,state,gstin',
+                'technicianProfile.user:id,name,email,mobile',
                 'items.matchedPart:id,name,brand,part_number,selling_price,gst_rate',
                 'quotations:id,parts_request_id,quotation_number,revision_number,grand_total,status,sent_at,responded_at',
             ])
@@ -62,7 +67,27 @@ class AdminRequestAndQuotationController extends Controller
             });
         }
 
-        return response()->json(['success' => true, 'message' => 'Parts requests retrieved.', 'data' => $q->paginate(20)]);
+        $counts = [
+            'all' => PartsRequest::query()->count(),
+            'pending' => PartsRequest::query()
+                ->whereIn('status', ['SUBMITTED', 'PENDING_QUOTATION', 'UNDER_REVIEW', 'NEED_MORE_INFO', 'SOURCING'])
+                ->whereDoesntHave('quotations', fn ($qq) => $qq->whereIn('status', ['SENT', 'REVISED', 'ACCEPTED']))
+                ->count(),
+            'sent' => PartsRequest::query()
+                ->where(function ($sub) {
+                    $sub->whereIn('status', ['QUOTED', 'QUOTATION_SENT'])
+                        ->orWhereHas('quotations', fn ($qq) => $qq->whereIn('status', ['SENT', 'REVISED']));
+                })
+                ->count(),
+            'closed' => PartsRequest::query()
+                ->whereIn('status', ['ACCEPTED', 'QUOTATION_ACCEPTED', 'DECLINED', 'QUOTATION_REJECTED', 'CLOSED'])
+                ->count(),
+        ];
+
+        $paginated = $q->paginate(20)->toArray();
+        $paginated['counts'] = $counts;
+
+        return response()->json(['success' => true, 'message' => 'Parts requests retrieved.', 'data' => $paginated]);
     }
 
     public function requestShow(PartsRequest $partsRequest): JsonResponse
@@ -138,6 +163,38 @@ class AdminRequestAndQuotationController extends Controller
         return response()->json(['success' => true, 'message' => 'Catalogue part matched.', 'data' => $item->load('matchedPart.warehouseStock')]);
     }
 
+    public function correctRequestItemDetails(Request $request, PartsRequest $partsRequest, PartsRequestItem $item): JsonResponse
+    {
+        abort_unless($item->parts_request_id === $partsRequest->id, 404);
+        $v = $request->validate([
+            'part_name' => ['required', 'string', 'max:200'],
+            'brand' => ['nullable', 'string', 'max:120'],
+            'part_number' => ['nullable', 'string', 'max:100'],
+            'required_quantity' => ['required', 'integer', 'min:1', 'max:500'],
+            'description' => ['nullable', 'string', 'max:1500'],
+        ]);
+
+        $before = $item->only(['part_name', 'brand', 'part_number', 'required_quantity', 'description']);
+        $item->forceFill($v)->save();
+
+        AuditLogger::log(
+            'PARTS_REQUEST_ITEM_CORRECTED',
+            'requests',
+            "Super Admin corrected item #{$item->id} on {$partsRequest->request_number}.",
+            $request->user(),
+            PartsRequest::class,
+            $partsRequest->id,
+            ['before' => $before, 'after' => $v],
+            $request,
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Request item details updated (original AI suggestions preserved).',
+            'data' => $item->fresh(),
+        ]);
+    }
+
     // --- Quotations (Admin side) ---
     public function quotationsIndex(Request $request): JsonResponse
     {
@@ -156,6 +213,8 @@ class AdminRequestAndQuotationController extends Controller
         $v = $request->validate([
             'parts_request_id' => ['required', 'exists:parts_requests,id'],
             'parent_quotation_id' => ['nullable', 'exists:quotations,id'],
+            'gst_applicable' => ['nullable', 'boolean'],
+            'gstin' => ['nullable', 'string', 'regex:/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/'],
             'courier_charges' => ['nullable', 'numeric', 'min:0'],
             'discount_amount' => ['nullable', 'numeric', 'min:0'],
             'valid_until' => ['nullable', 'date'],
@@ -208,26 +267,22 @@ class AdminRequestAndQuotationController extends Controller
             $gstTotalPaise = 0;
             $computedItems = [];
 
-            foreach ($v['items'] as $item) {
-                $qty = (int) $item['quantity'];
+            $gstApplicable = array_key_exists('gst_applicable', $v) ? (bool) $v['gst_applicable'] : false;
+            // Always source buyer GSTIN exclusively from the technician's saved profile (never auto-enables GST!)
+            $profileGstin = trim((string) ($pr->technicianProfile?->gstin ?? ''));
+            $gstin = $profileGstin !== '' ? strtoupper($profileGstin) : null;
 
-                // Preserve the original requested quantity when linked to a request item
-                if (! empty($item['parts_request_item_id'])) {
-                    $reqItem = PartsRequestItem::query()
-                        ->where('parts_request_id', $pr->id)
-                        ->find($item['parts_request_item_id']);
-                    if ($reqItem) {
-                        $qty = (int) $reqItem->required_quantity;
-                    }
-                }
+            foreach ($v['items'] as $item) {
+                // Allow Super Admin to adjust quoted quantity independently; original parts_request_items.required_quantity stays untouched!
+                $qty = max(1, (int) $item['quantity']);
 
                 // Exact integer-paise arithmetic prevents floating-point rounding drift
                 $unitPaise = (int) round(((float) $item['unit_price']) * 100);
                 $unit = round($unitPaise / 100, 2);
-                $gstRate = round((float) $item['gst_rate'], 2);
+                $gstRate = $gstApplicable ? round((float) $item['gst_rate'], 2) : 0.0;
 
                 $basePaise = $unitPaise * $qty;
-                $gstPaise = (int) round($basePaise * ($gstRate / 100));
+                $gstPaise = $gstApplicable ? (int) round($basePaise * ($gstRate / 100)) : 0;
                 $lineTotalPaise = $basePaise + $gstPaise;
 
                 $subtotalPaise += $basePaise;
@@ -262,7 +317,9 @@ class AdminRequestAndQuotationController extends Controller
                 'revision_number' => $revision,
                 'parent_quotation_id' => $parentId,
                 'subtotal' => round($subtotal, 2),
-                'gst_total' => round($gstTotal, 2),
+                'gst_applicable' => $gstApplicable,
+                'gstin' => $gstin,
+                'gst_total' => $gstApplicable ? round($gstTotal, 2) : 0,
                 'courier_charges' => $courier,
                 'discount_amount' => $discount,
                 'grand_total' => $grand,
@@ -294,7 +351,20 @@ class AdminRequestAndQuotationController extends Controller
 
             if ($sendNow) {
                 $pr->forceFill(['status' => 'QUOTED'])->save();
-                NotificationService::notifyUser($pr->technicianProfile->user_id, 'QUOTATION_RECEIVED', 'New Quotation Ready', "Quotation {$qNo} for {$pr->request_number} is ready for review (Rs. {$grand}).", 'info', '/technician/quotations');
+                $techUserId = $pr->technicianProfile->user_id;
+                NotificationService::notifyUser($techUserId, 'QUOTATION_RECEIVED', 'New Quotation Ready', "Quotation {$qNo} for {$pr->request_number} is ready for review (Rs. {$grand}).", 'info', '/technician/quotations');
+
+                $actor = $request->user();
+                $quoteId = $quote->id;
+                $reqNo = $pr->request_number;
+                $grandFmt = number_format((float) $grand, 2);
+                DB::afterCommit(function () use ($actor, $techUserId, $qNo, $reqNo, $grandFmt, $quoteId) {
+                    $this->chatService->postPrivateOrderMessage(
+                        $actor,
+                        $techUserId,
+                        "🧾 New Quotation {$qNo} sent for {$reqNo} (Total: Rs. {$grandFmt}). [[QUOTATION:{$quoteId}]]",
+                    );
+                });
             }
 
             AuditLogger::log('QUOTATION_CREATED', 'quotations', "Created quotation {$qNo} (rev {$revision}) for {$pr->request_number}.", $request->user(), Quotation::class, $quote->id, null, $request);

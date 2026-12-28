@@ -504,9 +504,9 @@ class ChatController extends Controller
             'body' => ['nullable', 'string', 'max:4000'],
             'reply_to_id' => ['nullable', 'integer'],
             'attachments' => ['nullable', 'array', 'max:5'],
-            'attachments.*' => ['file', 'max:10240', 'mimes:jpg,jpeg,png,webp,pdf,doc,docx,xls,xlsx,csv,txt'],
+            'attachments.*' => ['file', 'max:25600', 'mimes:jpg,jpeg,png,webp,pdf,doc,docx,xls,xlsx,csv,txt,webm,ogg,mp3,wav,m4a,aac,mp4'],
         ], [
-            'attachments.*.mimes' => 'Only images, PDF, Word, Excel, CSV, or TXT attachments are allowed.',
+            'attachments.*.mimes' => 'Only images, audio recordings, PDF, Word, Excel, CSV, or TXT attachments are allowed.',
         ]);
 
         $body = isset($v['body']) ? trim($v['body']) : '';
@@ -538,8 +538,9 @@ class ChatController extends Controller
             try {
                 foreach ($request->file('attachments') as $file) {
                     $mime = strtolower((string) $file->getMimeType());
-                    $mode = str_starts_with($mime, 'image/') ? 'image' : 'doc';
                     $ext = strtolower($file->getClientOriginalExtension());
+                    $isAudio = str_starts_with($mime, 'audio/') || in_array($ext, ['webm', 'ogg', 'mp3', 'wav', 'm4a', 'aac'], true);
+                    $mode = str_starts_with($mime, 'image/') ? 'image' : ($isAudio ? 'audio' : 'doc');
                     if (in_array($ext, ['doc', 'docx', 'xls', 'xlsx', 'csv', 'txt'], true)) {
                         // Store safely under private disk with UUID name
                         $safePath = $file->store("chat/{$conversation->id}", 'private');
@@ -771,6 +772,8 @@ class ChatController extends Controller
                 'mime_type' => $a->mime_type,
                 'file_size' => $a->file_size,
                 'is_image' => str_starts_with(strtolower($a->mime_type), 'image/'),
+                'is_audio' => str_starts_with(strtolower($a->mime_type), 'audio/')
+                    || (bool) preg_match('/\.(webm|ogg|mp3|wav|m4a|aac)$/i', $a->original_name),
             ])->values(),
             'read_by_others_count' => $readByOthers,
             'created_at' => $m->created_at?->toIso8601String(),

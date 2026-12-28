@@ -31,6 +31,8 @@ class TechnicianProfile extends Model
         'admin_notes',
         'submitted_at',
         'verified_at',
+        'terms_accepted_at',
+        'terms_version',
         'verified_by',
     ];
 
@@ -43,6 +45,7 @@ class TechnicianProfile extends Model
             'longitude' => 'decimal:7',
             'submitted_at' => 'datetime',
             'verified_at' => 'datetime',
+            'terms_accepted_at' => 'datetime',
         ];
     }
 

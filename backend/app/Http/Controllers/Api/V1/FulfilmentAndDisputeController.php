@@ -396,34 +396,39 @@ class FulfilmentAndDisputeController extends Controller
                 ])->save();
             }
 
-            // DELIVERED only! Payment stays PENDING; only Super Admin can mark payment SUCCESS and COMPLETED!
-            $order->forceFill([
+            $lockedOrder = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $lockedOrder->forceFill([
                 'status' => 'DELIVERED',
-                'delivered_at' => $order->delivered_at ?? now(),
+                'delivered_at' => $lockedOrder->delivered_at ?? now(),
                 'technician_review' => $reviewText,
             ])->save();
 
-            $this->invoiceService->syncOrderInvoiceIfExists($order->fresh(['shipment']));
+            $freshOrder = $lockedOrder->fresh(['shipment']);
+            $finalized = $this->invoiceService->finalizePaidInvoiceIfReady($freshOrder, $request->user());
+            $finalInvoice = $finalized['invoice'];
+            if (! $finalInvoice) {
+                $this->invoiceService->syncOrderInvoiceIfExists($freshOrder);
+            }
 
-            AuditLogger::log('DELIVERY_CONFIRMED', 'fulfilment', "Technician confirmed delivery for {$order->order_number}. Status: DELIVERED (awaiting payment & admin closure).", $request->user(), Order::class, $order->id, ['review' => $reviewText], $request);
-            NotificationService::notifySuperAdmins('DELIVERY_CONFIRMED', 'Order Delivered — Review Submitted', "Order {$order->order_number} marked DELIVERED by technician. Review: {$reviewText}", 'success', "/admin/orders/{$order->id}");
+            AuditLogger::log('DELIVERY_CONFIRMED', 'fulfilment', "Technician confirmed delivery for {$lockedOrder->order_number}. Status: DELIVERED.", $request->user(), Order::class, $lockedOrder->id, ['review' => $reviewText], $request);
+            NotificationService::notifySuperAdmins('DELIVERY_CONFIRMED', 'Order Delivered — Review Submitted', "Order {$lockedOrder->order_number} marked DELIVERED by technician. Review: {$reviewText}", 'success', "/admin/orders/{$lockedOrder->id}");
 
             $actor = $request->user();
             $techUid = $profile->user_id;
-            $orderNum = $order->order_number;
-            $adminOrderUrl = "/admin/orders/{$order->id}";
+            $orderNum = $lockedOrder->order_number;
+            $adminOrderUrl = "/admin/orders/{$lockedOrder->id}";
             $unboxVidId = DeliveryEvidence::query()
-                ->where('order_id', $order->id)
+                ->where('order_id', $lockedOrder->id)
                 ->where('evidence_type', 'UNBOXING_VIDEO')
                 ->latest('id')
                 ->value('id');
             $videoTag = $unboxVidId ? " [[UNBOXING_VIDEO:{$unboxVidId}]]" : '';
-            DB::afterCommit(function () use ($actor, $techUid, $orderNum, $adminOrderUrl, $videoTag) {
-                $this->chatService->postPrivateOrderMessage(
-                    $actor,
-                    $techUid,
-                    "✅ Delivery confirmed for order {$orderNum}. Unboxing video & review submitted. Status: DELIVERED. {$adminOrderUrl}{$videoTag}",
-                );
+            $invoiceTag = ($finalInvoice && $finalized['finalized_now']) ? " [[INVOICE:{$finalInvoice->id}]]" : '';
+            $chatMsg = ($finalInvoice && $finalized['finalized_now'])
+                ? "You paid for this order successfully. Delivery confirmed for order {$orderNum} with unboxing video and your final invoice is ready. {$adminOrderUrl}{$videoTag}{$invoiceTag}"
+                : "Delivery confirmed for order {$orderNum}. Unboxing video & review submitted. Status: DELIVERED. {$adminOrderUrl}{$videoTag}";
+            DB::afterCommit(function () use ($actor, $techUid, $chatMsg) {
+                $this->chatService->postPrivateOrderMessage($actor, $techUid, $chatMsg);
             });
         });
 
