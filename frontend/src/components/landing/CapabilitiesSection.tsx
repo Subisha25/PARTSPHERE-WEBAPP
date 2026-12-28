@@ -14,7 +14,7 @@ import { Reveal, SectionEyebrow } from './MotionPrimitives';
 
 const CAPABILITIES = [
   { icon: UserCheck, title: 'Verified Technician Network', desc: 'Mandatory document review, live camera capture, and explicit approval before ordering access.' },
-  { icon: Store, title: 'Trusted Supplier Management', desc: 'Admin-only supplier profiles backed by scheduled physical visits and verification logs. Zero supplier logins.' },
+  { icon: Store, title: 'Trusted Supplier Management', desc: 'Verified supplier profiles backed by scheduled physical visits and structured review logs.' },
   { icon: Wrench, title: 'Intelligent Parts Catalogue', desc: 'Structured categories, OEM/manufacturer numbers, HSN codes, GST defaults, and part photography.' },
   { icon: Car, title: 'Vehicle Compatibility', desc: 'Brand, model, manufacturing year, variant, engine, and chassis fitment mappings.' },
   { icon: Boxes, title: 'Dual Inventory Management', desc: 'Strictly separates warehouse-owned stock from external supplier stock with an immutable movement ledger.' },

@@ -10,7 +10,6 @@ import {
 } from 'framer-motion';
 import {
   Activity,
-  Ban,
   Boxes,
   CheckCircle2,
   FileLock2,
@@ -21,6 +20,7 @@ import {
   Refrigerator,
   ShieldCheck,
   Snowflake,
+  Store,
   Video,
   WashingMachine,
 } from 'lucide-react';
@@ -34,7 +34,7 @@ const INDUSTRIES = [
 
 const TRUST_SEALS = [
   { label: '5-Doc KYC + Live Selfie', sub: 'Appliance tech verified', icon: Fingerprint },
-  { label: 'Zero Supplier Logins', sub: 'Admin-managed only', icon: Ban },
+  { label: 'Verified Supplier Network', sub: 'Physically checked shops', icon: Store },
   { label: 'Manual Bank Verify', sub: 'Never auto-approved', icon: ShieldCheck },
   { label: 'Locked PDF Invoices', sub: 'Immutable final bills', icon: FileLock2 },
   { label: 'Private Disk Storage', sub: 'nosniff + auth streams', icon: Lock },
@@ -57,7 +57,7 @@ const MARQUEE_ROW_2 = [
   'LOCKED FINAL INVOICES',
   '50 MB VIDEO EVIDENCE',
   'DUAL STOCK ISOLATION',
-  'ZERO SUPPLIER LOGINS',
+  'VERIFIED SUPPLIER NETWORK',
   'IMMUTABLE AUDIT TRAIL',
 ];
 
@@ -241,7 +241,7 @@ export function PlatformReliabilitySection() {
   return (
     <section
       id="trust"
-      className="relative bg-white text-[#243447] py-20 sm:py-24 lg:py-28 overflow-hidden border-t border-[#E2EAE6]"
+      className="relative bg-white text-[#243447] py-16 sm:py-20 lg:py-24 overflow-hidden border-t border-[#E2EAE6]"
     >
       {/* Subtle radial dot mesh */}
       <div
@@ -253,15 +253,15 @@ export function PlatformReliabilitySection() {
         }}
       />
 
-      <div className="relative z-10 max-w-[1360px] mx-auto px-5 sm:px-8">
+      <div className="relative z-10 max-w-[1260px] mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
-        <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6 mb-12">
+        <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5 mb-10">
           <div className="max-w-2xl">
             <Reveal>
               <SectionEyebrow>Platform Reliability &amp; Trust</SectionEyebrow>
             </Reveal>
             <Reveal delay={0.08}>
-              <h2 className="font-display text-3xl sm:text-4xl lg:text-[48px] font-extrabold text-[#102A35] leading-[1.06] tracking-[-0.03em] mt-4">
+              <h2 className="font-display text-[clamp(1.75rem,3.3vw,2.75rem)] font-extrabold text-[#102A35] leading-[1.08] tracking-[-0.03em] mt-3.5">
                 Engineered for Trust.{' '}
                 <span className="bg-gradient-to-r from-[#147D72] via-[#35B7A1] to-[#D9B77E] bg-clip-text text-transparent">
                   Proven by Architecture.
@@ -429,15 +429,15 @@ export function PlatformReliabilitySection() {
                   </div>
                   <h3 className="font-display text-lg font-bold text-[#102A35]">Admin-Reviewed Access</h3>
                   <p className="text-xs text-[#5A6B7C] leading-relaxed mt-2">
-                    Technicians pass 4-doc KYC + live camera selfie. Suppliers apply publicly in 3 fields — approved strictly with zero supplier login access.
+                    Technicians complete 4-doc KYC + live camera selfie. Suppliers submit their shop details and go through structured Super Admin verification.
                   </p>
                 </div>
                 <div className="mt-5 flex flex-wrap gap-2">
                   <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F4F2] border border-[#147D72]/30 px-2.5 py-1 font-mono text-[10px] font-bold text-[#147D72]">
                     <CheckCircle2 className="h-3 w-3" /> 4-Doc KYC
                   </span>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 border border-rose-200 px-2.5 py-1 font-mono text-[10px] font-bold text-rose-700">
-                    <Ban className="h-3 w-3" /> Supplier Login: OFF
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#FBF6EC] border border-[#D9B77E]/70 px-2.5 py-1 font-mono text-[10px] font-bold text-[#8A611C]">
+                    <ShieldCheck className="h-3 w-3" /> Physical Shop Check
                   </span>
                 </div>
               </TiltSpotlightCard>

@@ -75,17 +75,17 @@ export function CategoriesShowcaseSection() {
   return (
     <section
       id="categories"
-      className="relative bg-[#0B1E26] text-white py-20 sm:py-24 lg:py-28 overflow-hidden border-t border-white/10"
+      className="relative bg-[#0B1E26] text-white py-16 sm:py-20 lg:py-24 overflow-hidden border-t border-white/10"
     >
       {/* Subtle Ambient Glows */}
       <div aria-hidden="true" className="pointer-events-none absolute -top-24 left-1/4 h-72 w-72 rounded-full bg-[#35B7A1]/15 blur-[120px]" />
       <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 right-1/4 h-72 w-72 rounded-full bg-[#D9B77E]/12 blur-[120px]" />
 
-      <div className="relative z-10 max-w-[1400px] mx-auto px-5 sm:px-8">
+      <div className="relative z-10 max-w-[1260px] mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5 mb-10">
           <div className="max-w-3xl">
             <SectionEyebrow dark>Dedicated Appliance Categories</SectionEyebrow>
-            <h2 className="font-display text-3xl sm:text-4xl lg:text-[48px] font-bold text-white leading-[1.08] tracking-[-0.025em] mt-4">
+            <h2 className="font-display text-[clamp(1.75rem,3.3vw,2.75rem)] font-bold text-white leading-[1.08] tracking-[-0.025em] mt-3.5">
               <SplitCharLine text="AC. Fridge. Washer." />{' '}
               <span className="text-[#35B7A1]">
                 <SplitCharLine text="Every Spare Part." delayBase={0.18} />

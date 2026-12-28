@@ -15,13 +15,13 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantStyles: Record<ButtonVariant, string> = {
   primary:
-    'bg-[#102A35] text-white hover:bg-[#183B4A] active:bg-[#0B1E26] border border-[#102A35] shadow-xs',
+    'bg-[var(--color-primary)] text-[var(--color-text-on-primary)] hover:bg-[var(--color-primary-hover)] active:bg-[var(--color-primary-active)] border border-[var(--color-primary)] shadow-xs',
   secondary:
-    'bg-[#147D72] text-white hover:bg-[#0F665D] active:bg-[#0C524B] border border-[#147D72] shadow-xs',
+    'bg-[var(--color-secondary)] text-[var(--color-text-on-secondary)] hover:bg-[var(--color-secondary-hover)] active:bg-[var(--color-secondary-hover)] border border-[var(--color-secondary)] shadow-xs',
   outline:
-    'bg-white text-[#243447] hover:bg-[#F4F7F5] border border-[#CBD8D2] hover:border-[#147D72]/50',
+    'bg-[var(--color-surface)] text-[var(--color-text-secondary)] hover:bg-[var(--color-page-bg)] border border-[var(--color-border-strong)] hover:border-[var(--color-secondary)]/60',
   ghost:
-    'bg-transparent text-[#243447] hover:bg-[#E2EAE6]/60 border border-transparent',
+    'bg-transparent text-[var(--color-text-secondary)] hover:bg-[var(--color-border)]/60 border border-transparent',
   danger:
     'bg-[#B42318] text-white hover:bg-[#912018] border border-[#B42318] shadow-xs',
   champagne:

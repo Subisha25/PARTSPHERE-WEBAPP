@@ -1,368 +1,348 @@
-import { useEffect, useRef, useState } from 'react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { lazy, Suspense, useRef, useState } from 'react';
+import { motion, useMotionTemplate, useMotionValue, useReducedMotion, useSpring } from 'framer-motion';
 import {
   Boxes,
   Check,
   ClipboardList,
+  Cpu,
   FileCheck2,
   PackageCheck,
   RefreshCcw,
-  RotateCw,
   ShieldCheck,
 } from 'lucide-react';
 import { BlueprintGrid } from './IndustrialBackdrop';
-import { SectionEyebrow } from './MotionPrimitives';
+import { EASE_PREMIUM, SectionEyebrow } from './MotionPrimitives';
 
-gsap.registerPlugin(ScrollTrigger);
+const WorkflowPartsScene3D = lazy(() => import('./WorkflowPartsScene3D'));
 
-/**
- * Drop a real looping HD industrial video at /public/assets/workflow-bg.mp4 and set path here.
- */
-const WORKFLOW_VIDEO_URL: string | null = null;
+interface WorkflowCardData {
+  num: string;
+  phase: string;
+  componentTag: string;
+  Icon: typeof ShieldCheck;
+  title: string;
+  summary: string;
+  points: string[];
+  accent: string;
+  glowRgba: string;
+  borderTint: string;
+  blueprintCode: string;
+}
 
-const WORKFLOW_CARDS = [
+const WORKFLOW_CARDS: WorkflowCardData[] = [
   {
     num: '01',
     phase: 'SUPPLIERS',
+    componentTag: 'Verified Supply Node',
     Icon: ShieldCheck,
     title: 'Supplier Registration & Verification',
-    summary: '3-field public onboarding reviewed and activated by Super Admin — no supplier login.',
-    text: 'Suppliers submit name, email, and mobile online. Super Admin completes optional shop details, business proof, and physical verification before marking them active.',
-    points: ['Public 3-field application', 'Optional shop & proof review', 'Zero supplier login accounts'],
-    floatClass: 'sp-float-a',
-    delay: '0s',
-    waveOffset: 'lg:mt-0',
+    summary: 'Online supplier intake followed by physical shop inspection and Super Admin activation.',
+    points: ['Online supplier application', 'Shop & business proof review', 'Active supplier onboarding'],
+    accent: '#35B7A1',
+    glowRgba: 'rgba(53, 183, 161, 0.24)',
+    borderTint: 'rgba(53, 183, 161, 0.42)',
+    blueprintCode: 'NODE // SUP-01',
   },
   {
     num: '02',
     phase: 'CATALOGUE',
+    componentTag: 'AC • Fridge • Washer Tree',
     Icon: Boxes,
-    title: 'Product Catalogue & Categories',
-    summary: 'AC, Fridge & Washing Machine hierarchy with Excel bulk import.',
-    text: 'Organize compressors, PCBs, drums, motors, coils, and sensors under separate Our Stock and Supplier Stock ownership with multi-image uploads and validated Excel import.',
-    points: ['AC / Fridge / Washer tree', 'Our Stock vs. Supplier Stock', 'Excel preview & validation'],
-    floatClass: 'sp-float-b',
-    delay: '0.55s',
-    waveOffset: 'lg:mt-7',
+    title: 'Universal Parts Catalogue',
+    summary: 'Compressors, PCBs, motors, drums, and coils organized with multi-image and Excel bulk import.',
+    points: ['Dynamic category hierarchy', 'Bulk Excel import & validation', 'Bulk exact-name image upload'],
+    accent: '#D9B77E',
+    glowRgba: 'rgba(217, 183, 126, 0.22)',
+    borderTint: 'rgba(217, 183, 126, 0.42)',
+    blueprintCode: 'NODE // CAT-02',
   },
   {
     num: '03',
     phase: 'REQUESTS',
+    componentTag: 'Multi-Item Intake',
     Icon: ClipboardList,
-    title: 'Technician Requests',
-    summary: 'Verified technicians submit multi-item requests with photos and details.',
-    text: 'Pick active catalogue items using searchable dropdowns or type custom manual entries. Each item supports independent quantities, condition preferences, and reference photos.',
-    points: ['Catalogue or manual entry', 'Multiple items per request', 'Reference image uploads'],
-    floatClass: 'sp-float-c',
-    delay: '1.1s',
-    waveOffset: 'lg:mt-1',
+    title: 'Technician Parts Requests',
+    summary: 'Verified technicians request catalogue or custom parts with specs, quantities, and photos.',
+    points: ['Searchable catalogue selector', 'Custom manual part entries', 'Optional problem description'],
+    accent: '#38BDF8',
+    glowRgba: 'rgba(56, 189, 248, 0.22)',
+    borderTint: 'rgba(56, 189, 248, 0.4)',
+    blueprintCode: 'NODE // REQ-03',
   },
   {
     num: '04',
     phase: 'QUOTATIONS',
+    componentTag: 'Auto Price Engine',
     Icon: FileCheck2,
-    title: 'Quotation Processing',
-    summary: 'Inspection-backed pricing, optional GST, courier charges, and revision history.',
-    text: 'Super Admin reviews availability across stock ledgers, prepares transparent quotations with full revision tracking, and converts accepted quotes cleanly into orders.',
-    points: ['Actual part verification', 'Transparent GST & courier', 'Versioned quote history'],
-    floatClass: 'sp-float-b',
-    delay: '0.35s',
-    waveOffset: 'lg:mt-6',
+    title: 'Transparent Quotations',
+    summary: 'Catalogue prices auto-populate cleanly with live qty × price totals, optional GST, and courier charges.',
+    points: ['Editable catalogue pricing', 'Live GST & grand total calc', 'Full revision history'],
+    accent: '#35B7A1',
+    glowRgba: 'rgba(53, 183, 161, 0.24)',
+    borderTint: 'rgba(53, 183, 161, 0.42)',
+    blueprintCode: 'NODE // QT-04',
   },
   {
     num: '05',
     phase: 'FULFILMENT',
+    componentTag: 'Video-Backed Dispatch',
     Icon: PackageCheck,
     title: 'Order Fulfilment & Evidence',
-    summary: 'Unified PDF invoices, packing media, courier tracking, and unboxing proof.',
-    text: 'Verified offline payments issue Final Tax Invoices, followed by packing photos/videos, courier dispatch details, delivery confirmation evidence, and dispute tracking.',
-    points: ['Proforma & Final PDFs', 'Packing & delivery media', 'Timeline & claims support'],
-    floatClass: 'sp-float-c',
-    delay: '0.9s',
-    waveOffset: 'lg:mt-0',
+    summary: 'Compressed packing video proof, custom shipped date, PDF invoices, and technician unboxing verification.',
+    points: ['Packing & unboxing video proof', 'Saved shipped date & courier', 'Consolidated PDF invoice'],
+    accent: '#D9B77E',
+    glowRgba: 'rgba(217, 183, 126, 0.22)',
+    borderTint: 'rgba(217, 183, 126, 0.42)',
+    blueprintCode: 'NODE // ORD-05',
   },
   {
     num: '06',
     phase: 'INVENTORY',
+    componentTag: 'Dual-Ledger Engine',
     Icon: RefreshCcw,
-    title: 'Stock Synchronization',
-    summary: 'Ledger-isolated deductions, auto zero-stock deactivation, and clean restocking.',
-    text: 'Confirmed orders reduce only the owning ledger. Zero stock automatically marks parts Inactive and out of request pickers; restocking reactivates unless manually disabled.',
-    points: ['Strict ledger isolation', 'Auto Out-of-Stock rules', 'Full movement audit log'],
-    floatClass: 'sp-float-a',
-    delay: '1.45s',
-    waveOffset: 'lg:mt-7',
+    title: 'Isolated Stock Synchronization',
+    summary: 'Our Stock and Supplier Stock update independently with real-time IN STOCK / OUT OF STOCK status.',
+    points: ['Warehouse & Supplier separation', 'Exact movement audit trail', 'Zero cross-ledger mixing'],
+    accent: '#35B7A1',
+    glowRgba: 'rgba(53, 183, 161, 0.24)',
+    borderTint: 'rgba(53, 183, 161, 0.42)',
+    blueprintCode: 'NODE // STK-06',
   },
 ];
 
 /**
- * Full-screen sticky cinematic storytelling workflow section.
- * Preserves the exact centered-to-left heading transformation, then reveals
- * 6 floating 3D flip cards in an organic wave formation with continuous subtle
- * floating + gentle alternating 3D rotation and hover/tap flip interaction.
+ * Metallic-glass 3D perspective tilt card with dynamic specular lighting response.
+ * Replaces ordinary 180-degree flip cards with subtle depth, glowing network accents,
+ * and smooth expandable details on hover or tap.
+ */
+function MetallicWorkflowCard({
+  card,
+  index,
+  isExpanded,
+  onToggle,
+}: {
+  card: WorkflowCardData;
+  index: number;
+  isExpanded: boolean;
+  onToggle: () => void;
+}) {
+  const reduced = useReducedMotion();
+  const cardRef = useRef<HTMLDivElement>(null);
+  const mx = useMotionValue(0);
+  const my = useMotionValue(0);
+  const rxRaw = useMotionValue(0);
+  const ryRaw = useMotionValue(0);
+  const rotateX = useSpring(rxRaw, { stiffness: 200, damping: 26 });
+  const rotateY = useSpring(ryRaw, { stiffness: 200, damping: 26 });
+  const [hovering, setHovering] = useState(false);
+
+  const sheen = useMotionTemplate`radial-gradient(340px circle at ${mx}px ${my}px, ${card.glowRgba}, transparent 65%)`;
+  const Icon = card.Icon;
+  const active = hovering || isExpanded;
+
+  const onMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (reduced || !cardRef.current) return;
+    const rect = cardRef.current.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    mx.set(x);
+    my.set(y);
+    const px = x / rect.width - 0.5;
+    const py = y / rect.height - 0.5;
+    ryRaw.set(px * 9);
+    rxRaw.set(-py * 9);
+  };
+
+  const onLeave = () => {
+    setHovering(false);
+    rxRaw.set(0);
+    ryRaw.set(0);
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 24 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 'some' }}
+      transition={{ duration: 0.55, delay: Math.min(index * 0.07, 0.35), ease: EASE_PREMIUM }}
+      style={{ perspective: 1100 }}
+    >
+      <motion.article
+        ref={cardRef}
+        role="button"
+        tabIndex={0}
+        aria-expanded={active}
+        onClick={onToggle}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onToggle();
+          }
+        }}
+        onMouseEnter={() => setHovering(true)}
+        onMouseMove={onMove}
+        onMouseLeave={onLeave}
+        style={
+          reduced
+            ? undefined
+            : {
+                rotateX,
+                rotateY,
+                transformStyle: 'preserve-3d',
+              }
+        }
+        className="group relative h-full rounded-2xl border bg-gradient-to-br from-[#0F2A36]/90 via-[#0A1E26]/92 to-[#07151C]/96 backdrop-blur-xl p-6 sm:p-7 shadow-[0_24px_56px_-26px_rgba(0,0,0,0.75)] transition-colors duration-300 cursor-pointer overflow-hidden flex flex-col justify-between"
+        animate={{ borderColor: active ? card.borderTint : 'rgba(255,255,255,0.12)' }}
+      >
+        {/* Dynamic cursor metallic sheen */}
+        <motion.div
+          aria-hidden="true"
+          style={{ background: sheen, opacity: hovering && !reduced ? 1 : 0 }}
+          className="pointer-events-none absolute inset-0 transition-opacity duration-300"
+        />
+
+        {/* Subtle brushed-metal top edge accent */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[2px] transition-opacity duration-300"
+          style={{
+            background: `linear-gradient(90deg, transparent, ${card.accent}, transparent)`,
+            opacity: active ? 1 : 0.35,
+          }}
+        />
+
+        {/* Top Blueprint Row */}
+        <div className="relative z-10 flex items-center justify-between gap-2 mb-5">
+          <div className="flex items-center gap-2">
+            <span
+              className="font-mono text-[11px] font-bold tracking-[0.14em]"
+              style={{ color: card.accent }}
+            >
+              {card.num}
+            </span>
+            <span className="h-3 w-px bg-white/18" />
+            <span className="font-mono text-[10px] tracking-[0.12em] text-[#A9BCB5]">
+              {card.phase}
+            </span>
+          </div>
+          <span className="font-mono text-[9.5px] tracking-[0.1em] text-[#7D9299]">
+            {card.blueprintCode}
+          </span>
+        </div>
+
+        {/* 3D Floating Metallic Icon Medallion + Title */}
+        <div className="relative z-10 flex items-start gap-4 mb-4">
+          <div
+            className="h-12 w-12 rounded-2xl flex items-center justify-center shrink-0 border transition-transform duration-300 group-hover:-translate-y-0.5"
+            style={{
+              background: `linear-gradient(145deg, ${card.accent}28, rgba(7,21,27,0.85))`,
+              borderColor: `${card.accent}60`,
+              color: card.accent,
+              boxShadow: active ? `0 0 28px -8px ${card.accent}` : 'none',
+            }}
+          >
+            <Icon className="h-5.5 w-5.5" />
+          </div>
+          <div className="min-w-0">
+            <h3 className="font-display text-lg font-bold text-white leading-snug">
+              {card.title}
+            </h3>
+            <div className="inline-flex items-center gap-1.5 text-[10.5px] font-mono text-[#D9B77E] mt-1">
+              <Cpu className="h-3 w-3 opacity-80" />
+              <span>{card.componentTag}</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Readable Summary */}
+        <p className="relative z-10 text-[13px] sm:text-[13.5px] text-[#C8D7D2] leading-relaxed mb-4">
+          {card.summary}
+        </p>
+
+        {/* Key Workflow Highlights (always crisp, subtly emphasized on hover/tap) */}
+        <ul className="relative z-10 space-y-2 pt-3.5 border-t border-white/10">
+          {card.points.map((pt) => (
+            <li
+              key={pt}
+              className="flex items-center gap-2 text-xs text-[#E3ECE8] transition-colors"
+            >
+              <span
+                className="h-4 w-4 rounded-full flex items-center justify-center shrink-0 border"
+                style={{
+                  borderColor: `${card.accent}65`,
+                  backgroundColor: `${card.accent}1A`,
+                  color: card.accent,
+                }}
+              >
+                <Check className="h-2.5 w-2.5" />
+              </span>
+              <span>{pt}</span>
+            </li>
+          ))}
+        </ul>
+      </motion.article>
+    </motion.div>
+  );
+}
+
+/**
+ * Redesigned 3D Spare-Parts Ecosystem Workflow Section:
+ * - Lazy-loaded ambient Three.js metallic components + glowing supply-network curves.
+ * - 6 glass-and-metallic perspective-tilt cards (no ordinary 180° flip cards).
+ * - Tap interactions on mobile, subtle tilt & specular lighting on desktop.
  */
 export function HowItWorksSection() {
   const sectionRef = useRef<HTMLElement>(null);
-  const heroTitleRef = useRef<HTMLDivElement>(null);
-  const cardsHeaderRef = useRef<HTMLDivElement>(null);
-  const cardRefs = useRef<Array<HTMLDivElement | null>>([]);
-  const progressBarRef = useRef<HTMLDivElement>(null);
-  const [flippedNum, setFlippedNum] = useState<string | null>(null);
-
-  useEffect(() => {
-    const section = sectionRef.current;
-    const heroTitle = heroTitleRef.current;
-    const cardsHeader = cardsHeaderRef.current;
-    if (!section || !heroTitle || !cardsHeader) return undefined;
-
-    const ctx = gsap.context(() => {
-      const mm = gsap.matchMedia();
-
-      mm.add('(min-width: 1024px) and (prefers-reduced-motion: no-preference)', () => {
-        const cards = cardRefs.current.filter(Boolean) as HTMLDivElement[];
-        if (cards.length === 0) return undefined;
-
-        // Initial state: giant centered heading dominates; cards stay hidden well below
-        gsap.set(heroTitle, { x: 0, scale: 1, opacity: 1 });
-        gsap.set(cardsHeader, { opacity: 0, y: 26 });
-        gsap.set(cards, { y: '92vh', opacity: 0, scale: 0.92, rotateX: 16, rotateY: -10 });
-        if (progressBarRef.current) gsap.set(progressBarRef.current, { scaleX: 0, transformOrigin: 'left center' });
-
-        const tl = gsap.timeline({
-          scrollTrigger: {
-            trigger: section,
-            start: 'top top',
-            end: '+=1950',
-            pin: true,
-            scrub: 0.65,
-            anticipatePin: 1,
-            invalidateOnRefresh: true,
-          },
-        });
-
-        if (progressBarRef.current) {
-          tl.to(progressBarRef.current, { scaleX: 1, ease: 'none', duration: 2.65 }, 0);
-        }
-
-        // Phase 1 (preserved): Centered giant heading glides LEFT, shrinks, and clears completely
-        tl.to(
-          heroTitle,
-          {
-            x: '-64vw',
-            scale: 0.56,
-            opacity: 0,
-            duration: 1.0,
-            ease: 'power2.inOut',
-          },
-          0.05,
-        );
-
-        // Phase 2: Only AFTER the heading clears center, bring in compact header & staggered 3D cards
-        tl.to(cardsHeader, { opacity: 1, y: 0, duration: 0.45, ease: 'power2.out' }, 0.98);
-
-        cards.forEach((card, i) => {
-          tl.to(
-            card,
-            {
-              y: 0,
-              opacity: 1,
-              scale: 1,
-              rotateX: 0,
-              rotateY: 0,
-              duration: 0.72,
-              ease: 'power3.out',
-            },
-            1.02 + i * 0.14,
-          );
-        });
-
-        // Short hold so users can admire & hover-flip cards comfortably before unpinning
-        tl.to({}, { duration: 0.42 });
-
-        return () => {
-          tl.kill();
-        };
-      });
-
-      // Mobile & reduced-motion: readable directly, zero pinning or hidden cards
-      mm.add('(max-width: 1023px), (prefers-reduced-motion: reduce)', () => {
-        const cards = cardRefs.current.filter(Boolean) as HTMLDivElement[];
-        gsap.set(cards, { y: 0, opacity: 1, scale: 1, rotateX: 0, rotateY: 0 });
-        gsap.set(cardsHeader, { opacity: 1, y: 0 });
-      });
-
-      return () => mm.revert();
-    }, section);
-
-    return () => ctx.revert();
-  }, []);
+  const [expandedNum, setExpandedNum] = useState<string | null>(null);
 
   return (
     <section
       id="how-it-works"
       ref={sectionRef}
-      className="relative bg-[#07151B] text-white pt-16 pb-20 sm:pt-20 sm:pb-24 lg:pt-12 lg:pb-16 lg:min-h-screen flex items-center justify-center overflow-hidden border-t border-white/10"
+      className="relative scroll-mt-24 bg-[#07151B] text-white py-16 sm:py-20 lg:py-24 overflow-x-clip border-t border-white/10"
     >
-      {/* Full-Screen Animated Dark Industrial Backdrop */}
-      <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
-        {WORKFLOW_VIDEO_URL ? (
-          <video
-            src={WORKFLOW_VIDEO_URL}
-            poster="/assets/cat-hvac.jpg"
-            autoPlay
-            muted
-            loop
-            playsInline
-            className="w-full h-full object-cover opacity-28"
-          />
-        ) : (
-          <img
-            src="/assets/cat-hvac.jpg"
-            alt=""
-            className="w-full h-full object-cover opacity-22 sp-kenburns"
-          />
-        )}
-        <div className="absolute inset-0 bg-gradient-to-b from-[#07151B]/90 via-[#0A2029]/78 to-[#07151B]/95" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_50%,rgba(20,125,114,0.18)_0%,transparent_65%)]" />
-      </div>
+      {/* Ambient Radial Lighting */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_25%_20%,rgba(53,183,161,0.14)_0%,transparent_52%),radial-gradient(ellipse_at_80%_78%,rgba(217,183,126,0.1)_0%,transparent_50%)]"
+      />
       <BlueprintGrid dark />
 
-      {/* Top thin scroll-progress bar inside pinned stage */}
-      <div className="hidden lg:block absolute top-0 left-0 right-0 h-[2px] bg-white/8 z-20" aria-hidden="true">
-        <div ref={progressBarRef} className="h-full w-full bg-gradient-to-r from-[#147D72] via-[#35B7A1] to-[#D9B77E]" />
+      {/* Lazy-loaded 3D metallic AC/fridge/washer spare-parts ecosystem */}
+      <div aria-hidden="true" className="hidden sm:block opacity-75">
+        <Suspense fallback={null}>
+          <WorkflowPartsScene3D containerRef={sectionRef} />
+        </Suspense>
       </div>
 
-      {/* Desktop Phase 1 Overlay (PRESERVED): Giant Centered Two-Line Heading That Sweeps Left & Exits */}
-      <div
-        ref={heroTitleRef}
-        className="hidden lg:flex flex-col items-center justify-center text-center absolute inset-0 z-20 px-8 pointer-events-none will-change-transform"
-      >
-        <div className="mb-5">
-          <SectionEyebrow dark>How Sphere Parts Works</SectionEyebrow>
-        </div>
-        <h2 className="font-display text-[clamp(3.2rem,6.8vw,6.2rem)] font-bold tracking-[-0.04em] leading-[1.02] text-white max-w-6xl">
-          <span className="block">From Verified Suppliers</span>
-          <span className="block text-[#35B7A1] mt-1">To Trusted Fulfilment</span>
-        </h2>
-        <p className="mt-5 text-sm font-mono uppercase tracking-[0.2em] text-[#D9B77E]">
-          Scroll to reveal the live workflow ↓
-        </p>
-      </div>
-
-      {/* Phase 2 Layer: Compact Header + Floating 3D Flip Wave Formation */}
-      <div className="relative z-10 max-w-[1360px] mx-auto px-5 sm:px-8 w-full">
-        <div ref={cardsHeaderRef} className="text-center max-w-2xl mx-auto mb-9 lg:mb-10">
-          <div className="lg:hidden mb-3 flex justify-center">
-            <SectionEyebrow dark>How Sphere Parts Works</SectionEyebrow>
+      <div className="relative z-10 max-w-[1260px] mx-auto px-4 sm:px-6 lg:px-8">
+        {/* Clean Editorial Heading */}
+        <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5 mb-10 lg:mb-12">
+          <div className="max-w-2xl">
+            <SectionEyebrow dark>3D Supply Ecosystem</SectionEyebrow>
+            <h2 className="font-display text-[clamp(1.75rem,3.3vw,2.65rem)] font-bold text-white leading-[1.08] tracking-[-0.03em] mt-3.5">
+              Connected Spare-Parts{' '}
+              <span className="bg-gradient-to-r from-[#35B7A1] via-[#7DE0CE] to-[#D9B77E] bg-clip-text text-transparent">
+                Workflow Modules
+              </span>
+            </h2>
           </div>
-          <h2 className="font-display text-2xl sm:text-3xl lg:text-[38px] font-bold tracking-[-0.025em] leading-[1.1] text-white">
-            From Verified Suppliers{' '}
-            <span className="text-[#35B7A1]">To Trusted Fulfilment</span>
-          </h2>
-          <p className="text-xs sm:text-sm text-[#CBD8D2] mt-2">
-            Hover or tap any floating card to flip and explore the live workflow module.
+          <p className="text-sm text-[#B8CAC3] max-w-md leading-relaxed">
+            Metallic components, verified suppliers, isolated stock ledgers, and video-backed fulfilment working as one connected platform. Move cursor over any module to inspect depth and lighting.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-5 gap-y-6 lg:gap-y-7 items-start">
-          {WORKFLOW_CARDS.map((card, i) => {
-            const Icon = card.Icon;
-            const isFlipped = flippedNum === card.num;
-            return (
-              <div
-                key={card.num}
-                ref={(el) => {
-                  cardRefs.current[i] = el;
-                }}
-                className={`sp-wf-perspective will-change-transform ${card.waveOffset}`}
-              >
-                <div
-                  role="button"
-                  tabIndex={0}
-                  data-flipped={isFlipped}
-                  aria-label={`${card.title} — flip for details`}
-                  onClick={() => setFlippedNum((prev) => (prev === card.num ? null : card.num))}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      setFlippedNum((prev) => (prev === card.num ? null : card.num));
-                    }
-                  }}
-                  className="sp-wf-card h-[238px] sm:h-[246px] lg:h-[234px] cursor-pointer outline-none"
-                >
-                  <div
-                    className={`sp-wf-float ${card.floatClass} w-full h-full`}
-                    style={{ animationDelay: card.delay }}
-                  >
-                    <div className="sp-wf-inner">
-                      {/* FRONT FACE: Number, Phase, Icon Medallion, Title */}
-                      <div className="sp-wf-face rounded-2xl border border-[#35B7A1]/30 bg-gradient-to-br from-[#0F2C38]/92 via-[#0B1E26]/92 to-[#07151B]/95 backdrop-blur-md p-5 sm:p-6 flex flex-col justify-between shadow-[0_20px_44px_-22px_rgba(0,0,0,0.65)]">
-                        <div
-                          aria-hidden="true"
-                          className="absolute inset-2.5 rounded-xl border border-dashed border-[#35B7A1]/18 pointer-events-none"
-                        />
-                        <div className="relative flex items-center justify-between">
-                          <span className="font-mono text-[11px] font-semibold tracking-[0.14em] text-[#D9B77E]">
-                            {card.num} • {card.phase}
-                          </span>
-                          <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-[0.12em] text-[#9FB3AA]">
-                            <RotateCw className="h-3 w-3 text-[#35B7A1]" />
-                            Flip
-                          </span>
-                        </div>
-
-                        <div className="relative flex items-start gap-3.5 my-auto pt-2">
-                          <div className="h-12 w-12 rounded-xl bg-[#147D72]/22 border border-[#35B7A1]/45 text-[#35B7A1] flex items-center justify-center shrink-0 shadow-[0_0_24px_-8px_rgba(53,183,161,0.7)]">
-                            <Icon className="h-6 w-6" />
-                          </div>
-                          <div>
-                            <h3 className="font-display text-lg font-bold text-white leading-snug">
-                              {card.title}
-                            </h3>
-                            <p className="text-xs text-[#B7C9C2] mt-1 leading-relaxed line-clamp-2">
-                              {card.summary}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="relative h-[2px] w-full bg-gradient-to-r from-[#35B7A1]/50 via-[#D9B77E]/30 to-transparent" />
-                      </div>
-
-                      {/* BACK FACE: Full Workflow Explanation & Highlights */}
-                      <div className="sp-wf-face sp-wf-back rounded-2xl border border-[#35B7A1]/65 bg-gradient-to-br from-[#102A35] via-[#0B1E26] to-[#08161C] p-5 sm:p-6 flex flex-col justify-between shadow-[0_24px_48px_-18px_rgba(53,183,161,0.35)]">
-                        <div>
-                          <div className="flex items-center justify-between mb-2.5">
-                            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#35B7A1]">
-                              {card.num} / {card.phase}
-                            </span>
-                            <Icon className="h-4 w-4 text-[#D9B77E]" />
-                          </div>
-                          <h3 className="font-display text-base font-bold text-white leading-snug">
-                            {card.title}
-                          </h3>
-                          <p className="text-[11.5px] sm:text-xs text-[#CBD8D2] leading-relaxed mt-1.5">
-                            {card.text}
-                          </p>
-                          <ul className="mt-2.5 space-y-1 text-[11px] text-[#DCE6EA]">
-                            {card.points.map((pt) => (
-                              <li key={pt} className="flex items-center gap-1.5">
-                                <Check className="h-3 w-3 text-[#35B7A1] shrink-0" />
-                                <span>{pt}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                        <div className="pt-2 border-t border-white/10 text-[10px] font-mono uppercase tracking-[0.14em] text-[#D9B77E]">
-                          Live Workflow Module
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
+        {/* 6 Glass & Metallic 3D Tilt Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
+          {WORKFLOW_CARDS.map((card, index) => (
+            <MetallicWorkflowCard
+              key={card.num}
+              card={card}
+              index={index}
+              isExpanded={expandedNum === card.num}
+              onToggle={() => setExpandedNum((prev) => (prev === card.num ? null : card.num))}
+            />
+          ))}
         </div>
       </div>
     </section>

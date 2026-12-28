@@ -16,7 +16,7 @@ export function BrandLogo({
           'h-9 w-9 rounded-lg flex items-center justify-center shrink-0 border',
           inverted
             ? 'bg-[#183B4A] border-[#35B7A1]/35'
-            : 'bg-[#102A35] border-[#102A35]',
+            : 'bg-[var(--color-primary)] border-[var(--color-primary)]',
         )}
       >
         <svg
@@ -46,7 +46,7 @@ export function BrandLogo({
           <div
             className={cn(
               'font-display text-[15px] font-bold tracking-[0.06em]',
-              inverted ? 'text-white' : 'text-[#102A35]',
+              inverted ? 'text-white' : 'text-[var(--color-primary)]',
             )}
           >
             PARTSPHERE
@@ -54,7 +54,7 @@ export function BrandLogo({
           <div
             className={cn(
               'text-[10px] tracking-[0.04em] font-medium truncate',
-              inverted ? 'text-[#35B7A1]' : 'text-[#147D72]',
+              inverted ? 'text-[#35B7A1]' : 'text-[var(--color-secondary)]',
             )}
           >
             Verified Parts. Trusted Supply.

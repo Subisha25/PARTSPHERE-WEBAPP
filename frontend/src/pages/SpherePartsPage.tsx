@@ -214,6 +214,7 @@ export function SpherePartsPage() {
   const [importPreview, setImportPreview] = useState<{ total_rows: number; valid_count: number; error_count: number; rows: ImportPreviewRow[] } | null>(null);
   const [importResult, setImportResult] = useState<{ imported_count: number; failed_count: number; failed_rows: Array<{ row_number: number; part_name: string; errors: string[] }> } | null>(null);
   const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
 
   // Separate Bulk Image Upload modal
   const bulkImgInputRef = useRef<HTMLInputElement>(null);
@@ -489,6 +490,7 @@ export function SpherePartsPage() {
     if (!file) return;
     setImporting(true);
     setImportResult(null);
+    setImportError(null);
     setError(null);
     try {
       const fd = new FormData();
@@ -498,7 +500,9 @@ export function SpherePartsPage() {
       });
       setImportPreview(res.data.data);
     } catch (err) {
-      setError(extractApiError(err, 'Could not validate Excel file.'));
+      const msg = extractApiError(err, 'Could not validate Excel file.');
+      setImportError(msg);
+      setError(msg);
     } finally {
       setImporting(false);
     }
@@ -512,6 +516,7 @@ export function SpherePartsPage() {
       return;
     }
     setImporting(true);
+    setImportError(null);
     setError(null);
     try {
       const res = await api.post<ApiResponse<NonNullable<typeof importResult>>>('/admin/sphere-parts/import/confirm', {
@@ -525,6 +530,7 @@ export function SpherePartsPage() {
         setImportOpen(false);
         setImportPreview(null);
         setImportResult(null);
+        setImportError(null);
         showToast('success', 'Import Complete', `${result.imported_count} part(s) imported successfully.`);
       } else {
         setImportResult(result);
@@ -536,7 +542,9 @@ export function SpherePartsPage() {
         );
       }
     } catch (err) {
-      setError(extractApiError(err, 'Bulk import failed.'));
+      const msg = extractApiError(err, 'Bulk import failed.');
+      setImportError(msg);
+      setError(msg);
     } finally {
       setImporting(false);
     }
@@ -760,7 +768,7 @@ export function SpherePartsPage() {
           </div>
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={openBulkImgModal} leftIcon={<ImagePlus className="h-3.5 w-3.5 text-[#147D72]" />}>Bulk Image Upload</Button>
-            <Button variant="outline" size="sm" onClick={() => { setImportOpen(true); setImportPreview(null); setImportResult(null); }} leftIcon={<FileSpreadsheet className="h-3.5 w-3.5 text-[#147D72]" />}>Bulk Import Excel</Button>
+            <Button variant="outline" size="sm" onClick={() => { setImportOpen(true); setImportPreview(null); setImportResult(null); setImportError(null); }} leftIcon={<FileSpreadsheet className="h-3.5 w-3.5 text-[#147D72]" />}>Bulk Import Excel</Button>
             <Button variant="outline" size="sm" onClick={() => void load(page)} leftIcon={<RefreshCw className="h-3.5 w-3.5" />}>Refresh</Button>
             <Button variant="primary" size="sm" onClick={openCreate} leftIcon={<PackagePlus className="h-3.5 w-3.5" />}>Add Part</Button>
           </div>
@@ -964,6 +972,7 @@ export function SpherePartsPage() {
         }
       >
         <div className="space-y-4">
+          {importError && <Alert variant="danger">{importError}</Alert>}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2EAE6] bg-[#F4F7F5]/60 p-4">
             <div className="text-xs text-[#243447] space-y-1">
               <p className="font-semibold text-[#102A35]">Step 1: Download the official Excel template</p>

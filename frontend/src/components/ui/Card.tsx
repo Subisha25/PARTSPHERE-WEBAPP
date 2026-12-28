@@ -9,7 +9,7 @@ export function Card({
   return (
     <div
       className={cn(
-        'bg-white border border-[#E2EAE6] rounded-xl shadow-[0_1px_2px_rgba(16,42,53,0.04)]',
+        'bg-[var(--color-card-bg)] border border-[var(--color-border)] rounded-xl shadow-[var(--shadow-xs)]',
         className,
       )}
       {...props}
@@ -38,11 +38,11 @@ export function CardHeader({
       )}
     >
       <div className="min-w-0">
-        <h3 className="text-[15px] font-semibold text-[#102A35] leading-snug">
+        <h3 className="text-[15px] font-semibold text-[var(--color-primary)] leading-snug">
           {title}
         </h3>
         {description && (
-          <p className="text-xs text-[#5A6B7C] mt-0.5 leading-relaxed">
+          <p className="text-xs text-[var(--color-text-muted)] mt-0.5 leading-relaxed">
             {description}
           </p>
         )}

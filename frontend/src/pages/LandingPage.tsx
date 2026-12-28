@@ -35,21 +35,26 @@ export function LandingPage() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen bg-[#0B1E26] text-[#243447] overflow-x-clip">
+      <div className="min-h-screen bg-[var(--color-primary-active)] text-[var(--color-text-secondary)] overflow-x-clip">
         <CustomCursor />
         <ScrollProgressBar />
         <LandingNavbar />
-        <main>
-          <HeroSection />
-          <BrandIntroSection />
-          <CategoriesShowcaseSection />
-          <HowItWorksSection />
-          <CapabilityMediaPanels />
-          <SupplierEcosystemSection />
-          <SourcingExperienceSection />
-          <OrderJourneySection />
-          <PlatformReliabilitySection />
-          <FinalCtaFooter />
+      <main className="relative">
+          {/* Pinned Hero -> Layered About Transition (Brikken-style cover scroll) */}
+          <div className="relative z-10 motion-safe:lg:sticky motion-safe:lg:top-0">
+            <HeroSection />
+          </div>
+          <div className="relative z-20 bg-[var(--color-page-bg)] shadow-[0_-24px_60px_-20px_rgba(6,17,22,0.55)]">
+            <BrandIntroSection />
+            <CategoriesShowcaseSection />
+            <HowItWorksSection />
+            <CapabilityMediaPanels />
+            <SupplierEcosystemSection />
+            <SourcingExperienceSection />
+            <OrderJourneySection />
+            <PlatformReliabilitySection />
+            <FinalCtaFooter />
+          </div>
         </main>
       </div>
     </MotionConfig>

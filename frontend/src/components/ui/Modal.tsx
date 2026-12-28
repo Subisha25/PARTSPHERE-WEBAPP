@@ -46,7 +46,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#102A35]/45 backdrop-blur-[2px] animate-fade-in"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--color-modal-overlay)] backdrop-blur-[2px] animate-fade-in"
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-title"
@@ -56,17 +56,17 @@ export function Modal({
     >
       <div
         className={cn(
-          'w-full bg-white rounded-xl border border-[#E2EAE6] shadow-[0_20px_50px_-15px_rgba(16,42,53,0.28)] overflow-hidden flex flex-col max-h-[90vh]',
+          'w-full bg-[var(--color-surface-elevated)] rounded-xl border border-[var(--color-border)] shadow-[var(--shadow-lg)] overflow-hidden flex flex-col max-h-[90vh]',
           sizeClasses[size],
         )}
       >
-        <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-[#E2EAE6]">
+        <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-[var(--color-divider)]">
           <div className="min-w-0">
-            <h2 id="modal-title" className="text-base font-semibold text-[#102A35]">
+            <h2 id="modal-title" className="text-base font-semibold text-[var(--color-primary)]">
               {title}
             </h2>
             {description && (
-              <p className="text-xs text-[#5A6B7C] mt-0.5 leading-relaxed">
+              <p className="text-xs text-[var(--color-text-muted)] mt-0.5 leading-relaxed">
                 {description}
               </p>
             )}

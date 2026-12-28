@@ -291,7 +291,7 @@ export function SourcingExperienceSection() {
     <section
       id="sourcing"
       ref={sectionRef}
-      className="relative bg-[#132b35] text-white py-16 sm:py-20 lg:py-0 lg:min-h-screen flex flex-col justify-center overflow-hidden border-t border-white/10"
+      className="relative scroll-mt-24 bg-[#132b35] text-white pt-24 pb-16 sm:pt-28 sm:pb-20 lg:pt-28 lg:pb-16 lg:min-h-screen flex flex-col justify-center overflow-hidden border-t border-white/10"
     >
       {/* Top Scroll Progress Bar inside pinned stage */}
       <div className="hidden lg:block absolute top-0 left-0 right-0 h-[3px] bg-white/10 z-30" aria-hidden="true">
@@ -307,12 +307,12 @@ export function SourcingExperienceSection() {
         className="pointer-events-none absolute -top-32 left-0 h-80 w-80 rounded-full bg-[#35B7A1]/10 blur-[120px]"
       />
 
-      <div className="relative z-10 max-w-[1360px] mx-auto px-5 sm:px-8 w-full">
+      <div className="relative z-10 max-w-[1260px] mx-auto px-4 sm:px-6 lg:px-8 w-full">
         {/* Header + Live Scroll-Walk Telemetry Pill */}
-        <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6 mb-8 lg:mb-10">
+        <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5 mb-7 lg:mb-8">
           <div className="max-w-2xl">
             <SectionEyebrow dark>Part Sourcing Experience</SectionEyebrow>
-            <h2 className="font-display text-3xl sm:text-4xl lg:text-[44px] font-bold text-white leading-[1.08] tracking-[-0.025em] mt-4">
+            <h2 className="font-display text-[clamp(1.7rem,3.1vw,2.5rem)] font-bold text-white leading-[1.1] tracking-[-0.025em] mt-3.5">
               From Part Need to Confirmed Order.
               <span className="block text-[#35B7A1] mt-1">Scroll to Walk the Flow.</span>
             </h2>

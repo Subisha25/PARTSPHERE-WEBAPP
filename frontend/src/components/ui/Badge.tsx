@@ -11,10 +11,10 @@ export type BadgeVariant =
   | 'info';
 
 const variantClasses: Record<BadgeVariant, string> = {
-  neutral: 'bg-[#F4F7F5] text-[#475467] border-[#CBD8D2]',
-  petrol: 'bg-[#102A35]/8 text-[#102A35] border-[#102A35]/20',
-  emerald: 'bg-[#E8F4F2] text-[#147D72] border-[#147D72]/25',
-  mint: 'bg-[#35B7A1]/15 text-[#0F665D] border-[#35B7A1]/35',
+  neutral: 'bg-[var(--color-page-bg)] text-[#475467] border-[var(--color-border-strong)]',
+  petrol: 'bg-[var(--color-primary)]/10 text-[var(--color-primary)] border-[var(--color-primary)]/20',
+  emerald: 'bg-[var(--color-accent-soft)] text-[var(--color-secondary)] border-[var(--color-secondary)]/25',
+  mint: 'bg-[var(--color-accent-tint)] text-[var(--color-secondary-hover)] border-[var(--color-accent)]/35',
   champagne: 'bg-[#FBF6EC] text-[#8A611C] border-[#D9B77E]/70',
   danger: 'bg-[#FEF3F2] text-[#B42318] border-[#FECDCA]',
   info: 'bg-[#EEF4FF] text-[#1D4ED8] border-[#C7D7FE]',

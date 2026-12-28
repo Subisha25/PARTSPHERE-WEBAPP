@@ -43,7 +43,7 @@ export function FieldWrapper({
 }
 
 const baseInputClasses =
-  'w-full rounded-lg border bg-white text-sm text-[#243447] placeholder:text-[#8292A1] transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-[#35B7A1]/25 focus:border-[#147D72] disabled:bg-[#F4F7F5] disabled:text-[#8292A1] disabled:cursor-not-allowed';
+  'w-full rounded-lg border bg-[var(--color-input-bg)] text-sm text-[var(--color-text-secondary)] placeholder:text-[var(--color-text-subtle)] transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-[var(--color-focus-ring-soft)] focus:border-[var(--color-secondary)] disabled:bg-[var(--color-page-bg)] disabled:text-[var(--color-text-subtle)] disabled:cursor-not-allowed';
 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: string;
@@ -93,7 +93,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
             'h-9.5 px-3',
             Boolean(leftIcon) && 'pl-9',
             Boolean(resolvedRight) && 'pr-10',
-            error ? 'border-[#D92D20] focus:ring-[#D92D20]/20 focus:border-[#D92D20]' : 'border-[#CBD8D2]',
+            error ? 'border-[#D92D20] focus:ring-[#D92D20]/20 focus:border-[#D92D20]' : 'border-[var(--color-input-border)]',
             className,
           )}
           onWheel={(e) => {

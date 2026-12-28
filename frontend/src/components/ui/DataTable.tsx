@@ -52,9 +52,9 @@ export function DataTable<T>({
   const showToolbar = Boolean(onSearchChange || filters || actions);
 
   return (
-    <div className="bg-white border border-[#E2EAE6] rounded-xl shadow-[0_1px_2px_rgba(16,42,53,0.04)] overflow-hidden">
+    <div className="bg-[var(--color-card-bg)] border border-[var(--color-border)] rounded-xl shadow-[var(--shadow-xs)] overflow-hidden">
       {showToolbar && (
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 px-4 py-3 border-b border-[#E2EAE6] bg-[#F4F7F5]/45">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 px-4 py-3 border-b border-[var(--color-divider)] bg-[var(--color-table-header-bg)]/50">
           <div className="flex flex-wrap items-center gap-2.5 flex-1">
             {onSearchChange && (
               <div className="relative w-full sm:w-72">
@@ -64,7 +64,7 @@ export function DataTable<T>({
                   value={searchValue ?? ''}
                   onChange={(e) => onSearchChange(e.target.value)}
                   placeholder={searchPlaceholder}
-                  className="w-full h-9 pl-9 pr-3 text-sm rounded-lg border border-[#CBD8D2] bg-white text-[#243447] placeholder:text-[#8292A1] focus:outline-none focus:ring-2 focus:ring-[#35B7A1]/25 focus:border-[#147D72]"
+                  className="w-full h-9 pl-9 pr-3 text-sm rounded-lg border border-[var(--color-input-border)] bg-[var(--color-input-bg)] text-[var(--color-text-secondary)] placeholder:text-[var(--color-text-subtle)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus-ring-soft)] focus:border-[var(--color-secondary)]"
                 />
               </div>
             )}
@@ -77,7 +77,7 @@ export function DataTable<T>({
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-left">
           <thead>
-            <tr className="border-b border-[#E2EAE6] bg-[#F4F7F5]/70">
+            <tr className="border-b border-[var(--color-divider)] bg-[var(--color-table-header-bg)]">
               {columns.map((col) => (
                 <th
                   key={col.key}

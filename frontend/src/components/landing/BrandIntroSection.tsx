@@ -1,196 +1,236 @@
-import { useEffect, useRef } from 'react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { Boxes, ClipboardList, Layers, ShieldCheck } from 'lucide-react';
+import { useRef } from 'react';
+import { motion, useScroll, useTransform } from 'framer-motion';
+import {
+  Boxes,
+  CheckCircle2,
+  ClipboardList,
+  FileCheck2,
+  FileSpreadsheet,
+  ShieldCheck,
+  Truck,
+} from 'lucide-react';
 import { BlueprintGrid } from './IndustrialBackdrop';
-import { SectionEyebrow } from './MotionPrimitives';
+import { EASE_PREMIUM, SectionEyebrow } from './MotionPrimitives';
 
-gsap.registerPlugin(ScrollTrigger);
-
-const STORY_LINES = [
-  'AC, fridge, or washing machine repairs stop when one critical part is missing.',
-  'Sphere Parts replaces scattered phone calls and unverified appliance spare shops.',
-  'Every compressor, PCB, motor, coil, and sensor lives inside one searchable system.',
-  'Verified technicians submit structured requests with model specs and clear photos.',
-  'Super Admin verifies suppliers, isolates stock ledgers, and tracks every delivery.',
+const ABOUT_POINTS = [
+  'Universal catalogue for AC, Refrigerator, and Washing Machine spare parts.',
+  'Structured multi-item parts requests with model details and photos.',
+  'Super Admin manages catalogue, supplier verification, stock, and quotations.',
+  'Verified technician and supplier network backed by physical shop checks.',
+  'Traceable orders covering payment verification, dispatch, and delivery evidence.',
+  'Consolidated digital PDF invoices generated for every order.',
 ];
 
-const PILLARS = [
-  { icon: Layers, title: '3 Appliance Trees', desc: 'AC, Refrigerator & Washing Machine organized cleanly.' },
-  { icon: Boxes, title: 'Dual Stock Ledgers', desc: 'Our Stock & Supplier Stock strictly separated.' },
-  { icon: ClipboardList, title: 'Multi-Item Requests', desc: 'Pick catalogue SKUs or enter model-specific parts with photos.' },
-  { icon: ShieldCheck, title: 'Verified Control', desc: 'Technician KYC approvals & physical supplier checks.' },
+const FEATURE_CARDS = [
+  {
+    icon: ClipboardList,
+    num: '01',
+    title: 'Universal Parts Catalogue',
+    desc: 'Organized AC, Refrigerator, and Washing Machine categories, subcategories, and SKUs in one fast directory.',
+  },
+  {
+    icon: ShieldCheck,
+    num: '02',
+    title: 'Verified Supplier Network',
+    desc: 'Physically verified suppliers and KYC-approved technicians connected through a structured review process.',
+  },
+  {
+    icon: FileCheck2,
+    num: '03',
+    title: 'Transparent Quotations',
+    desc: 'Itemized pricing with auto-calculated amounts, optional GST, courier charges, and clear approval history.',
+  },
+  {
+    icon: Boxes,
+    num: '04',
+    title: 'Isolated Stock Management',
+    desc: 'Dedicated Our Stock and Supplier Stock ledgers with accurate real-time availability and movement history.',
+  },
+  {
+    icon: Truck,
+    num: '05',
+    title: 'Order Tracking',
+    desc: 'End-to-end order timeline with packing video proof, shipment dates, courier details, and unboxing evidence.',
+  },
+  {
+    icon: FileSpreadsheet,
+    num: '06',
+    title: 'Digital Invoices',
+    desc: 'Consolidated PDF invoices generated automatically with verified payment details and complete order records.',
+  },
 ];
 
 /**
- * Sticky scroll-storytelling About section:
- * - Pinned desktop split-screen.
- * - Left narrative reveals progressively LINE BY LINE scrubbed directly to scroll.
- * - Right side ALWAYS displays rich, parallax-moving HD industrial imagery (zero empty area!).
+ * Premium Animated About Section:
+ * Choreographed entrance sequence:
+ * 1. Eyebrow label -> 2. Heading glides up -> 3. Supporting copy fades in
+ * 4. Right visual reveals with clip-path + subtle parallax depth
+ * 5. 6 Feature cards stagger cleanly in (always readable, zero trapped opacity)
  */
 export function BrandIntroSection() {
   const sectionRef = useRef<HTMLElement>(null);
-  const lineRefs = useRef<Array<HTMLParagraphElement | null>>([]);
-  const primaryImgRef = useRef<HTMLImageElement>(null);
-  const insetCardRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const section = sectionRef.current;
-    if (!section) return undefined;
-
-    const ctx = gsap.context(() => {
-      const mm = gsap.matchMedia();
-
-      mm.add('(min-width: 1024px) and (prefers-reduced-motion: no-preference)', () => {
-        const lines = lineRefs.current.filter(Boolean) as HTMLParagraphElement[];
-        if (lines.length === 0) return undefined;
-
-        // Start line 0 crisp & ready, subsequent lines softly veiled (never invisible empty blank!)
-        gsap.set(lines, { opacity: (i: number) => (i === 0 ? 1 : 0.16), y: (i: number) => (i === 0 ? 0 : 18) });
-        if (primaryImgRef.current) gsap.set(primaryImgRef.current, { yPercent: -6, scale: 1.12 });
-        if (insetCardRef.current) gsap.set(insetCardRef.current, { y: 36 });
-
-        const tl = gsap.timeline({
-          scrollTrigger: {
-            trigger: section,
-            start: 'top top',
-            end: '+=1450',
-            pin: true,
-            scrub: 0.65,
-            anticipatePin: 1,
-            invalidateOnRefresh: true,
-          },
-        });
-
-        // Slow progressive line-by-line reveal with gentle natural transition of prior lines
-        lines.forEach((line, i) => {
-          if (i === 0) return;
-          const startAt = (i - 1) * 0.55 + 0.18;
-          tl.to(lines[i - 1], { opacity: 0.58, y: -2, duration: 0.45, ease: 'power1.out' }, startAt);
-          tl.to(line, { opacity: 1, y: 0, duration: 0.55, ease: 'power2.out' }, startAt);
-        });
-
-        // Separate parallax motion on primary warehouse image & floating inspection card
-        if (primaryImgRef.current) {
-          tl.to(primaryImgRef.current, { yPercent: 6, scale: 1.15, ease: 'none', duration: lines.length * 0.55 }, 0);
-        }
-        if (insetCardRef.current) {
-          tl.to(insetCardRef.current, { y: -32, ease: 'none', duration: lines.length * 0.55 }, 0);
-        }
-
-        return () => {
-          tl.kill();
-        };
-      });
-
-      mm.add('(max-width: 1023px), (prefers-reduced-motion: reduce)', () => {
-        const lines = lineRefs.current.filter(Boolean) as HTMLParagraphElement[];
-        gsap.set(lines, { opacity: 1, y: 0 });
-      });
-
-      return () => mm.revert();
-    }, section);
-
-    return () => ctx.revert();
-  }, []);
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ['start end', 'end start'],
+  });
+  const imageParallaxY = useTransform(scrollYProgress, [0, 1], ['-4%', '5%']);
+  const insetParallaxY = useTransform(scrollYProgress, [0, 1], [18, -16]);
 
   return (
     <section
       id="intro"
       ref={sectionRef}
-      className="relative bg-[#F4F7F5] text-[#243447] pt-16 pb-20 sm:pt-20 sm:pb-24 lg:pt-12 lg:pb-16 lg:min-h-screen flex items-center overflow-hidden border-t border-[#E2EAE6]"
+      className="relative scroll-mt-24 bg-[var(--color-page-bg)] text-[var(--color-text-secondary)] pt-24 pb-16 sm:pt-28 sm:pb-20 lg:py-24 border-t border-[var(--color-border)] overflow-x-clip"
     >
       <BlueprintGrid dark={false} />
 
-      <div className="relative z-10 max-w-[1380px] mx-auto px-5 sm:px-8 w-full">
+      <div className="relative z-10 max-w-[1260px] mx-auto px-4 sm:px-6 lg:px-8">
+        {/* 2-Column Editorial Introduction */}
         <div className="grid lg:grid-cols-12 gap-10 lg:gap-14 items-center">
-          {/* LEFT: Editorial Heading + Scrubbed Line-by-Line Story Reveal */}
+          {/* LEFT: Sequential reveal heading & copy */}
           <div className="lg:col-span-6 space-y-6">
-            <SectionEyebrow>About Sphere Parts</SectionEyebrow>
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 'some' }}
+              transition={{ duration: 0.45, ease: EASE_PREMIUM }}
+            >
+              <SectionEyebrow>About PARTSPHERE</SectionEyebrow>
+            </motion.div>
 
-            <h2 className="font-display text-3xl sm:text-4xl lg:text-[46px] font-bold text-[#102A35] leading-[1.06] tracking-[-0.03em]">
+            <motion.h2
+              initial={{ opacity: 0, y: 24 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 'some' }}
+              transition={{ duration: 0.55, delay: 0.08, ease: EASE_PREMIUM }}
+              className="font-display text-[clamp(1.75rem,3.3vw,2.75rem)] font-bold text-[var(--color-heading)] leading-[1.08] tracking-[-0.03em]"
+            >
               More Than Spare Parts.
-              <span className="block text-[#147D72] mt-1">A Smarter Supply System.</span>
-            </h2>
+              <span className="block text-[var(--color-secondary)] mt-1">
+                A Smarter Supply System.
+              </span>
+            </motion.h2>
 
-            {/* Progressive Line-by-Line Narrative */}
-            <div className="space-y-3 border-l-2 border-[#147D72]/35 pl-5 py-1">
-              {STORY_LINES.map((line, i) => (
-                <p
-                  key={line}
-                  ref={(el) => {
-                    lineRefs.current[i] = el;
-                  }}
-                  className="text-[15px] sm:text-[17px] font-medium text-[#102A35] leading-snug will-change-transform"
+            <motion.p
+              initial={{ opacity: 0, y: 14 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 'some' }}
+              transition={{ duration: 0.52, delay: 0.16, ease: EASE_PREMIUM }}
+              className="text-[15.5px] sm:text-[17px] text-[var(--color-text-secondary)] leading-relaxed max-w-xl"
+            >
+              AC, refrigerator, and washing machine repairs stop when one critical part is missing. PARTSPHERE replaces scattered phone calls by connecting technicians, verified suppliers, and Super Admin operations inside one structured spare-parts platform.
+            </motion.p>
+
+            <motion.ul
+              initial={{ opacity: 0, y: 14 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 'some' }}
+              transition={{ duration: 0.52, delay: 0.24, ease: EASE_PREMIUM }}
+              className="grid sm:grid-cols-2 gap-x-5 gap-y-3 pt-1"
+            >
+              {ABOUT_POINTS.map((point) => (
+                <li
+                  key={point}
+                  className="flex items-start gap-2.5 text-[13px] sm:text-[13.5px] font-medium text-[var(--color-text-secondary)] leading-snug"
                 >
-                  {line}
-                </p>
+                  <CheckCircle2 className="h-4 w-4 text-[var(--color-secondary)] shrink-0 mt-0.5" />
+                  <span>{point}</span>
+                </li>
               ))}
-            </div>
-
-            <div className="grid grid-cols-2 gap-3.5 pt-2">
-              {PILLARS.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <div
-                    key={item.title}
-                    className="rounded-xl bg-white/80 border border-[#DCE5E0] p-3.5 shadow-[0_2px_10px_-6px_rgba(16,42,53,0.12)]"
-                  >
-                    <div className="flex items-center gap-2 text-[#147D72] mb-1">
-                      <Icon className="h-4 w-4 shrink-0" />
-                      <h3 className="text-xs sm:text-[13px] font-bold text-[#102A35]">{item.title}</h3>
-                    </div>
-                    <p className="text-[11px] sm:text-xs text-[#5A6B7C] leading-relaxed">{item.desc}</p>
-                  </div>
-                );
-              })}
-            </div>
+            </motion.ul>
           </div>
 
-          {/* RIGHT: Always-Visible HD Warehouse + Layered Inspection Inset (Parallax) */}
-          <div className="lg:col-span-6 relative">
-            <div className="relative rounded-2xl overflow-hidden border border-[#CBD8D2] bg-[#102A35] shadow-[0_24px_54px_-22px_rgba(16,42,53,0.38)] aspect-[4/3]">
-              <img
-                ref={primaryImgRef}
+          {/* RIGHT: Clip-path reveal warehouse image + parallax inspection badge */}
+          <div className="lg:col-span-6 relative pb-8 sm:pb-10">
+            <motion.div
+              initial={{ clipPath: 'inset(12% 0% 0% 0% round 20px)', opacity: 0.8 }}
+              whileInView={{ clipPath: 'inset(0% 0% 0% 0% round 20px)', opacity: 1 }}
+              viewport={{ once: true, amount: 'some' }}
+              transition={{ duration: 0.85, delay: 0.15, ease: EASE_PREMIUM }}
+              className="relative rounded-2xl overflow-hidden border border-[var(--color-border-strong)] bg-[var(--color-primary)] shadow-[0_26px_58px_-22px_rgba(16,42,53,0.36)] aspect-[4/3]"
+            >
+              <motion.img
+                style={{ y: imageParallaxY, scale: 1.09 }}
                 src="/assets/warehouse-parts.jpg"
-                alt="Organized AC, refrigerator, and washing machine spare-parts warehouse shelves"
+                alt="Organized AC, refrigerator, and washing machine spare-parts warehouse"
                 className="w-full h-full object-cover will-change-transform"
               />
               <div
                 aria-hidden="true"
-                className="absolute inset-0 bg-gradient-to-t from-[#08161C]/80 via-[#08161C]/15 to-transparent pointer-events-none"
+                className="absolute inset-0 bg-gradient-to-t from-[#08161C]/84 via-[#08161C]/18 to-transparent pointer-events-none"
               />
-              <div className="absolute top-4 left-4 inline-flex items-center gap-2 rounded-full bg-[#08161C]/80 backdrop-blur-md border border-white/15 px-3 py-1 text-[10px] font-mono uppercase tracking-[0.14em] text-[#D9B77E]">
+              <div className="absolute top-4 left-4 inline-flex items-center gap-2 rounded-full bg-[#08161C]/84 backdrop-blur-md border border-white/15 px-3.5 py-1.5 text-[10.5px] font-mono uppercase tracking-[0.13em] text-[#D9B77E]">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#35B7A1]" />
                 AC • Fridge • Washing Machine Operations
               </div>
               <div className="absolute bottom-5 left-5 right-5 text-white">
-                <p className="text-sm sm:text-base font-semibold">
+                <p className="text-sm sm:text-base font-semibold leading-snug">
                   Compressors • PCBs • Fan Motors • Drums • Sensors
                 </p>
+                <p className="text-xs text-[#D2DFDA] mt-1">
+                  Structured catalogue, isolated stock ledgers, and verified fulfilment.
+                </p>
               </div>
-            </div>
+            </motion.div>
 
-            {/* Layered Secondary Inspection Visual with Independent Parallax */}
-            <div
-              ref={insetCardRef}
-              className="hidden sm:flex items-center gap-3 absolute -bottom-7 -left-6 max-w-[300px] rounded-xl overflow-hidden border border-[#CBD8D2] bg-white p-2.5 shadow-xl will-change-transform"
+            {/* Parallax Quality Inspection Inset */}
+            <motion.div
+              style={{ y: insetParallaxY }}
+              className="hidden sm:flex items-center gap-3.5 absolute bottom-0 left-6 max-w-[338px] rounded-xl border border-[var(--color-border-strong)] bg-[var(--color-surface)] p-2.5 shadow-[0_20px_40px_-18px_rgba(16,42,53,0.32)] will-change-transform"
             >
               <img
                 src="/assets/workshop-inspection.jpg"
                 alt="Spare part quality inspection"
                 className="h-16 w-20 rounded-lg object-cover shrink-0"
               />
-              <div className="pr-1">
-                <p className="text-[10px] font-mono uppercase tracking-[0.12em] text-[#147D72] font-semibold">
-                  Admin-Controlled
+              <div className="pr-2">
+                <p className="text-[10px] font-mono uppercase tracking-[0.12em] text-[var(--color-secondary)] font-semibold">
+                  Quality &amp; Verification
                 </p>
-                <p className="text-xs font-bold text-[#102A35] leading-snug mt-0.5">
+                <p className="text-xs font-bold text-[var(--color-primary)] leading-snug mt-0.5">
                   Verified Technicians &amp; Physical Supplier Checks
                 </p>
               </div>
-            </div>
+            </motion.div>
           </div>
+        </div>
+
+        {/* 6 Staggered Premium Feature Cards */}
+        <div className="mt-14 lg:mt-20 grid sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+          {FEATURE_CARDS.map((card, idx) => {
+            const Icon = card.icon;
+            return (
+              <motion.article
+                key={card.title}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 'some' }}
+                transition={{ duration: 0.5, delay: 0.08 + idx * 0.06, ease: EASE_PREMIUM }}
+                className="group relative rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-secondary)]/55 p-5 sm:p-6 shadow-[var(--shadow-xs)] hover:shadow-[var(--shadow-md)] hover:-translate-y-1 transition-all duration-250 overflow-hidden"
+              >
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[var(--color-accent)] to-transparent opacity-0 group-hover:opacity-100 transition-opacity"
+                />
+                <div className="flex items-center justify-between gap-3 mb-3.5">
+                  <div className="flex items-center gap-3">
+                    <div className="h-10 w-10 rounded-xl bg-[var(--color-accent-soft)] text-[var(--color-secondary)] border border-[var(--color-secondary)]/20 flex items-center justify-center shrink-0 group-hover:bg-[var(--color-secondary)] group-hover:text-white transition-colors">
+                      <Icon className="h-5 w-5" />
+                    </div>
+                    <h3 className="font-display text-[15px] sm:text-base font-bold text-[var(--color-primary)]">
+                      {card.title}
+                    </h3>
+                  </div>
+                  <span className="font-mono text-[10px] font-bold text-[var(--color-text-subtle)]">
+                    {card.num}
+                  </span>
+                </div>
+                <p className="text-[13px] text-[var(--color-text-muted)] leading-relaxed">
+                  {card.desc}
+                </p>
+              </motion.article>
+            );
+          })}
         </div>
       </div>
     </section>

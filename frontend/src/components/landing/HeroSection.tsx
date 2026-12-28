@@ -46,16 +46,16 @@ export function HeroSection() {
     setWebglReady(false);
   }, []);
 
-  // GSAP ScrollTrigger drives the Three.js camera flight & exploded CAD assembly (zero React re-renders)
+  // Only track hero scroll while it sits in the viewport; preserve 3D exploded assembly scrub
   useEffect(() => {
     const section = sectionRef.current;
     if (!section) return undefined;
 
     const ctx = gsap.context(() => {
       ScrollTrigger.create({
-        trigger: section,
+        trigger: document.body,
         start: 'top top',
-        end: 'bottom top',
+        end: () => `+=${Math.max(window.innerHeight, 600)}`,
         scrub: true,
         onUpdate: (self) => {
           scrollProgressRef.current = self.progress;
@@ -75,16 +75,20 @@ export function HeroSection() {
     return () => window.clearInterval(id);
   }, []);
 
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ['start start', 'end start'],
-  });
+  const { scrollY } = useScroll();
+  const vh = typeof window !== 'undefined' ? Math.max(window.innerHeight, 640) : 820;
 
-  const bgY = useTransform(scrollYProgress, [0, 1], ['0%', '20%']);
-  const bgScale = useTransform(scrollYProgress, [0, 1], [1.02, 1.16]);
-  const fgY = useTransform(scrollYProgress, [0, 1], ['0%', '-10%']);
-  const gearY = useTransform(scrollYProgress, [0, 1], ['0%', '30%']);
-  const contentOpacity = useTransform(scrollYProgress, [0, 0.78], [1, 0]);
+  // Scroll-linked hero text moves upward & fades progressively while 3D background stays continuous
+  const bgY = useTransform(scrollY, [0, vh], ['0%', '8%']);
+  const bgScale = useTransform(scrollY, [0, vh], [1.02, 1.09]);
+  const headingY = useTransform(scrollY, [0, vh * 0.65], [0, -110]);
+  const headingOpacity = useTransform(scrollY, [0, vh * 0.55], [1, 0]);
+  const descY = useTransform(scrollY, [0, vh * 0.58], [0, -84]);
+  const descOpacity = useTransform(scrollY, [0, vh * 0.48], [1, 0]);
+  const ctaY = useTransform(scrollY, [0, vh * 0.52], [0, -56]);
+  const ctaOpacity = useTransform(scrollY, [0, vh * 0.44], [1, 0]);
+  const gearY = useTransform(scrollY, [0, vh], ['0%', '14%']);
+  const scrollHintOpacity = useTransform(scrollY, [0, vh * 0.2], [1, 0]);
 
   const mx = useMotionValue(0);
   const my = useMotionValue(0);
@@ -212,99 +216,111 @@ export function HeroSection() {
         </motion.div>
       )}
 
-      {/* Foreground Editorial Content */}
-      <motion.div
-        style={{ y: fgY, opacity: contentOpacity }}
-        className="relative z-10 max-w-[1380px] mx-auto px-5 sm:px-8 w-full"
-      >
-        <div className="max-w-5xl">
+      {/* Foreground Editorial Content — each layer smoothly glides up & fades independently of 3D gear */}
+      <div className="relative z-10 max-w-[1260px] mx-auto px-4 sm:px-6 lg:px-8 w-full pt-12 sm:pt-8">
+        <div className="max-w-3xl lg:max-w-4xl">
           <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, ease: EASE_PREMIUM }}
-            className="inline-flex items-center gap-2.5 rounded-full border border-[#35B7A1]/35 bg-[#0C222B]/80 backdrop-blur-md px-4 py-1.5 text-[11px] font-mono font-semibold uppercase tracking-[0.16em] text-[#35B7A1] mb-6"
+            style={{ y: headingY, opacity: headingOpacity }}
+            className="will-change-transform"
           >
-            <span className="h-1.5 w-1.5 rounded-full bg-[#D9B77E] animate-pulse" />
-            Sphere Parts • AC, Fridge &amp; Washing Machine Spares
-          </motion.div>
-
-          {/* Single-glyph staggered character headline — zero duplicate text */}
-          <h1 className="font-display text-[clamp(2.85rem,7.8vw,6.8rem)] font-bold tracking-[-0.04em] leading-[0.98] text-white">
-            <span className="block">
-              <SplitCharLine text="The Right Part." delayBase={0.05} immediate />
-            </span>
-            <span className="block text-[#35B7A1] mt-1">
-              <SplitCharLine text="The Right Fit." delayBase={0.26} immediate />
-            </span>
-          </h1>
-
-          <motion.p
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.68, delay: 0.56, ease: EASE_PREMIUM }}
-            className="mt-6 text-base sm:text-lg text-[#D2DFDA] max-w-2xl leading-relaxed"
-          >
-            One dedicated spare-parts platform built exclusively for <strong className="text-white">Air Conditioners, Refrigerators &amp; Washing Machines</strong> — connecting verified technicians, admin-reviewed suppliers, isolated stock ledgers, and fully traceable fulfilment.
-          </motion.p>
-
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.68, delay: 0.68, ease: EASE_PREMIUM }}
-            className="mt-8 flex flex-wrap items-center gap-3.5"
-          >
-            <MagneticButton
-              onClick={() => navigate('/register')}
-              className="inline-flex items-center gap-2 rounded-full bg-[#147D72] hover:bg-[#35B7A1] hover:text-[#08161C] text-white font-semibold text-sm px-7 py-3.5 transition-colors border border-[#35B7A1]/50 cursor-pointer shadow-lg shadow-[#147D72]/25"
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, ease: EASE_PREMIUM }}
+              className="inline-flex items-center gap-2.5 rounded-full border border-[#35B7A1]/35 bg-[#0C222B]/80 backdrop-blur-md px-4 py-1.5 text-[11px] font-mono font-semibold uppercase tracking-[0.16em] text-[#35B7A1] mb-6"
             >
-              Get Started
-              <ArrowRight className="h-4 w-4" />
-            </MagneticButton>
-            <a
-              href="#categories"
-              onClick={(e) => {
-                e.preventDefault();
-                document.querySelector('#categories')?.scrollIntoView({ behavior: 'smooth' });
-              }}
-              className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/[0.06] hover:bg-white/[0.12] text-white font-medium text-sm px-6 py-3.5 transition-colors backdrop-blur-md"
-            >
-              <Compass className="h-4 w-4 text-[#D9B77E]" />
-              Explore Categories
-            </a>
-            <Link
-              to="/supplier-register"
-              className="inline-flex items-center gap-2 text-sm font-medium text-[#D9B77E] hover:text-white px-3 py-2 transition-colors"
-            >
-              <Store className="h-4 w-4" />
-              Register as a Supplier
-            </Link>
+              <span className="h-1.5 w-1.5 rounded-full bg-[#D9B77E] animate-pulse" />
+              Sphere Parts • AC, Fridge &amp; Washing Machine Spares
+            </motion.div>
+
+            {/* Single-glyph staggered character headline — zero duplicate text */}
+            <h1 className="font-display text-[clamp(2.15rem,5.2vw,4.45rem)] font-bold tracking-[-0.035em] leading-[1.03] text-white">
+              <span className="block">
+                <SplitCharLine text="The Right Part." delayBase={0.05} immediate />
+              </span>
+              <span className="block text-[#35B7A1] mt-1">
+                <SplitCharLine text="The Right Fit." delayBase={0.26} immediate />
+              </span>
+            </h1>
           </motion.div>
 
           <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.75, delay: 0.85 }}
-            className="mt-10 pt-5 border-t border-white/12 flex flex-wrap items-center justify-between gap-4"
+            style={{ y: descY, opacity: descOpacity }}
+            className="will-change-transform"
           >
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[11px] font-mono uppercase tracking-[0.09em] text-[#9FB3AA]">
-              {INDUSTRY_TAGS.map((tag, idx) => (
-                <span key={tag} className="inline-flex items-center gap-2">
-                  {idx > 0 && <span className="h-1 w-1 rounded-full bg-[#35B7A1]/70" />}
-                  {tag}
-                </span>
-              ))}
-            </div>
+            <motion.p
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.68, delay: 0.56, ease: EASE_PREMIUM }}
+              className="mt-4 sm:mt-5 text-[clamp(0.9rem,1.2vw,1.08rem)] text-[#D2DFDA] max-w-xl leading-relaxed"
+            >
+              One dedicated spare-parts platform built exclusively for <strong className="text-white">Air Conditioners, Refrigerators &amp; Washing Machines</strong> — connecting verified technicians, admin-reviewed suppliers, isolated stock ledgers, and fully traceable fulfilment.
+            </motion.p>
+          </motion.div>
 
-            {!HERO_VIDEO_URL && (
-              <div className="hidden sm:flex items-center gap-3 text-[10px] font-mono uppercase tracking-[0.14em] text-[#9FB3AA]">
-                <span className="text-[#D9B77E]">0{sceneIdx + 1} / 0{REEL_SCENES.length}</span>
-                <span className="w-px h-3 bg-white/20" />
-                <span>{REEL_SCENES[sceneIdx].label}</span>
+          <motion.div
+            style={{ y: ctaY, opacity: ctaOpacity }}
+            className="will-change-transform"
+          >
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.68, delay: 0.68, ease: EASE_PREMIUM }}
+              className="mt-8 flex flex-wrap items-center gap-3.5"
+            >
+              <MagneticButton
+                onClick={() => navigate('/register')}
+                className="inline-flex items-center gap-2 rounded-full bg-[#147D72] hover:bg-[#35B7A1] hover:text-[#08161C] text-white font-semibold text-sm px-7 py-3.5 transition-colors border border-[#35B7A1]/50 cursor-pointer shadow-lg shadow-[#147D72]/25"
+              >
+                Get Started
+                <ArrowRight className="h-4 w-4" />
+              </MagneticButton>
+              <a
+                href="#categories"
+                onClick={(e) => {
+                  e.preventDefault();
+                  document.querySelector('#categories')?.scrollIntoView({ behavior: 'smooth' });
+                }}
+                className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/[0.06] hover:bg-white/[0.12] text-white font-medium text-sm px-6 py-3.5 transition-colors backdrop-blur-md"
+              >
+                <Compass className="h-4 w-4 text-[#D9B77E]" />
+                Explore Categories
+              </a>
+              <Link
+                to="/supplier-register"
+                className="inline-flex items-center gap-2 text-sm font-medium text-[#D9B77E] hover:text-white px-3 py-2 transition-colors"
+              >
+                <Store className="h-4 w-4" />
+                Register as a Supplier
+              </Link>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.75, delay: 0.85 }}
+              className="mt-10 pt-5 border-t border-white/12 flex flex-wrap items-center justify-between gap-4"
+            >
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[11px] font-mono uppercase tracking-[0.09em] text-[#9FB3AA]">
+                {INDUSTRY_TAGS.map((tag, idx) => (
+                  <span key={tag} className="inline-flex items-center gap-2">
+                    {idx > 0 && <span className="h-1 w-1 rounded-full bg-[#35B7A1]/70" />}
+                    {tag}
+                  </span>
+                ))}
               </div>
-            )}
+
+              {!HERO_VIDEO_URL && (
+                <div className="hidden sm:flex items-center gap-3 text-[10px] font-mono uppercase tracking-[0.14em] text-[#9FB3AA]">
+                  <span className="text-[#D9B77E]">0{sceneIdx + 1} / 0{REEL_SCENES.length}</span>
+                  <span className="w-px h-3 bg-white/20" />
+                  <span>{REEL_SCENES[sceneIdx].label}</span>
+                </div>
+              )}
+            </motion.div>
           </motion.div>
         </div>
-      </motion.div>
+      </div>
 
       <motion.a
         href="#intro"
@@ -312,6 +328,7 @@ export function HeroSection() {
           e.preventDefault();
           document.querySelector('#intro')?.scrollIntoView({ behavior: 'smooth' });
         }}
+        style={{ opacity: scrollHintOpacity }}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ delay: 1.05 }}

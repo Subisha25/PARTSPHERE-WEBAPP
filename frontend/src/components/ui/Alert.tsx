@@ -6,24 +6,24 @@ type AlertVariant = 'info' | 'success' | 'warning' | 'danger';
 
 const alertStyles: Record<AlertVariant, { box: string; icon: typeof Info; iconColor: string }> = {
   info: {
-    box: 'bg-[#EEF4FF] border-[#C7D7FE] text-[#1E3A8A]',
+    box: 'bg-[var(--color-info-bg)] border-[var(--color-info-border)] text-[#1E3A8A]',
     icon: Info,
-    iconColor: 'text-[#2563EB]',
+    iconColor: 'text-[var(--color-info)]',
   },
   success: {
-    box: 'bg-[#E8F4F2] border-[#147D72]/25 text-[#0F514A]',
+    box: 'bg-[var(--color-success-bg)] border-[var(--color-success-border)] text-[#0F514A]',
     icon: CheckCircle2,
-    iconColor: 'text-[#147D72]',
+    iconColor: 'text-[var(--color-success)]',
   },
   warning: {
-    box: 'bg-[#FBF6EC] border-[#D9B77E] text-[#6F4E17]',
+    box: 'bg-[var(--color-warning-bg)] border-[var(--color-warning-border)] text-[#6F4E17]',
     icon: TriangleAlert,
-    iconColor: 'text-[#B5822E]',
+    iconColor: 'text-[var(--color-warning)]',
   },
   danger: {
-    box: 'bg-[#FEF3F2] border-[#FECDCA] text-[#912018]',
+    box: 'bg-[var(--color-error-bg)] border-[var(--color-error-border)] text-[#912018]',
     icon: AlertCircle,
-    iconColor: 'text-[#D92D20]',
+    iconColor: 'text-[var(--color-error)]',
   },
 };
 

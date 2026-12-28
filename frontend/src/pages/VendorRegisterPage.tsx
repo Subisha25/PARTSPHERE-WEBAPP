@@ -98,7 +98,7 @@ export function VendorRegisterPage() {
                 <span className="font-mono font-semibold text-[#102A35]">{created.vendor_code}</span>.
               </p>
               <Alert variant="info">
-                <strong>No Supplier Login Created:</strong> Our administration team will review your application and contact you to complete verification.
+                <strong>Application Received:</strong> Our administration team will review your details and contact you to complete physical verification.
               </Alert>
               <div className="pt-2">
                 <Link to="/">
@@ -119,7 +119,7 @@ export function VendorRegisterPage() {
                   <div className="flex items-start gap-2">
                     <ShieldCheck className="h-4 w-4 shrink-0 mt-0.5" />
                     <span>
-                      Suppliers do <strong>not</strong> receive login credentials. Your application stays pending until verified by Super Admin.
+                      Your application stays pending until our Super Admin completes shop verification and activates your supplier profile.
                     </span>
                   </div>
                 </Alert>
