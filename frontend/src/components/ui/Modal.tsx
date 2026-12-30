@@ -46,7 +46,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--color-modal-overlay)] backdrop-blur-[2px] animate-fade-in"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-[var(--color-modal-overlay)] backdrop-blur-[2px] animate-fade-in"
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-title"
@@ -56,11 +56,11 @@ export function Modal({
     >
       <div
         className={cn(
-          'w-full bg-[var(--color-surface-elevated)] rounded-xl border border-[var(--color-border)] shadow-[var(--shadow-lg)] overflow-hidden flex flex-col max-h-[90vh]',
+          'w-full bg-[var(--color-surface-elevated)] rounded-xl border border-[var(--color-border)] shadow-[var(--shadow-lg)] overflow-hidden flex flex-col max-h-[92dvh]',
           sizeClasses[size],
         )}
       >
-        <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-[var(--color-divider)]">
+        <div className="flex items-start justify-between gap-3 px-4 py-3 sm:px-5 sm:py-4 border-b border-[var(--color-divider)] shrink-0">
           <div className="min-w-0">
             <h2 id="modal-title" className="text-base font-semibold text-[var(--color-primary)]">
               {title}
@@ -81,10 +81,10 @@ export function Modal({
           </button>
         </div>
 
-        <div className="p-5 overflow-y-auto flex-1">{children}</div>
+        <div className="p-4 sm:p-5 overflow-y-auto flex-1">{children}</div>
 
         {footer && (
-          <div className="flex items-center justify-end gap-2.5 px-5 py-3.5 border-t border-[#E2EAE6] bg-[#F4F7F5]/60">
+          <div className="flex flex-wrap items-center justify-end gap-2 px-4 py-3 sm:px-5 sm:py-3.5 border-t border-[#E2EAE6] bg-[#F4F7F5]/60 shrink-0">
             {footer}
           </div>
         )}

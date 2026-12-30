@@ -86,6 +86,10 @@ class AdminDashboardController extends Controller
                         ->where('verification_status', 'VERIFIED')
                         ->count(),
                     'total_vendors' => DB::table('vendors')->whereNull('deleted_at')->count(),
+                    'pending_vendors' => DB::table('vendors')
+                        ->whereNull('deleted_at')
+                        ->whereIn('status', ['PENDING', 'UNDER_REVIEW', 'VISIT_SCHEDULED'])
+                        ->count(),
                     'verified_vendors' => DB::table('vendors')->whereNull('deleted_at')->where('status', 'VERIFIED')->count(),
                     'total_parts' => DB::table('parts')->whereNull('deleted_at')->count(),
                     'active_parts' => DB::table('parts')->whereNull('deleted_at')->where('is_active', true)->count(),
@@ -122,7 +126,8 @@ class AdminDashboardController extends Controller
                         ->count(),
                     'completed_orders' => DB::table('orders')
                         ->whereNull('deleted_at')
-                        ->where('status', 'COMPLETED')
+                        ->whereIn('status', ['DELIVERED', 'COMPLETED'])
+                        ->where('payment_status', 'SUCCESS')
                         ->count(),
                     'pending_payments' => DB::table('payments')
                         ->whereIn('status', ['SUBMITTED', 'UNDER_VERIFICATION'])
@@ -146,6 +151,9 @@ class AdminDashboardController extends Controller
                     'delivered_orders' => DB::table('orders')
                         ->whereNull('deleted_at')
                         ->where('status', 'DELIVERED')
+                        ->where(function ($q) {
+                            $q->whereNull('payment_status')->orWhere('payment_status', '!=', 'SUCCESS');
+                        })
                         ->count(),
                     'open_disputes' => DB::table('disputes')
                         ->whereNull('deleted_at')

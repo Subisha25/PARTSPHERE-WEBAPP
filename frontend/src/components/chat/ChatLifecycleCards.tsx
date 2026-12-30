@@ -75,13 +75,31 @@ interface LiveOrder {
   invoices?: Array<{ id: number; invoice_number: string; gst_applicable?: boolean; payment_status?: string; grand_total?: string | number }>;
 }
 
-async function downloadInvoicePdf(invoiceId: number, fallbackName = 'invoice') {
+function parseFilenameFromHeader(disposition: unknown): string | null {
+  if (typeof disposition !== 'string') return null;
+  const utfMatch = disposition.match(/filename\*=UTF-8''([^;]+)/i);
+  if (utfMatch?.[1]) {
+    try {
+      return decodeURIComponent(utfMatch[1].replace(/["']/g, '').trim());
+    } catch {
+      // fall through
+    }
+  }
+  const plainMatch = disposition.match(/filename="?([^";]+)"?/i);
+  return plainMatch?.[1]?.trim() || null;
+}
+
+async function downloadInvoicePdf(invoiceId: number, fallbackOrderNumber = 'VRepair-Invoice') {
   const res = await api.get<Blob>(`/invoices/${invoiceId}/pdf?download=1`, { responseType: 'blob' });
+  const headerName = parseFilenameFromHeader(res.headers?.['content-disposition']);
+  const safeFallback = fallbackOrderNumber.replace(/[^A-Za-z0-9._-]+/g, '-') || 'VRepair-Invoice';
   const url = URL.createObjectURL(res.data);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${fallbackName}.pdf`;
+  a.download = headerName || `${safeFallback}.pdf`;
+  document.body.appendChild(a);
   a.click();
+  a.remove();
   URL.revokeObjectURL(url);
 }
 
@@ -470,7 +488,7 @@ export function ChatOrderCard({
         {inv && (
           <button
             type="button"
-            onClick={() => void downloadInvoicePdf(inv.id, inv.invoice_number)}
+            onClick={() => void downloadInvoicePdf(inv.id, order.order_number)}
             className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#102A35] hover:text-[#147D72] cursor-pointer"
           >
             <FileDown className="h-3 w-3" /> Invoice PDF
@@ -481,23 +499,25 @@ export function ChatOrderCard({
   );
 }
 
-export function ChatInvoiceCard({ id }: { id: number }) {
+export function ChatInvoiceCard({ id, orderNumber }: { id: number; orderNumber?: string | null }) {
   const [busy, setBusy] = useState(false);
 
   const handleDownload = async () => {
     setBusy(true);
     try {
-      await downloadInvoicePdf(id, `vrepair-invoice-${id}`);
+      await downloadInvoicePdf(id, orderNumber || 'VRepair-Invoice');
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div className="mt-1.5 rounded-xl border border-[#147D72]/40 bg-[#E8F4F2]/70 p-2.5 text-[#102A35] flex items-center justify-between gap-2">
-      <div className="text-[11px]">
-        <p className="font-bold">Final Invoice Ready</p>
-        <p className="text-[10px] text-[#5A6B7C]">Authorized PDF document</p>
+    <div className="mt-1.5 rounded-xl border border-[#147D72]/40 bg-[#E8F4F2]/70 p-2.5 text-[#102A35] flex flex-wrap items-center justify-between gap-2">
+      <div className="text-[11px] min-w-0">
+        <p className="font-bold">Invoice for Your Order</p>
+        {orderNumber && (
+          <p className="font-mono text-[10.5px] font-semibold text-[#147D72] truncate">{orderNumber}</p>
+        )}
       </div>
       <button
         type="button"
@@ -506,7 +526,7 @@ export function ChatInvoiceCard({ id }: { id: number }) {
         className="inline-flex items-center gap-1 rounded-lg bg-[#102A35] hover:bg-[#147D72] text-white px-2.5 py-1.5 text-[10.5px] font-semibold cursor-pointer shrink-0 disabled:opacity-50"
       >
         {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <FileDown className="h-3.5 w-3.5" />}
-        Download PDF
+        Download Invoice PDF
       </button>
     </div>
   );

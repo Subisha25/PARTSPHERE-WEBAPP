@@ -68,7 +68,9 @@ function pickSupportedAudioMime(): string {
     'audio/webm',
     'audio/ogg;codecs=opus',
     'audio/ogg',
+    'audio/mp4;codecs=mp4a.40.2',
     'audio/mp4',
+    'audio/aac',
   ];
   for (const mime of candidates) {
     try {
@@ -78,6 +80,16 @@ function pickSupportedAudioMime(): string {
     }
   }
   return '';
+}
+
+function isInsecureContext(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (typeof window.isSecureContext === 'boolean') {
+    return !window.isSecureContext;
+  }
+  const { protocol, hostname } = window.location;
+  const isLoopback = hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]';
+  return protocol !== 'https:' && !isLoopback;
 }
 
 function extForMime(mime: string): string {
@@ -132,6 +144,7 @@ export function VoiceRecorder({
   const [levels, setLevels] = useState<number[]>(() => Array(BAR_COUNT).fill(0.1));
   const [localError, setLocalError] = useState<string | null>(null);
   const [sttStatus, setSttStatus] = useState<string | null>(null);
+  const insecureOrigin = isInsecureContext();
 
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -295,7 +308,7 @@ export function VoiceRecorder({
         setSttStatus('Browser speech recognition permission blocked. Audio recording continues normally.');
       } else if (code === 'audio-capture') {
         recogFatalRef.current = true;
-        reportError('No microphone device found. Check Windows Sound input settings.');
+        reportError('No microphone device was detected on this device. Connect or enable a microphone and try again.');
       } else if (code === 'network') {
         setSttStatus('Network issue during live transcription. Audio recording continues.');
       }
@@ -354,6 +367,11 @@ export function VoiceRecorder({
     peakLevelRef.current = 0;
     cancelledRef.current = false;
 
+    if (isInsecureContext()) {
+      reportError('Secure HTTPS connection is required for microphone recording.');
+      return;
+    }
+
     if (
       typeof navigator === 'undefined' ||
       !navigator.mediaDevices?.getUserMedia ||
@@ -376,11 +394,11 @@ export function VoiceRecorder({
       const audioTrack = stream.getAudioTracks()[0];
       if (!audioTrack || audioTrack.readyState !== 'live') {
         cleanupStreams();
-        reportError('No live microphone audio track returned. Check Windows Sound input settings.');
+        reportError('No live microphone audio track returned. Check device microphone settings and try again.');
         return;
       }
       if (audioTrack.muted) {
-        setSttStatus('Warning: Laptop microphone appears muted in Windows Sound → Input.');
+        setSttStatus('Warning: Microphone appears muted in device sound settings.');
       }
 
       chunksRef.current = [];
@@ -475,9 +493,13 @@ export function VoiceRecorder({
     } catch (err) {
       const domErr = err as { name?: string };
       if (domErr?.name === 'NotAllowedError' || domErr?.name === 'PermissionDeniedError') {
-        reportError('Microphone permission denied. Allow microphone access in browser settings.');
+        reportError('Microphone permission denied. Please allow microphone access in your browser site settings and try again.');
       } else if (domErr?.name === 'NotFoundError' || domErr?.name === 'DevicesNotFoundError') {
-        reportError('No microphone device found on this computer.');
+        reportError('No microphone device was detected on this device. Connect or enable a microphone and try again.');
+      } else if (domErr?.name === 'NotReadableError' || domErr?.name === 'TrackStartError') {
+        reportError('Microphone is currently in use by another app or blocked by device privacy settings.');
+      } else if (domErr?.name === 'SecurityError') {
+        reportError('Secure HTTPS connection is required for microphone recording.');
       } else {
         reportError('Could not start microphone. Please retry.');
       }
@@ -691,6 +713,11 @@ export function VoiceRecorder({
         </div>
       )}
 
+      {insecureOrigin && !localError && (
+        <p className="text-[11px] text-[#8A611C] bg-[#FBF6EC] border border-[#D9B77E]/60 rounded-lg px-2.5 py-1.5 font-medium">
+          Secure HTTPS connection is required for microphone recording. Open this app via HTTPS (e.g., https://192.168.1.8:5173) or localhost.
+        </p>
+      )}
       {sttStatus && <p className="text-[11px] text-[var(--color-secondary)] font-medium">{sttStatus}</p>}
       {localError && <p className="text-[11px] text-[#B42318] font-medium">{localError}</p>}
     </div>

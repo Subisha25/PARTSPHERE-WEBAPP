@@ -356,9 +356,18 @@ class TechnicianRequestController extends Controller
         abort_unless($item->parts_request_id === $partsRequest->id, 404);
 
         $request->validate([
-            'photo_type' => ['required', 'string', 'in:damaged_part,part_label,reference_image'],
-            'file' => ['required', 'file', 'max:5120', 'mimes:jpg,jpeg,png,webp'],
+            'photo_type' => ['nullable', 'string', 'max:50'],
+            'file' => ['required', 'file', 'max:10240', 'mimes:jpg,jpeg,png,webp,gif'],
+        ], [
+            'file.required' => 'Please upload a reference image.',
+            'file.mimes' => 'Only supported image formats (JPG, JPEG, PNG, WEBP, GIF) are allowed.',
+            'file.max' => 'Image file size must be 10 MB or smaller.',
         ]);
+
+        $photoType = strtolower(trim((string) ($request->input('photo_type') ?: 'reference')));
+        if ($photoType === '') {
+            $photoType = 'reference';
+        }
 
         try {
             $stored = $this->mediaService->store($request->file('file'), "requests/{$partsRequest->id}", 'image');
@@ -369,7 +378,7 @@ class TechnicianRequestController extends Controller
         $photos = $item->photos ?? [];
         $photos[] = [
             'id' => Str::uuid()->toString(),
-            'photo_type' => $request->input('photo_type'),
+            'photo_type' => $photoType,
             'file_path' => $stored['file_path'],
             'original_name' => $stored['original_name'],
             'mime_type' => $stored['mime_type'],

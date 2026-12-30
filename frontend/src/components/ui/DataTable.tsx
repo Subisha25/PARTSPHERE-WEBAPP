@@ -52,7 +52,7 @@ export function DataTable<T>({
   const showToolbar = Boolean(onSearchChange || filters || actions);
 
   return (
-    <div className="bg-[var(--color-card-bg)] border border-[var(--color-border)] rounded-xl shadow-[var(--shadow-xs)] overflow-hidden">
+    <div className="w-full max-w-full bg-[var(--color-card-bg)] border border-[var(--color-border)] rounded-xl shadow-[var(--shadow-xs)] overflow-hidden">
       {showToolbar && (
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 px-4 py-3 border-b border-[var(--color-divider)] bg-[var(--color-table-header-bg)]/50">
           <div className="flex flex-wrap items-center gap-2.5 flex-1">
@@ -70,11 +70,11 @@ export function DataTable<T>({
             )}
             {filters}
           </div>
-          {actions && <div className="flex items-center gap-2 shrink-0">{actions}</div>}
+          {actions && <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}
         </div>
       )}
 
-      <div className="overflow-x-auto">
+      <div className="w-full max-w-full overflow-x-auto">
         <table className="w-full border-collapse text-left">
           <thead>
             <tr className="border-b border-[var(--color-divider)] bg-[var(--color-table-header-bg)]">

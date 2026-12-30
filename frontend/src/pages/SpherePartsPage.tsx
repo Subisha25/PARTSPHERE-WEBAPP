@@ -274,9 +274,6 @@ export function SpherePartsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search, stockTab, page]);
 
-  const selectedCategoryNode = categoryTree.find((c) => c.name.toLowerCase() === form.category_name.trim().toLowerCase());
-  const subcategoryOptions = (selectedCategoryNode?.subcategories ?? []).map((s) => ({ value: s.name, label: s.name }));
-
   const handleCreateCategory = async (name: string) => {
     try {
       await api.post('/admin/categories-main', { name });
@@ -285,21 +282,6 @@ export function SpherePartsPage() {
       showToast('success', 'Category Added', name);
     } catch (err) {
       setError(extractApiError(err, 'Could not add category.'));
-    }
-  };
-
-  const handleCreateSubcategory = async (name: string) => {
-    if (!selectedCategoryNode) {
-      setForm((prev) => ({ ...prev, subcategory_name: name }));
-      return;
-    }
-    try {
-      await api.post('/admin/subcategories', { parent_id: selectedCategoryNode.id, name });
-      await loadRefs();
-      setForm((prev) => ({ ...prev, subcategory_name: name }));
-      showToast('success', 'Subcategory Added', name);
-    } catch (err) {
-      setError(extractApiError(err, 'Could not add subcategory.'));
     }
   };
 
@@ -347,7 +329,6 @@ export function SpherePartsPage() {
     const errs: Record<string, string> = {};
     if (form.name.trim().length < 2) errs.name = 'Part name is required.';
     if (!form.category_name.trim()) errs.category_name = 'Category is required.';
-    if (!form.subcategory_name.trim()) errs.subcategory_name = 'Subcategory is required.';
     if (form.part_source === 'SUPPLIER_STOCK' && !form.vendor_id) errs.vendor_id = 'Select a verified supplier.';
     if (form.selling_price === '' || Number.isNaN(Number(form.selling_price)) || Number(form.selling_price) < 0) {
       errs.selling_price = 'Enter a valid non-negative selling price.';
@@ -686,11 +667,10 @@ export function SpherePartsPage() {
     },
     {
       key: 'cat',
-      header: 'Category / Subcategory',
+      header: 'Category',
       render: (r) => (
         <div className="text-xs">
           <p className="font-medium text-[#102A35]">{r.category_name}</p>
-          <p className="text-[#8292A1]">{r.subcategory_name || '—'}</p>
         </div>
       ),
     },
@@ -764,7 +744,7 @@ export function SpherePartsPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-xl font-bold text-[#102A35] flex items-center gap-2"><Wrench className="h-5 w-5 text-[#147D72]" />VRepair Parts</h1>
-            <p className="text-xs text-[#5A6B7C] mt-0.5">Simple universal parts catalogue with Category → Subcategory, Our Stock &amp; Supplier Stock, and Excel Bulk Import.</p>
+            <p className="text-xs text-[#5A6B7C] mt-0.5">Simple universal parts catalogue with Category → Part, Our Stock &amp; Supplier Stock, and Excel Bulk Import.</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={openBulkImgModal} leftIcon={<ImagePlus className="h-3.5 w-3.5 text-[#147D72]" />}>Bulk Image Upload</Button>
@@ -804,7 +784,7 @@ export function SpherePartsPage() {
           loading={loading}
           searchValue={search}
           onSearchChange={(val) => { setSearch(val); setPage(1); }}
-          searchPlaceholder="Search part name, category, subcategory, brand, part number..."
+          searchPlaceholder="Search part name, category, brand, part number..."
           emptyTitle={stockTab === 'OUT_OF_STOCK' ? 'No out-of-stock parts' : 'No parts found'}
         />
 
@@ -823,7 +803,7 @@ export function SpherePartsPage() {
       <Modal open={formOpen} onClose={() => { clearPendingImages(); setFormOpen(false); }} title={editing ? `Edit Part: ${editing.name}` : 'Add Part'} size="xl"
         footer={<><Button variant="outline" onClick={() => { clearPendingImages(); setFormOpen(false); }}>Cancel</Button><Button variant="secondary" isLoading={saving} onClick={handleSave}>{editing ? 'Save Changes' : 'Save Part'}</Button></>}>
         <div className="space-y-4">
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          <div className="grid sm:grid-cols-2 gap-3.5">
             <Input label="Part Name" required value={form.name} error={formErrors.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
             <SearchableSelect
               label="Category"
@@ -836,19 +816,6 @@ export function SpherePartsPage() {
               customActionLabel="Create category"
               onCreateCustom={handleCreateCategory}
               onChange={(val) => setForm({ ...form, category_name: val, subcategory_name: '' })}
-            />
-            <SearchableSelect
-              label="Subcategory"
-              required
-              placeholder={form.category_name ? 'Select or add subcategory...' : 'Select category first'}
-              value={form.subcategory_name}
-              error={formErrors.subcategory_name}
-              disabled={!form.category_name}
-              options={subcategoryOptions}
-              allowCustom
-              customActionLabel="Create subcategory"
-              onCreateCustom={handleCreateSubcategory}
-              onChange={(val) => setForm({ ...form, subcategory_name: val })}
             />
           </div>
 
@@ -957,7 +924,7 @@ export function SpherePartsPage() {
       </Modal>
 
       {/* Excel Bulk Import Modal */}
-      <Modal open={importOpen} onClose={() => setImportOpen(false)} title="Excel Bulk Import — Parts, Categories & Subcategories" size="xl"
+      <Modal open={importOpen} onClose={() => setImportOpen(false)} title="Excel Bulk Import — Parts & Categories" size="xl"
         footer={
           importPreview ? (
             <>
@@ -976,7 +943,7 @@ export function SpherePartsPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2EAE6] bg-[#F4F7F5]/60 p-4">
             <div className="text-xs text-[#243447] space-y-1">
               <p className="font-semibold text-[#102A35]">Step 1: Download the official Excel template</p>
-              <p className="text-[#5A6B7C]">Fill categories, subcategories, part source (<code>OUR_STOCK</code> or <code>SUPPLIER_STOCK</code>), supplier ID, quantities, prices, and optional image URLs.</p>
+              <p className="text-[#5A6B7C]">Fill categories, part source (<code>OUR_STOCK</code> or <code>SUPPLIER_STOCK</code>), supplier ID, quantities, prices, and optional image URLs.</p>
             </div>
             <Button variant="outline" size="sm" onClick={() => void downloadTemplate()} leftIcon={<Download className="h-3.5 w-3.5" />}>Download Template (.xlsx)</Button>
           </div>
@@ -1016,7 +983,7 @@ export function SpherePartsPage() {
                     <tr>
                       <th className="px-3 py-2 text-left">Row</th>
                       <th className="px-3 py-2 text-left">Part Name</th>
-                      <th className="px-3 py-2 text-left">Category / Sub</th>
+                      <th className="px-3 py-2 text-left">Category</th>
                       <th className="px-3 py-2 text-left">Source</th>
                       <th className="px-3 py-2 text-right">Qty / Price</th>
                       <th className="px-3 py-2 text-left">Validation</th>
@@ -1027,7 +994,7 @@ export function SpherePartsPage() {
                       <tr key={r.row_number} className={r.is_valid ? 'bg-white' : 'bg-[#FEF3F2]/70'}>
                         <td className="px-3 py-2 font-mono">{r.row_number}</td>
                         <td className="px-3 py-2 font-medium text-[#102A35]">{r.part_name || '—'}</td>
-                        <td className="px-3 py-2">{r.category} / {r.subcategory}</td>
+                        <td className="px-3 py-2">{r.category}</td>
                         <td className="px-3 py-2">{r.part_source}{r.supplier_id ? ` (${r.supplier_id})` : ''}</td>
                         <td className="px-3 py-2 text-right font-mono">{r.quantity} / ₹{r.selling_price}</td>
                         <td className="px-3 py-2">
@@ -1053,7 +1020,6 @@ export function SpherePartsPage() {
             <div className="grid sm:grid-cols-2 gap-2">
               {[
                 ['Category', viewPart.category_name],
-                ['Subcategory', viewPart.subcategory_name || '—'],
                 ['Source', viewPart.part_source === 'SUPPLIER_STOCK' ? `Supplier Stock (${viewPart.supplier?.shop_name ?? ''})` : 'Our Stock'],
                 ['Condition', formatStatusLabel(viewPart.condition_type)],
                 ['Available Stock', `${viewPart.available_stock} ${viewPart.unit} (${viewPart.stock_status.replace(/_/g, ' ')})`],

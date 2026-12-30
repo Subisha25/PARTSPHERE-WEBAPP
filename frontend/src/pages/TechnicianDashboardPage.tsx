@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import {
   CheckCircle2,
   ClipboardList,
-  CreditCard,
+  ClipboardPlus,
   FileText,
-  Mic,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
@@ -16,7 +15,7 @@ import { api } from '../lib/api';
 import { extractApiError, formatDateTime, formatNumber } from '../lib/utils';
 import type { ApiResponse, TechnicianDashboardData } from '../types';
 import { AppLayout } from '../components/layout/AppLayout';
-import { TamilVoiceAssistant } from '../components/technician/TamilVoiceAssistant';
+import { PartRequestWizard } from '../components/technician/PartRequestWizard';
 import {
   Alert,
   Button,
@@ -28,10 +27,8 @@ import {
 } from '../components/ui';
 
 export function TechnicianDashboardPage() {
-  const navigate = useNavigate();
   const [data, setData] = useState<TechnicianDashboardData | null>(null);
-  const [categories, setCategories] = useState<string[]>(['Air Conditioners', 'Washing Machines', 'Refrigerators']);
-  const [voiceOpen, setVoiceOpen] = useState(false);
+  const [wizardOpen, setWizardOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -39,13 +36,8 @@ export function TechnicianDashboardPage() {
     setLoading(true);
     setError(null);
     try {
-      const [response, treeRes] = await Promise.all([
-        api.get<ApiResponse<TechnicianDashboardData>>('/technician/dashboard'),
-        api.get<ApiResponse<Array<{ name: string }>>>('/categories/tree'),
-      ]);
+      const response = await api.get<ApiResponse<TechnicianDashboardData>>('/technician/dashboard');
       setData(response.data.data);
-      const catNames = (treeRes.data.data ?? []).map((c) => c.name);
-      if (catNames.length > 0) setCategories(catNames);
     } catch (err) {
       setError(extractApiError(err, 'Failed to load technician dashboard.'));
     } finally {
@@ -60,19 +52,65 @@ export function TechnicianDashboardPage() {
   const verificationStatus = data?.verification_status ?? 'PENDING';
   const isVerified = data?.can_request_parts === true;
 
+  // 6 mutually exclusive, accurately filtered KPI cards (separate Payment Pending/Paid removed from Technician dashboard per spec)
   const stats = [
-    { label: 'Pending Requests', value: data?.counts.parts_requests ?? 0, icon: ClipboardList, to: '/technician/parts-requests' },
-    { label: 'Active Quotations', value: data?.counts.active_quotations ?? 0, icon: FileText, to: '/technician/quotations' },
-    { label: 'Confirmed Orders', value: data?.counts.active_orders ?? 0, icon: ShoppingCart, to: '/technician/orders' },
-    { label: 'Shipped Orders', value: data?.counts.dispatched_orders ?? 0, icon: Truck, to: '/technician/orders' },
-    { label: 'Delivered Orders', value: data?.counts.delivered_orders ?? 0, icon: CheckCircle2, to: '/technician/orders' },
-    { label: 'Awaiting Payment', value: data?.counts.pending_payments ?? 0, icon: CreditCard, to: '/technician/orders' },
-    { label: 'Completed Orders', value: data?.counts.completed_orders ?? 0, icon: ShieldCheck, to: '/technician/orders' },
+    { label: 'Pending Requests', value: data?.counts.parts_requests ?? 0, icon: ClipboardList, to: '/technician/parts-requests?tab=pending' },
+    { label: 'Active Quotations', value: data?.counts.active_quotations ?? 0, icon: FileText, to: '/technician/quotations?tab=active' },
+    { label: 'Confirmed Orders', value: data?.counts.active_orders ?? 0, icon: ShoppingCart, to: '/technician/orders?tab=confirmed' },
+    { label: 'Shipped Orders', value: data?.counts.dispatched_orders ?? 0, icon: Truck, to: '/technician/orders?tab=shipped' },
+    { label: 'Delivered Orders', value: data?.counts.delivered_orders ?? 0, icon: CheckCircle2, to: '/technician/orders?tab=delivered' },
+    { label: 'Completed Orders', value: data?.counts.completed_orders ?? 0, icon: ShieldCheck, to: '/technician/orders?tab=completed' },
   ];
 
   return (
     <AppLayout>
-      <div className="space-y-6 animate-fade-in">
+      {/* MOBILE HOME (< 768px): Simplified 2-column KPI grid + Part Request button */}
+      <div className="md:hidden space-y-3 animate-fade-in">
+        {error && <Alert variant="danger">{error}</Alert>}
+        {!isVerified && (
+          <Alert variant="warning" title="Verification Pending">
+            Status: <strong>{verificationStatus.replace(/_/g, ' ')}</strong>
+          </Alert>
+        )}
+        <div className="grid grid-cols-2 gap-3">
+          {stats.map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link key={item.label} to={item.to} className="block focus:outline-none">
+                <Card className="h-full active:scale-[0.98] transition-transform">
+                  <CardContent className="p-3.5 flex flex-col justify-between gap-2.5 h-full">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="h-9 w-9 rounded-xl bg-[#E8F4F2] text-[#147D72] flex items-center justify-center shrink-0">
+                        <Icon className="h-4.5 w-4.5" />
+                      </div>
+                      <span className="text-2xl font-bold text-[#102A35] font-display tabular-nums">
+                        {formatNumber(item.value)}
+                      </span>
+                    </div>
+                    <p className="text-[11.5px] font-semibold text-[#243447] leading-tight">
+                      {item.label}
+                    </p>
+                  </CardContent>
+                </Card>
+              </Link>
+            );
+          })}
+        </div>
+
+        {isVerified && (
+          <Button
+            variant="secondary"
+            className="w-full"
+            onClick={() => setWizardOpen(true)}
+            leftIcon={<ClipboardPlus className="h-4 w-4" />}
+          >
+            New Part Request
+          </Button>
+        )}
+      </div>
+
+      {/* DESKTOP & TABLET (>= 768px) */}
+      <div className="hidden md:block space-y-6 animate-fade-in">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <h1 className="text-xl font-bold text-[var(--color-heading)]">Technician Workspace</h1>
@@ -108,61 +146,27 @@ export function TechnicianDashboardPage() {
             </div>
           </Alert>
         ) : (
-          /* Prominent Tamil-First Dual Request Options */
           <Card className="border-[var(--color-secondary)]/35 overflow-hidden">
-            <div className="bg-gradient-to-r from-[var(--color-primary)] to-[var(--color-secondary)] px-5 py-4 text-white">
-              <h2 className="text-lg font-bold">எப்படி Spare Part வேண்டும்?</h2>
-              <p className="text-xs text-white/85 mt-0.5">
-                உங்களுக்கு எளிதான முறையைத் தேர்ந்தெடுக்கவும் — தமிழில் பேசி அல்லது எளிய படிவத்தில் ஆர்டர் செய்யலாம்.
-              </p>
+            <div className="bg-gradient-to-r from-[var(--color-primary)] to-[var(--color-secondary)] px-5 py-4 text-white flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold">Need a Spare Part?</h2>
+                <p className="text-xs text-white/85 mt-0.5">
+                  Start the guided Part Request workflow: pick a category, select a catalogue or custom part, then submit by Form or Voice.
+                </p>
+              </div>
+              <Button
+                variant="outline"
+                className="bg-white text-[#102A35] border-white hover:bg-[#E8F4F2]"
+                onClick={() => setWizardOpen(true)}
+                leftIcon={<ClipboardPlus className="h-4 w-4 text-[#147D72]" />}
+              >
+                Part Request
+              </Button>
             </div>
-            <CardContent className="p-5 grid sm:grid-cols-2 gap-4">
-              <button
-                type="button"
-                onClick={() => setVoiceOpen(true)}
-                className="group flex items-center gap-4 rounded-2xl border-2 border-[var(--color-secondary)]/45 bg-[var(--color-accent-soft)]/60 hover:bg-[var(--color-accent-soft)] p-5 text-left transition-all cursor-pointer"
-              >
-                <div className="h-14 w-14 rounded-2xl bg-[var(--color-secondary)] text-white flex items-center justify-center shrink-0 shadow-md group-hover:scale-105 transition-transform">
-                  <Mic className="h-7 w-7" />
-                </div>
-                <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-secondary)]">
-                    Tamil Voice Request
-                  </span>
-                  <div className="text-base font-bold text-[var(--color-heading)] mt-0.5">
-                    பேசி Spare Part ஆர்டர் செய்யுங்கள்
-                  </div>
-                  <p className="text-xs text-[var(--color-text-muted)] mt-1">
-                    மைக் அழுத்தி தமிழில் பேசி, படங்கள் சேர்த்து ஒரே கிளிக்கில் Request அனுப்பலாம்.
-                  </p>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => navigate('/technician/parts-requests')}
-                className="group flex items-center gap-4 rounded-2xl border-2 border-[var(--color-border-strong)] bg-white hover:border-[var(--color-primary)]/50 p-5 text-left transition-all cursor-pointer"
-              >
-                <div className="h-14 w-14 rounded-2xl bg-[var(--color-primary)] text-white flex items-center justify-center shrink-0 shadow-md group-hover:scale-105 transition-transform">
-                  <ClipboardList className="h-7 w-7" />
-                </div>
-                <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-text-muted)]">
-                    Simple Form
-                  </span>
-                  <div className="text-base font-bold text-[var(--color-heading)] mt-0.5">
-                    படிவம் மூலம் ஆர்டர் செய்யுங்கள்
-                  </div>
-                  <p className="text-xs text-[var(--color-text-muted)] mt-1">
-                    Part Name, Brand, Quantity &amp; படம் மட்டும் போட்டு உடனே Request செய்யலாம்.
-                  </p>
-                </div>
-              </button>
-            </CardContent>
           </Card>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
           {stats.map((item) => {
             const Icon = item.icon;
             return (
@@ -216,10 +220,9 @@ export function TechnicianDashboardPage() {
         </Card>
       </div>
 
-      <TamilVoiceAssistant
-        open={voiceOpen}
-        onClose={() => setVoiceOpen(false)}
-        categories={categories}
+      <PartRequestWizard
+        open={wizardOpen}
+        onClose={() => setWizardOpen(false)}
         onSubmitted={() => {
           void loadData();
         }}

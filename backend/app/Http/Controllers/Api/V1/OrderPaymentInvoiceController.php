@@ -67,13 +67,15 @@ class OrderPaymentInvoiceController extends Controller
         } elseif ($tab === 'shipped') {
             $baseQuery->whereIn('status', ['SHIPPED', 'DISPATCHED']);
         } elseif ($tab === 'delivered') {
-            $baseQuery->where('status', 'DELIVERED');
+            $baseQuery->where('status', 'DELIVERED')
+                ->where(fn ($q) => $q->whereNull('payment_status')->orWhere('payment_status', '!=', 'SUCCESS'));
         } elseif ($tab === 'payment_pending') {
             $baseQuery->where('payment_status', 'PENDING')->whereNotIn('status', ['CANCELLED']);
         } elseif ($tab === 'paid') {
             $baseQuery->where('payment_status', 'SUCCESS');
         } elseif ($tab === 'completed') {
-            $baseQuery->where('status', 'COMPLETED');
+            $baseQuery->whereIn('status', ['DELIVERED', 'COMPLETED'])
+                ->where('payment_status', 'SUCCESS');
         } elseif ($request->filled('status')) {
             $baseQuery->where('status', $request->query('status'));
         }
@@ -82,10 +84,10 @@ class OrderPaymentInvoiceController extends Controller
             'all' => Order::query()->count(),
             'confirmed' => Order::query()->whereIn('status', ['CONFIRMED', 'PAYMENT_PENDING', 'PACKING', 'READY_FOR_DISPATCH', 'PAYMENT_VERIFIED'])->count(),
             'shipped' => Order::query()->whereIn('status', ['SHIPPED', 'DISPATCHED'])->count(),
-            'delivered' => Order::query()->where('status', 'DELIVERED')->count(),
+            'delivered' => Order::query()->where('status', 'DELIVERED')->where(fn ($q) => $q->whereNull('payment_status')->orWhere('payment_status', '!=', 'SUCCESS'))->count(),
             'payment_pending' => Order::query()->where('payment_status', 'PENDING')->whereNotIn('status', ['CANCELLED'])->count(),
             'paid' => Order::query()->where('payment_status', 'SUCCESS')->count(),
-            'completed' => Order::query()->where('status', 'COMPLETED')->count(),
+            'completed' => Order::query()->whereIn('status', ['DELIVERED', 'COMPLETED'])->where('payment_status', 'SUCCESS')->count(),
         ];
 
         $paginator = $baseQuery->paginate($perPage);
@@ -240,7 +242,9 @@ class OrderPaymentInvoiceController extends Controller
     public function technicianOrders(Request $request): JsonResponse
     {
         $profile = $request->user()->technicianProfile;
-        $rows = Order::query()
+        $tab = strtolower(trim((string) $request->query('tab', 'all')));
+
+        $query = Order::query()
             ->with([
                 'items.part:id,name,category_name,subcategory_name,part_number',
                 'payments',
@@ -251,10 +255,37 @@ class OrderPaymentInvoiceController extends Controller
                 'disputes',
             ])
             ->where('technician_profile_id', $profile->id)
-            ->latest('id')
-            ->get();
+            ->latest('id');
 
-        return response()->json(['success' => true, 'message' => 'Your orders retrieved.', 'data' => $rows]);
+        if ($tab === 'confirmed') {
+            $query->whereIn('status', ['CONFIRMED', 'PAYMENT_PENDING', 'PACKING', 'READY_FOR_DISPATCH', 'PAYMENT_VERIFIED']);
+        } elseif ($tab === 'shipped') {
+            $query->whereIn('status', ['SHIPPED', 'DISPATCHED']);
+        } elseif ($tab === 'delivered') {
+            $query->where('status', 'DELIVERED')
+                ->where(fn ($q) => $q->whereNull('payment_status')->orWhere('payment_status', '!=', 'SUCCESS'));
+        } elseif ($tab === 'completed') {
+            $query->whereIn('status', ['DELIVERED', 'COMPLETED'])
+                ->where('payment_status', 'SUCCESS');
+        }
+
+        $base = Order::query()->where('technician_profile_id', $profile->id);
+        $counts = [
+            'all' => (clone $base)->count(),
+            'confirmed' => (clone $base)->whereIn('status', ['CONFIRMED', 'PAYMENT_PENDING', 'PACKING', 'READY_FOR_DISPATCH', 'PAYMENT_VERIFIED'])->count(),
+            'shipped' => (clone $base)->whereIn('status', ['SHIPPED', 'DISPATCHED'])->count(),
+            'delivered' => (clone $base)->where('status', 'DELIVERED')->where(fn ($q) => $q->whereNull('payment_status')->orWhere('payment_status', '!=', 'SUCCESS'))->count(),
+            'completed' => (clone $base)->whereIn('status', ['DELIVERED', 'COMPLETED'])->where('payment_status', 'SUCCESS')->count(),
+        ];
+
+        $rows = $query->get();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Your orders retrieved.',
+            'data' => $rows,
+            'meta' => ['counts' => $counts],
+        ]);
     }
 
     /**
@@ -272,11 +303,15 @@ class OrderPaymentInvoiceController extends Controller
 
         $result = DB::transaction(function () use ($order, $request) {
             $locked = Order::query()->with('technicianProfile.user')->whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $autoComplete = in_array($locked->status, ['DELIVERED', 'COMPLETED'], true);
             $locked->forceFill([
                 'payment_status' => 'SUCCESS',
                 'payment_confirmed_at' => now(),
                 'payment_verified_at' => $locked->payment_verified_at ?? now(),
                 'payment_confirmed_by' => $request->user()->id,
+                'status' => $autoComplete ? 'COMPLETED' : $locked->status,
+                'completed_at' => $autoComplete ? ($locked->completed_at ?? now()) : $locked->completed_at,
+                'completed_by' => $autoComplete ? ($locked->completed_by ?? $request->user()->id) : $locked->completed_by,
             ])->save();
 
             $fresh = $locked->fresh(['shipment']);
@@ -284,15 +319,14 @@ class OrderPaymentInvoiceController extends Controller
             $invoice = $finalized['invoice'] ?? $this->invoiceService->syncOrderInvoiceIfExists($fresh);
             $techUserId = $locked->technicianProfile?->user_id;
 
-            AuditLogger::log('ORDER_PAYMENT_CONFIRMED', 'orders', "Payment confirmed SUCCESS for order {$locked->order_number}.", $request->user(), Order::class, $locked->id, null, $request);
+            AuditLogger::log('ORDER_PAYMENT_CONFIRMED', 'orders', "Payment confirmed SUCCESS for order {$locked->order_number}." . ($autoComplete ? ' Order auto-completed.' : ''), $request->user(), Order::class, $locked->id, null, $request);
             if ($techUserId) {
-                $isDelivered = in_array($locked->status, ['DELIVERED', 'COMPLETED'], true);
-                if ($isDelivered && $invoice) {
-                    NotificationService::notifyUser($techUserId, 'PAYMENT_VERIFIED', 'Payment Confirmed & Final Invoice Ready', "You paid for order {$locked->order_number} successfully. Your final invoice {$invoice->invoice_number} is ready.", 'success', "/technician/orders/{$locked->id}", sendEmail: false);
+                if ($autoComplete && $invoice) {
+                    NotificationService::notifyUser($techUserId, 'ORDER_COMPLETED', 'Payment Confirmed & Order Completed', "Order {$locked->order_number} is delivered and paid (SUCCESS). Status is now COMPLETED and final invoice {$invoice->invoice_number} is ready.", 'success', "/technician/orders/{$locked->id}", sendEmail: false);
                     $this->chatService->postPrivateOrderMessage(
                         $request->user(),
                         $techUserId,
-                        "You paid for this order successfully. Order {$locked->order_number} is delivered and your final invoice is ready. [[INVOICE:{$invoice->id}]]",
+                        "Your Order Has Been Delivered\n{$locked->order_number}\nYou paid for this order successfully. [[INVOICE:{$invoice->id}]]",
                     );
                 } else {
                     NotificationService::notifyUser($techUserId, 'PAYMENT_VERIFIED', 'Payment Confirmed', "Payment for order {$locked->order_number} has been confirmed as SUCCESS. Awaiting delivery confirmation.", 'success', "/technician/orders/{$locked->id}", sendEmail: false);
@@ -673,6 +707,11 @@ class OrderPaymentInvoiceController extends Controller
             $invoice->refresh();
         }
 
-        return $this->mediaService->stream($invoice->pdf_path, "{$invoice->invoice_number}.pdf", 'application/pdf', $request->boolean('download', true));
+        $invoice->loadMissing('order:id,order_number');
+        $rawOrderNo = trim((string) ($invoice->order?->order_number ?? ''));
+        $baseName = $rawOrderNo !== '' ? $rawOrderNo : (string) $invoice->invoice_number;
+        $safeBase = preg_replace('/[^A-Za-z0-9._-]+/', '-', $baseName) ?: 'VRepair-Invoice';
+
+        return $this->mediaService->stream($invoice->pdf_path, "{$safeBase}.pdf", 'application/pdf', $request->boolean('download', true));
     }
 }

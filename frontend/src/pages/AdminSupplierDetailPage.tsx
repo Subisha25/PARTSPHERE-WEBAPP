@@ -274,7 +274,7 @@ export function AdminSupplierDetailPage() {
                       filteredParts.map((p) => (
                         <tr key={p.id}>
                           <td className="px-4 py-2.5 font-semibold text-[#102A35]">{p.name}</td>
-                          <td className="px-4 py-2.5 text-[#5A6B7C]">{p.category_name}{p.subcategory_name ? ` / ${p.subcategory_name}` : ''}</td>
+                          <td className="px-4 py-2.5 text-[#5A6B7C]">{p.category_name}</td>
                           <td className="px-4 py-2.5 font-mono">{p.part_number || '—'}</td>
                           <td className="px-4 py-2.5 text-right font-mono">{p.available_stock} {p.unit}</td>
                           <td className="px-4 py-2.5 text-right font-mono">{p.sold_quantity}</td>

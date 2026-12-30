@@ -32,6 +32,7 @@ class AdminRequestAndQuotationController extends Controller
     {
         $status = trim((string) $request->query('status', ''));
         $queue = trim((string) $request->query('queue', ''));
+        $submissionMode = strtoupper(trim((string) $request->query('submission_mode', '')));
         $search = trim((string) $request->query('search', ''));
 
         $q = PartsRequest::query()
@@ -44,7 +45,13 @@ class AdminRequestAndQuotationController extends Controller
             ->withCount(['quotations', 'purchaseOrders'])
             ->latest('id');
 
-        if ($queue === 'pending') {
+        if (in_array($submissionMode, ['FORM', 'VOICE_AI'], true)) {
+            $q->where('submission_mode', $submissionMode);
+        } elseif ($queue === 'form') {
+            $q->where(fn ($sub) => $sub->where('submission_mode', 'FORM')->orWhereNull('submission_mode'));
+        } elseif ($queue === 'voice') {
+            $q->where('submission_mode', 'VOICE_AI');
+        } elseif ($queue === 'pending') {
             $q->whereIn('status', ['SUBMITTED', 'PENDING_QUOTATION', 'UNDER_REVIEW', 'NEED_MORE_INFO', 'SOURCING'])
                 ->whereDoesntHave('quotations', fn ($qq) => $qq->whereIn('status', ['SENT', 'REVISED', 'ACCEPTED']));
         } elseif ($queue === 'sent') {
@@ -69,6 +76,8 @@ class AdminRequestAndQuotationController extends Controller
 
         $counts = [
             'all' => PartsRequest::query()->count(),
+            'form' => PartsRequest::query()->where(fn ($sub) => $sub->where('submission_mode', 'FORM')->orWhereNull('submission_mode'))->count(),
+            'voice' => PartsRequest::query()->where('submission_mode', 'VOICE_AI')->count(),
             'pending' => PartsRequest::query()
                 ->whereIn('status', ['SUBMITTED', 'PENDING_QUOTATION', 'UNDER_REVIEW', 'NEED_MORE_INFO', 'SOURCING'])
                 ->whereDoesntHave('quotations', fn ($qq) => $qq->whereIn('status', ['SENT', 'REVISED', 'ACCEPTED']))

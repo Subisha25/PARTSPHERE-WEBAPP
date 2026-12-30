@@ -54,11 +54,15 @@ class TechnicianDashboardController extends Controller
                     ->where('technician_profile_id', $profile->id)
                     ->whereNull('deleted_at')
                     ->where('status', 'DELIVERED')
+                    ->where(function ($q) {
+                        $q->whereNull('payment_status')->orWhere('payment_status', '!=', 'SUCCESS');
+                    })
                     ->count(),
                 'completed_orders' => DB::table('orders')
                     ->where('technician_profile_id', $profile->id)
                     ->whereNull('deleted_at')
-                    ->where('status', 'COMPLETED')
+                    ->whereIn('status', ['DELIVERED', 'COMPLETED'])
+                    ->where('payment_status', 'SUCCESS')
                     ->count(),
             ];
         }

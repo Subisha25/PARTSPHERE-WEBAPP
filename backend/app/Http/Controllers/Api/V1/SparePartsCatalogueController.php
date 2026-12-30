@@ -11,8 +11,8 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Authenticated, price-free "Our Spare Parts" catalogue browser
- * supporting Category -> Subcategory -> Available Parts hierarchy.
+ * Public & authenticated price-free "Our Sphere Parts" catalogue browser
+ * supporting Category -> Available Parts hierarchy (no Subcategory required).
  */
 class SparePartsCatalogueController extends Controller
 {
@@ -35,18 +35,18 @@ class SparePartsCatalogueController extends Controller
         }
 
         $rows = $q->get()->map(function (PartCategory $cat) {
-            $activeSubIds = PartCategory::query()
+            $legacySubIds = PartCategory::query()
                 ->where('parent_id', $cat->id)
-                ->where('is_active', true)
                 ->pluck('id');
 
             $partsCount = Part::query()
                 ->where('is_active', true)
                 ->where('stock_status', '!=', 'OUT_OF_STOCK')
-                ->where(function ($pq) use ($cat, $activeSubIds) {
-                    $pq->where('part_category_id', $cat->id);
-                    if ($activeSubIds->count() > 0) {
-                        $pq->orWhereIn('subcategory_id', $activeSubIds);
+                ->where(function ($pq) use ($cat, $legacySubIds) {
+                    $pq->where('part_category_id', $cat->id)
+                        ->orWhere('category_name', $cat->name);
+                    if ($legacySubIds->count() > 0) {
+                        $pq->orWhereIn('subcategory_id', $legacySubIds);
                     }
                 })
                 ->count();
@@ -56,7 +56,6 @@ class SparePartsCatalogueController extends Controller
                 'name' => $cat->name,
                 'description' => $cat->description,
                 'image_url' => null,
-                'subcategories_count' => $activeSubIds->count(),
                 'parts_count' => $partsCount,
             ];
         })->values();
@@ -68,63 +67,47 @@ class SparePartsCatalogueController extends Controller
         ]);
     }
 
+    /**
+     * Kept for legacy route compatibility (returns empty list when no longer used in UI).
+     */
     public function subcategories(Request $request, PartCategory $category): JsonResponse
     {
         abort_unless($category->parent_id === null && $category->is_active, 404);
 
-        $search = trim((string) $request->query('search', ''));
-        $q = PartCategory::query()
-            ->where('parent_id', $category->id)
-            ->where('is_active', true)
-            ->orderBy('name');
-
-        if ($search !== '') {
-            $q->where(function ($sub) use ($search) {
-                $sub->where('name', 'like', "%{$search}%")
-                    ->orWhere('description', 'like', "%{$search}%");
-            });
-        }
-
-        $rows = $q->get()->map(function (PartCategory $sub) use ($category) {
-            $partsCount = Part::query()
-                ->where('subcategory_id', $sub->id)
-                ->where('is_active', true)
-                ->where('stock_status', '!=', 'OUT_OF_STOCK')
-                ->count();
-
-            return [
-                'id' => $sub->id,
-                'category_id' => $category->id,
-                'category_name' => $category->name,
-                'name' => $sub->name,
-                'description' => $sub->description,
-                'image_url' => null,
-                'parts_count' => $partsCount,
-            ];
-        })->values();
-
         return response()->json([
             'success' => true,
-            'message' => 'Subcategories loaded.',
-            'data' => $rows,
+            'message' => 'Subcategories are deprecated; browse parts directly by category.',
+            'data' => [],
         ]);
     }
 
     public function parts(Request $request): JsonResponse
     {
         $categoryId = $request->integer('category_id');
-        $subcategoryId = $request->integer('subcategory_id');
         $search = trim((string) $request->query('search', ''));
+        $brand = trim((string) $request->query('brand', ''));
 
         $q = Part::query()
             ->where('is_active', true)
             ->where('stock_status', '!=', 'OUT_OF_STOCK')
             ->orderBy('name');
 
-        if ($subcategoryId > 0) {
-            $q->where('subcategory_id', $subcategoryId);
-        } elseif ($categoryId > 0) {
-            $q->where('part_category_id', $categoryId);
+        if ($categoryId > 0) {
+            $category = PartCategory::query()->find($categoryId);
+            $legacySubIds = PartCategory::query()->where('parent_id', $categoryId)->pluck('id');
+            $q->where(function ($pq) use ($categoryId, $category, $legacySubIds) {
+                $pq->where('part_category_id', $categoryId);
+                if ($category) {
+                    $pq->orWhere('category_name', $category->name);
+                }
+                if ($legacySubIds->count() > 0) {
+                    $pq->orWhereIn('subcategory_id', $legacySubIds);
+                }
+            });
+        }
+
+        if ($brand !== '') {
+            $q->where('brand', 'like', "%{$brand}%");
         }
 
         if ($search !== '') {
@@ -133,11 +116,12 @@ class SparePartsCatalogueController extends Controller
                     ->orWhere('part_number', 'like', "%{$search}%")
                     ->orWhere('brand', 'like', "%{$search}%")
                     ->orWhere('compatible_equipment', 'like', "%{$search}%")
+                    ->orWhere('model_type', 'like', "%{$search}%")
                     ->orWhere('description', 'like', "%{$search}%");
             });
         }
 
-        // STRICTLY omit selling_price & purchase_price from payload!
+        // STRICTLY omit selling_price, purchase_price, cost, supplier confidential fields, and storage_location!
         $rows = $q->limit(150)->get()->map(function (Part $part) {
             $images = collect(is_array($part->images) ? $part->images : [])
                 ->map(fn ($img) => [
@@ -154,13 +138,12 @@ class SparePartsCatalogueController extends Controller
                 'part_number' => $part->part_number,
                 'category_id' => $part->part_category_id,
                 'category_name' => $part->category_name,
-                'subcategory_id' => $part->subcategory_id,
-                'subcategory_name' => $part->subcategory_name,
                 'brand' => $part->brand,
                 'compatible_equipment' => $part->compatible_equipment,
                 'model_type' => $part->model_type,
                 'description' => $part->description,
                 'condition_type' => $part->condition_type,
+                'unit' => $part->unit,
                 'warranty_details' => $part->warranty_details,
                 'availability' => $part->stock_status === 'OUT_OF_STOCK' ? 'Out of Stock' : 'In Stock',
                 'stock_status' => $part->stock_status,

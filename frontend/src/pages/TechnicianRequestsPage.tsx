@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   CheckCircle2,
   ClipboardList,
+  ClipboardPlus,
   ImagePlus,
-  Mic,
   Plus,
   RefreshCw,
   Store,
@@ -12,11 +12,11 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '../lib/api';
-import { extractApiError, formatDateTime } from '../lib/utils';
+import { cn, extractApiError, formatDateTime } from '../lib/utils';
 import { focusFirstInvalid } from '../lib/validation';
 import type { ApiResponse } from '../types';
 import { AppLayout } from '../components/layout/AppLayout';
-import { TamilVoiceAssistant } from '../components/technician/TamilVoiceAssistant';
+import { PartRequestWizard } from '../components/technician/PartRequestWizard';
 import {
   Alert,
   Badge,
@@ -109,14 +109,17 @@ const makeKey = () =>
 
 export function TechnicianRequestsPage() {
   const { showToast } = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawTab = searchParams.get('tab') || 'all';
+  const reqTab: 'all' | 'pending' = rawTab === 'pending' ? 'pending' : 'all';
   const [rows, setRows] = useState<ReqRow[]>([]);
   const [categoryTree, setCategoryTree] = useState<CategoryNode[]>([]);
   const [catalogueParts, setCatalogueParts] = useState<ActivePartOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Shared voice request modal
-  const [voiceOpen, setVoiceOpen] = useState(false);
+  // Unified step-by-step Part Request Wizard
+  const [wizardOpen, setWizardOpen] = useState(false);
 
   // DB-driven Catalogue / Manual form modal
   const [formOpen, setFormOpen] = useState(false);
@@ -250,6 +253,15 @@ export function TechnicianRequestsPage() {
     }
   };
 
+  const visibleRows = useMemo(() => {
+    if (reqTab === 'pending') {
+      return rows.filter((r) =>
+        ['SUBMITTED', 'PENDING_QUOTATION', 'UNDER_REVIEW', 'NEED_MORE_INFO', 'SOURCING'].includes(r.status),
+      );
+    }
+    return rows;
+  }, [rows, reqTab]);
+
   return (
     <AppLayout>
       <div className="space-y-5 animate-fade-in">
@@ -260,7 +272,7 @@ export function TechnicianRequestsPage() {
               Parts Requests
             </h1>
             <p className="text-xs text-[#5A6B7C] mt-0.5">
-              Select Category → Subcategory → Part Name from the catalogue, enter a custom part manually, or submit a voice request.
+              Select Category → Part Name from the catalogue, enter a custom part manually, or submit a voice request.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -270,32 +282,48 @@ export function TechnicianRequestsPage() {
             <Button
               variant="secondary"
               size="sm"
-              onClick={() => setVoiceOpen(true)}
-              leftIcon={<Mic className="h-4 w-4" />}
+              onClick={() => setWizardOpen(true)}
+              leftIcon={<ClipboardPlus className="h-4 w-4" />}
             >
-              Record Voice
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                resetForm();
-                setFormOpen(true);
-              }}
-              leftIcon={<Plus className="h-3.5 w-3.5" />}
-            >
-              New Request
+              Part Request
             </Button>
           </div>
+        </div>
+
+        {/* All / Pending Tabs matching Dashboard KPI */}
+        <div className="inline-flex rounded-xl border border-[#E2EAE6] bg-white p-1 gap-1">
+          {[
+            { key: 'all' as const, label: `All (${rows.length})` },
+            {
+              key: 'pending' as const,
+              label: `Pending (${rows.filter((r) => ['SUBMITTED', 'PENDING_QUOTATION', 'UNDER_REVIEW', 'NEED_MORE_INFO', 'SOURCING'].includes(r.status)).length})`,
+            },
+          ].map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => {
+                const p = new URLSearchParams(searchParams);
+                p.set('tab', t.key);
+                setSearchParams(p, { replace: true });
+              }}
+              className={cn(
+                'rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer',
+                reqTab === t.key ? 'bg-[#102A35] text-white' : 'text-[#5A6B7C] hover:bg-[#F4F7F5]',
+              )}
+            >
+              {t.label}
+            </button>
+          ))}
         </div>
 
         {error && <Alert variant="danger">{error}</Alert>}
 
         <DataTable
-          data={rows}
+          data={visibleRows}
           rowKey={(r) => r.id}
           loading={loading}
-          emptyTitle="No requests yet"
+          emptyTitle={reqTab === 'pending' ? 'No pending requests' : 'No requests yet'}
           columns={[
             {
               key: 'num',
@@ -347,9 +375,9 @@ export function TechnicianRequestsPage() {
       </div>
 
       {/* Shared Voice Request Modal */}
-      <TamilVoiceAssistant
-        open={voiceOpen}
-        onClose={() => setVoiceOpen(false)}
+      <PartRequestWizard
+        open={wizardOpen}
+        onClose={() => setWizardOpen(false)}
         onSubmitted={() => {
           void load();
         }}
@@ -365,7 +393,7 @@ export function TechnicianRequestsPage() {
           }
         }}
         title="New Parts Request"
-        description="Select Category → Subcategory → Part Name, or type a custom part name if not listed."
+        description="Select Category → Part Name, or type a custom part name if not listed."
         size="lg"
       >
         {createdReqNo ? (
@@ -386,18 +414,8 @@ export function TechnicianRequestsPage() {
         ) : (
           <div className="space-y-4">
             {items.map((it, idx) => {
-              const catNode = categoryTree.find(
-                (c) => c.name.toLowerCase() === it.category_name.trim().toLowerCase(),
-              );
-              const subOptions = (catNode?.subcategories ?? []).map((s) => ({
-                value: s.name,
-                label: s.name,
-              }));
               const matchingParts = catalogueParts.filter((p) => {
                 if (it.category_name && p.category_name.toLowerCase() !== it.category_name.toLowerCase()) {
-                  return false;
-                }
-                if (it.subcategory_name && (p.subcategory_name ?? '').toLowerCase() !== it.subcategory_name.toLowerCase()) {
                   return false;
                 }
                 return true;
@@ -426,8 +444,8 @@ export function TechnicianRequestsPage() {
                     )}
                   </div>
 
-                  {/* DB-driven cascading searchable selection: Category -> Subcategory -> Part Name */}
-                  <div className="grid sm:grid-cols-3 gap-2.5">
+                  {/* DB-driven cascading searchable selection: Category -> Part Name */}
+                  <div className="grid sm:grid-cols-2 gap-2.5">
                     <SearchableSelect
                       label="Category"
                       placeholder="Select category..."
@@ -444,21 +462,6 @@ export function TechnicianRequestsPage() {
                       }
                     />
                     <SearchableSelect
-                      label="Subcategory"
-                      placeholder={it.category_name ? 'Select subcategory...' : 'Select category first'}
-                      value={it.subcategory_name}
-                      options={subOptions}
-                      disabled={!it.category_name}
-                      onChange={(val) =>
-                        updateItem(idx, {
-                          subcategory_name: val,
-                          part_name: '',
-                          matched_part_id: null,
-                          is_manual_part: false,
-                        })
-                      }
-                    />
-                    <SearchableSelect
                       label="Part Name"
                       required
                       placeholder="Search or enter custom part..."
@@ -467,15 +470,7 @@ export function TechnicianRequestsPage() {
                       options={matchingParts.map((p) => ({
                         value: p.name,
                         label: p.name,
-                        sublabel: [
-                          p.brand,
-                          p.part_number,
-                          p.stock_status === 'OUT_OF_STOCK'
-                            ? 'Out of Stock (requestable)'
-                            : `Avail: ${p.available_stock ?? 0}`,
-                        ]
-                          .filter(Boolean)
-                          .join(' • '),
+                        sublabel: [p.brand, p.part_number].filter(Boolean).join(' • '),
                       }))}
                       allowCustom
                       customActionLabel="Use custom part"

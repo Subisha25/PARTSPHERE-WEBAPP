@@ -350,7 +350,7 @@ export function TechnicianOrderDetailPage() {
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => void handleDownloadInvoice(primaryInvoice.id, primaryInvoice.invoice_number)}
+                          onClick={() => void handleDownloadInvoice(primaryInvoice.id, order.order_number)}
                           leftIcon={<Download className="h-3.5 w-3.5" />}
                         >
                           Download Invoice
@@ -388,7 +388,7 @@ export function TechnicianOrderDetailPage() {
                   <thead className="bg-[#F4F7F5] text-[#5A6B7C] border-b border-[#E2EAE6]">
                     <tr>
                       <th className="text-left px-4 py-2.5">Part</th>
-                      <th className="text-left px-4 py-2.5">Category / Subcategory</th>
+                      <th className="text-left px-4 py-2.5">Category</th>
                       <th className="text-left px-4 py-2.5">Part #</th>
                       <th className="text-right px-4 py-2.5">Qty</th>
                       <th className="text-right px-4 py-2.5">Unit Price</th>
@@ -410,7 +410,6 @@ export function TechnicianOrderDetailPage() {
                         </td>
                         <td className="px-4 py-3 text-[#5A6B7C]">
                           {it.part?.category_name || '—'}
-                          {it.part?.subcategory_name ? ` / ${it.part.subcategory_name}` : ''}
                         </td>
                         <td className="px-4 py-3 font-mono">{it.part_number || '—'}</td>
                         <td className="px-4 py-3 text-right font-mono">{it.quantity}</td>

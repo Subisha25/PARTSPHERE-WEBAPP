@@ -536,17 +536,35 @@ class VoiceAiGstAndTermsTest extends TestCase
         ])->assertOk();
         $this->assertSame('DELIVERED', Order::query()->findOrFail($orderId)->status);
 
-        // 8. Admin cannot complete before payment SUCCESS; after payment SUCCESS -> COMPLETED + [[INVOICE:{id}]]
+        // 8. Admin cannot complete before payment SUCCESS; confirming payment on a DELIVERED order AUTO-COMPLETES to COMPLETED + [[INVOICE:{id}]]
         Sanctum::actingAs($admin, ['*']);
         $this->postJson("/api/v1/admin/orders/{$orderId}/complete")->assertStatus(422);
-        $this->postJson("/api/v1/admin/orders/{$orderId}/confirm-payment")->assertOk();
-        $comp = $this->postJson("/api/v1/admin/orders/{$orderId}/complete")->assertOk();
-        $invId = $comp->json('data.invoice.id');
+        $paidRes = $this->postJson("/api/v1/admin/orders/{$orderId}/confirm-payment")->assertOk();
+        $this->assertSame('COMPLETED', $paidRes->json('data.order.status'));
+        $invId = $paidRes->json('data.invoice.id');
         $this->assertNotNull($invId);
+        // Calling /complete again is rejected because order is already automatically COMPLETED
+        $this->postJson("/api/v1/admin/orders/{$orderId}/complete")->assertStatus(422);
+
+        // Verify mutually exclusive buckets: COMPLETED order is NOT in delivered tab, ONLY in completed tab
+        $this->getJson('/api/v1/admin/orders?tab=delivered')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/v1/admin/orders?tab=completed')->assertOk()->assertJsonCount(1, 'data');
+
+        // Verify Admin Parts Requests Form vs Voice tab filters & counts
+        $this->getJson('/api/v1/admin/parts-requests?queue=voice')->assertOk()->assertJsonPath('data.counts.voice', 1);
 
         Sanctum::actingAs($tech1, ['technician:*']);
-        $chatMsgs = $this->getJson("/api/v1/chat/conversations/{$convId}/messages")->assertOk()->json('data.messages');
+        $fullChat = $this->getJson("/api/v1/chat/conversations/{$convId}/messages")->assertOk();
+        $chatMsgs = $fullChat->json('data.messages');
+        $lastId = (int) $fullChat->json('data.last_message_id');
+        $this->assertGreaterThan(0, $lastId);
         $this->assertTrue(collect($chatMsgs)->contains(fn ($m) => str_contains((string) $m['body'], "[[INVOICE:{$invId}]]")));
+        // Incremental cursor polling returns 0 duplicates when no new messages exist
+        $this->getJson("/api/v1/chat/conversations/{$convId}/messages?after_id={$lastId}")
+            ->assertOk()
+            ->assertJsonCount(0, 'data.messages');
+        $this->getJson("/api/v1/technician/orders?tab=delivered")->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson("/api/v1/technician/orders?tab=completed")->assertOk()->assertJsonCount(1, 'data');
         $this->getJson("/api/v1/technician/orders/{$orderId}")->assertOk()->assertJsonPath('data.status', 'COMPLETED');
     }
 
@@ -812,5 +830,181 @@ class VoiceAiGstAndTermsTest extends TestCase
         $msgs = collect($this->getJson("/api/v1/chat/conversations/{$convId}/messages")->assertOk()->json('data.messages'));
         $this->assertTrue($msgs->contains(fn ($m) => str_contains((string) $m['body'], 'You paid for this order successfully.') && str_contains((string) $m['body'], "[[INVOICE:{$invA->id}]]")));
         $this->assertTrue($msgs->contains(fn ($m) => str_contains((string) $m['body'], 'You paid for this order successfully.') && str_contains((string) $m['body'], "[[INVOICE:{$invB->id}]]")));
+    }
+
+    public function test_completed_orders_kpi_requires_both_delivered_and_payment_success(): void
+    {
+        $admin = $this->makeAdmin();
+        [$tech, $profile] = $this->makeVerifiedTechnician('15');
+
+        $pr = PartsRequest::query()->create([
+            'request_number' => 'PR-KPI-001',
+            'technician_profile_id' => $profile->id,
+            'vehicle_brand_name' => 'LG',
+            'vehicle_model_name' => 'AC',
+            'delivery_address' => '12 Anna Salai, Chennai',
+            'contact_name' => $tech->name,
+            'contact_mobile' => $tech->mobile,
+            'status' => 'ACCEPTED',
+        ]);
+
+        $mkOrder = function (string $no, string $status, string $payStatus) use ($pr, $profile): void {
+            $q = Quotation::query()->create([
+                'quotation_number' => "QT-{$no}",
+                'parts_request_id' => $pr->id,
+                'technician_profile_id' => $profile->id,
+                'subtotal' => 100,
+                'gst_total' => 0,
+                'grand_total' => 100,
+                'status' => 'ACCEPTED',
+                'created_by' => 1,
+            ]);
+            Order::query()->create([
+                'order_number' => "ORD-{$no}",
+                'quotation_id' => $q->id,
+                'parts_request_id' => $pr->id,
+                'technician_profile_id' => $profile->id,
+                'subtotal' => 100,
+                'gst_total' => 0,
+                'grand_total' => 100,
+                'delivery_address' => '12 Anna Salai, Chennai',
+                'contact_name' => 'Tech',
+                'contact_mobile' => '9000000000',
+                'status' => $status,
+                'payment_status' => $payStatus,
+            ]);
+        };
+
+        $mkOrder('K1', 'DELIVERED', 'PENDING'); // NOT completed!
+        $mkOrder('K2', 'SHIPPED', 'SUCCESS');   // NOT completed!
+        $mkOrder('K3', 'DELIVERED', 'SUCCESS'); // COMPLETED!
+        $mkOrder('K4', 'COMPLETED', 'SUCCESS'); // COMPLETED!
+        $mkOrder('K5', 'CANCELLED', 'SUCCESS'); // NEVER completed!
+
+        Sanctum::actingAs($tech, ['technician:*']);
+        $this->getJson('/api/v1/technician/dashboard')
+            ->assertOk()
+            ->assertJsonPath('data.counts.delivered_orders', 1)
+            ->assertJsonPath('data.counts.completed_orders', 2)
+            ->assertJsonPath('data.counts.pending_payments', 1)
+            ->assertJsonPath('data.counts.dispatched_orders', 1);
+
+        Sanctum::actingAs($admin, ['*']);
+        $this->getJson('/api/v1/admin/dashboard')
+            ->assertOk()
+            ->assertJsonPath('data.kpis.delivered_orders', 1)
+            ->assertJsonPath('data.kpis.completed_orders', 2);
+    }
+
+    public function test_voice_and_form_request_flexible_photo_upload_formats(): void
+    {
+        Storage::fake(PrivateMediaService::DISK);
+        Mail::fake();
+
+        $admin = $this->makeAdmin();
+        [$tech] = $this->makeVerifiedTechnician('55');
+
+        // Minimal genuine binary headers so finfo/mime detection recognizes real image formats
+        $gifBytes = base64_decode('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7');
+        $webpBytes = base64_decode('UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=');
+
+        Sanctum::actingAs($tech, ['technician:*']);
+
+        // 1. Voice Request created once
+        $vr = $this->postJson('/api/v1/technician/parts-requests', [
+            'submission_mode' => 'VOICE_AI',
+            'request_language' => 'ta',
+            'category_name' => 'Air Conditioners',
+            'voice_transcript' => 'LG AC compressor rendu venum',
+            'items' => [[
+                'category_name' => 'Air Conditioners',
+                'part_name' => 'AC Compressor',
+                'brand' => 'LG',
+                'required_quantity' => 2,
+                'is_manual_part' => true,
+            ]],
+        ])->assertCreated();
+        $reqId = $vr->json('data.id');
+        $itemId = $vr->json('data.items.0.id');
+
+        // Upload JPG (reference_image), JPEG (omitted photo_type -> defaults to 'reference'), PNG, WEBP, GIF
+        $upJpg = $this->post("/api/v1/technician/parts-requests/{$reqId}/items/{$itemId}/photo", [
+            'photo_type' => 'reference_image',
+            'file' => UploadedFile::fake()->image('part.jpg', 100, 100),
+        ], ['Accept' => 'application/json'])->assertCreated();
+        $this->assertSame('reference_image', $upJpg->json('data.photos.0.photo_type'));
+
+        $upJpeg = $this->post("/api/v1/technician/parts-requests/{$reqId}/items/{$itemId}/photo", [
+            'file' => UploadedFile::fake()->image('part.jpeg', 100, 100),
+        ], ['Accept' => 'application/json'])->assertCreated();
+        $this->assertSame('reference', $upJpeg->json('data.photos.1.photo_type'));
+
+        $upPng = $this->post("/api/v1/technician/parts-requests/{$reqId}/items/{$itemId}/photo", [
+            'photo_type' => 'damaged_part',
+            'file' => UploadedFile::fake()->image('part.png', 100, 100),
+        ], ['Accept' => 'application/json'])->assertCreated();
+        $this->assertSame('image/png', $upPng->json('data.photos.2.mime_type'));
+
+        $upWebp = $this->post("/api/v1/technician/parts-requests/{$reqId}/items/{$itemId}/photo", [
+            'file' => UploadedFile::fake()->createWithContent('part.webp', $webpBytes),
+        ], ['Accept' => 'application/json'])->assertCreated();
+        $this->assertSame('image/webp', $upWebp->json('data.photos.3.mime_type'));
+
+        $upGif = $this->post("/api/v1/technician/parts-requests/{$reqId}/items/{$itemId}/photo", [
+            'file' => UploadedFile::fake()->createWithContent('part.gif', $gifBytes),
+        ], ['Accept' => 'application/json'])->assertCreated();
+        $this->assertSame('image/gif', $upGif->json('data.photos.4.mime_type'));
+
+        // Legacy uppercase photo_type no longer causes 422 either
+        $this->post("/api/v1/technician/parts-requests/{$reqId}/items/{$itemId}/photo", [
+            'photo_type' => 'DAMAGED_PART_PHOTO',
+            'file' => UploadedFile::fake()->image('legacy.png', 60, 60),
+        ], ['Accept' => 'application/json'])->assertCreated();
+
+        // Missing file -> 422 clear error
+        $this->post("/api/v1/technician/parts-requests/{$reqId}/items/{$itemId}/photo", [], ['Accept' => 'application/json'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['file']);
+
+        // Invalid non-image file (.txt) -> 422 rejected safely
+        $this->post("/api/v1/technician/parts-requests/{$reqId}/items/{$itemId}/photo", [
+            'file' => UploadedFile::fake()->create('malicious.txt', 10, 'text/plain'),
+        ], ['Accept' => 'application/json'])->assertStatus(422);
+
+        // Attach voice recording to same request
+        $voiceRes = $this->post("/api/v1/technician/parts-requests/{$reqId}/voice", [
+            'file' => UploadedFile::fake()->create('voice.webm', 50, 'audio/webm'),
+            'language' => 'ta',
+            'duration_seconds' => 4,
+            'transcript' => 'LG AC compressor rendu venum',
+        ], ['Accept' => 'application/json'])->assertCreated();
+        $voiceId = $voiceRes->json('data.id');
+
+        // Form Request + Custom Part photo upload
+        $fr = $this->postJson('/api/v1/technician/parts-requests', [
+            'submission_mode' => 'FORM',
+            'category_name' => 'Washing Machines',
+            'items' => [[
+                'category_name' => 'Washing Machines',
+                'part_name' => 'Custom Drain Hose',
+                'brand' => 'IFB',
+                'required_quantity' => 1,
+                'is_manual_part' => true,
+            ]],
+        ])->assertCreated();
+        $this->post("/api/v1/technician/parts-requests/{$fr->json('data.id')}/items/{$fr->json('data.items.0.id')}/photo", [
+            'photo_type' => 'reference_image',
+            'file' => UploadedFile::fake()->image('custom.jpg', 80, 80),
+        ], ['Accept' => 'application/json'])->assertCreated();
+
+        // Super Admin can stream all uploaded images & original voice recording
+        Sanctum::actingAs($admin, ['*']);
+        $detail = $this->getJson("/api/v1/admin/parts-requests/{$reqId}")->assertOk();
+        $photos = $detail->json('data.request.items.0.photos');
+        $this->assertCount(6, $photos);
+        foreach ($photos as $ph) {
+            $this->get("/api/v1/parts-requests/{$reqId}/items/{$itemId}/photos/{$ph['id']}")->assertOk();
+        }
+        $this->get("/api/v1/parts-requests/{$reqId}/voice/{$voiceId}")->assertOk();
     }
 }

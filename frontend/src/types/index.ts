@@ -66,6 +66,7 @@ export interface AdminDashboardData {
     pending_verifications: number;
     verified_technicians: number;
     total_vendors: number;
+    pending_vendors?: number;
     verified_vendors?: number;
     total_parts?: number;
     active_parts?: number;

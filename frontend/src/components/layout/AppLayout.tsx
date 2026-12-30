@@ -6,12 +6,16 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Home,
   KeyRound,
+  LayoutGrid,
   LogOut,
   Menu,
+  MessageCircle,
   Search,
   ShieldCheck,
   Store,
+  User,
   UserCheck,
   Users,
   X,
@@ -69,6 +73,65 @@ export function AppLayout({
   const navScrollRef = useRef<HTMLElement>(null);
 
   const profilePath = user?.role === 'SUPER_ADMIN' ? '/admin/profile' : '/technician/profile';
+  const isTech = user?.role === 'TECHNICIAN';
+  const isAdmin = user?.role === 'SUPER_ADMIN';
+  const isMobileApp = isTech || isAdmin;
+  const isChatRoute = location.pathname.includes('/chat');
+  const isMobileChatRoute = isMobileApp && isChatRoute;
+  const isAdminManageActive =
+    isAdmin &&
+    [
+      '/admin/manage',
+      '/admin/technicians',
+      '/admin/technician-verifications',
+      '/admin/suppliers',
+      '/admin/supplier-verifications',
+      '/admin/categories',
+      '/admin/sphere-parts',
+      '/admin/parts',
+      '/admin/stock',
+      '/admin/parts-requests',
+      '/admin/orders',
+      '/admin/reports',
+      '/admin/settings',
+      '/admin/audit-logs',
+      '/admin/quotations',
+      '/admin/invoices',
+      '/admin/payments',
+    ].some((prefix) => location.pathname === prefix || location.pathname.startsWith(`${prefix}/`));
+  const mobileTitle = location.pathname.includes('/chat/group')
+    ? 'Group Chat'
+    : location.pathname.includes('/chat')
+      ? 'Chat'
+      : location.pathname.startsWith('/admin/manage')
+        ? 'Manage'
+        : location.pathname.includes('/notifications')
+          ? 'Alerts'
+          : location.pathname.includes('/profile')
+            ? 'Profile'
+            : location.pathname.includes('/orders')
+              ? 'Orders'
+              : location.pathname.includes('/quotations')
+                ? 'Quotations'
+                : location.pathname.includes('/parts-requests')
+                  ? 'Requests'
+                  : location.pathname.includes('/technician-verification') || location.pathname.includes('/technicians')
+                    ? 'Technicians'
+                    : location.pathname.includes('/supplier')
+                      ? 'Suppliers'
+                      : location.pathname.includes('/categories')
+                        ? 'Categories'
+                        : location.pathname.includes('/sphere-parts') || location.pathname.includes('/parts')
+                            ? 'Parts Catalogue'
+                            : location.pathname.includes('/stock')
+                              ? 'Stock'
+                              : location.pathname.includes('/reports')
+                                ? 'Reports'
+                                : location.pathname.includes('/settings')
+                                  ? 'Settings'
+                                  : location.pathname.includes('/audit-logs')
+                                    ? 'Audit Logs'
+                                    : 'Home';
 
   // Restore sidebar scroll position cleanly on mount & keep it unchanged across route transitions
   useEffect(() => {
@@ -475,7 +538,12 @@ export function AppLayout({
   );
 
   return (
-    <div className="min-h-screen flex bg-[#F4F7F5]">
+    <div
+      className={cn(
+        'min-h-screen flex bg-[#F4F7F5]',
+        isChatRoute && 'min-h-0 h-screen h-[100dvh] overflow-hidden',
+      )}
+    >
       {/* Desktop Sidebar */}
       <aside
         className={cn(
@@ -501,17 +569,40 @@ export function AppLayout({
       )}
 
       {/* Main Content */}
-      <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-20 h-16 bg-white/95 backdrop-blur-sm border-b border-[#E2EAE6] px-4 sm:px-6 flex items-center justify-between gap-4">
+      <div
+        className={cn(
+          'flex-1 min-w-0 flex flex-col',
+          isChatRoute
+            ? 'min-h-0 h-screen h-[100dvh] overflow-hidden'
+            : isMobileApp && 'max-md:h-screen max-md:h-[100dvh] max-md:overflow-hidden',
+        )}
+      >
+        <header
+          className={cn(
+            'sticky top-0 z-20 bg-white/95 backdrop-blur-sm border-b border-[#E2EAE6] px-4 sm:px-6 flex items-center justify-between gap-4 shrink-0',
+            isMobileApp ? 'h-14 md:h-16 pt-[env(safe-area-inset-top)]' : 'h-16',
+          )}
+        >
           <div className="flex items-center gap-3 min-w-0">
+            {/* Hamburger menu kept for tablet (md..lg); mobile (< md) uses dedicated app shell + bottom nav */}
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Open navigation"
-              className="lg:hidden p-2 rounded-lg text-[#243447] hover:bg-[#F4F7F5] cursor-pointer"
+              className={cn(
+                'lg:hidden p-2 rounded-lg text-[#243447] hover:bg-[#F4F7F5] cursor-pointer',
+                isMobileApp && 'hidden md:inline-flex',
+              )}
             >
               <Menu className="h-5 w-5" />
             </button>
+            {/* Compact Mobile App Header for both Technician and Super Admin */}
+            {isMobileApp && (
+              <div className="flex md:hidden items-center gap-2.5 min-w-0">
+                <BrandLogo compact />
+                <span className="text-sm font-bold text-[#102A35] truncate">{mobileTitle}</span>
+              </div>
+            )}
             <div className="hidden sm:flex items-center gap-2 text-xs text-[#5A6B7C]">
               <ShieldCheck className="h-4 w-4 text-[#147D72]" />
               <span className="font-medium text-[#102A35]">
@@ -525,8 +616,8 @@ export function AppLayout({
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
-            {/* Notification Bell Dropdown Panel */}
-            <div className="relative" ref={bellRef}>
+            {/* Notification Bell Dropdown Panel — desktop/tablet only (mobile uses dedicated Alerts tab / Home updates to prevent viewport clipping) */}
+            <div className="relative hidden md:block" ref={bellRef}>
               <button
                 type="button"
                 onClick={handleToggleBell}
@@ -609,12 +700,19 @@ export function AppLayout({
               )}
             </div>
 
-            <div className="relative pl-2.5 border-l border-[#E2EAE6]" ref={menuRef}>
+            <div className="relative md:pl-2.5 md:border-l md:border-[#E2EAE6]" ref={menuRef}>
               <button
                 type="button"
-                onClick={() => setMenuOpen((prev) => !prev)}
-                className="flex items-center gap-2.5 rounded-lg px-2 py-1 hover:bg-[#F4F7F5] transition-colors cursor-pointer"
+                onClick={() => {
+                  if (window.innerWidth < 768) {
+                    navigate(profilePath);
+                    return;
+                  }
+                  setMenuOpen((prev) => !prev);
+                }}
+                className="flex items-center gap-2.5 rounded-lg p-1 md:px-2 md:py-1 hover:bg-[#F4F7F5] transition-colors cursor-pointer"
                 aria-expanded={menuOpen}
+                aria-label="Profile"
               >
                 <div className="h-8 w-8 rounded-full bg-[#102A35] text-white text-xs font-semibold flex items-center justify-center overflow-hidden shrink-0">
                   {avatarUrl ? (
@@ -631,7 +729,7 @@ export function AppLayout({
               </button>
 
               {menuOpen && (
-                <div className="absolute right-0 mt-2 w-60 rounded-xl border border-[#E2EAE6] bg-white shadow-[0_12px_32px_-8px_rgba(16,42,53,0.18)] py-1.5 z-40 animate-fade-in">
+                <div className="hidden md:block absolute right-0 mt-2 w-60 rounded-xl border border-[#E2EAE6] bg-white shadow-[0_12px_32px_-8px_rgba(16,42,53,0.18)] py-1.5 z-40 animate-fade-in">
                   <div className="px-3.5 py-2 border-b border-[#E2EAE6]">
                     <p className="text-xs font-semibold text-[#102A35] truncate">{user?.name}</p>
                     <p className="text-[11px] font-mono text-[#5A6B7C] truncate">{user?.email}</p>
@@ -669,10 +767,103 @@ export function AppLayout({
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">
+        <main
+          className={cn(
+            'flex-1 w-full max-w-[1440px] mx-auto',
+            isMobileChatRoute || isChatRoute
+              ? 'p-0 md:p-4 lg:p-6 min-h-0 flex flex-col overflow-hidden max-md:pb-[calc(4rem+env(safe-area-inset-bottom))]'
+              : cn(
+                  'p-3.5 sm:p-6 overflow-x-hidden',
+                  isMobileApp && 'max-md:overflow-y-auto max-md:pb-[calc(5.25rem+env(safe-area-inset-bottom))]',
+                ),
+          )}
+        >
           {children}
         </main>
       </div>
+
+      {/* Dedicated Mobile 3-Tab App Bottom Navigation (TECHNICIAN ONLY, < 768px) */}
+      {isTech && (
+        <nav
+          aria-label="Technician mobile navigation"
+          className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#E2EAE6] shadow-[0_-6px_24px_-10px_rgba(16,42,53,0.16)] pb-[env(safe-area-inset-bottom)]"
+        >
+          <div className="grid grid-cols-3 h-16">
+            {[
+              { label: 'Home', to: '/technician/dashboard', icon: Home, active: location.pathname === '/technician/dashboard' },
+              { label: 'Chat', to: '/technician/chat/direct', icon: MessageCircle, active: location.pathname.includes('/chat') },
+              { label: 'Profile', to: '/technician/profile', icon: User, active: location.pathname.includes('/profile') },
+            ].map((tab) => {
+              const Icon = tab.icon;
+              return (
+                <NavLink
+                  key={tab.to}
+                  to={tab.to}
+                  className={cn(
+                    'flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors',
+                    tab.active ? 'text-[#147D72]' : 'text-[#5A6B7C]',
+                  )}
+                >
+                  <span
+                    className={cn(
+                      'inline-flex items-center justify-center h-7 w-12 rounded-full transition-colors',
+                      tab.active && 'bg-[#E8F4F2]',
+                    )}
+                  >
+                    <Icon className="h-5 w-5" />
+                  </span>
+                  <span>{tab.label}</span>
+                </NavLink>
+              );
+            })}
+          </div>
+        </nav>
+      )}
+
+      {/* Dedicated Mobile 5-Tab App Bottom Navigation (SUPER_ADMIN ONLY, < 768px) */}
+      {isAdmin && (
+        <nav
+          aria-label="Super Admin mobile navigation"
+          className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#E2EAE6] shadow-[0_-6px_24px_-10px_rgba(16,42,53,0.16)] pb-[env(safe-area-inset-bottom)]"
+        >
+          <div className="grid grid-cols-5 h-16">
+            {[
+              { label: 'Home', to: '/admin/dashboard', icon: Home, active: location.pathname === '/admin/dashboard', badge: 0 },
+              { label: 'Chat', to: '/admin/chat/direct', icon: MessageCircle, active: location.pathname.includes('/chat'), badge: 0 },
+              { label: 'Manage', to: '/admin/manage', icon: LayoutGrid, active: isAdminManageActive, badge: 0 },
+              { label: 'Alerts', to: '/admin/notifications', icon: Bell, active: location.pathname.includes('/notifications'), badge: unreadCount },
+              { label: 'Profile', to: '/admin/profile', icon: User, active: location.pathname.includes('/profile'), badge: 0 },
+            ].map((tab) => {
+              const Icon = tab.icon;
+              return (
+                <NavLink
+                  key={tab.to}
+                  to={tab.to}
+                  className={cn(
+                    'flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors min-w-0',
+                    tab.active ? 'text-[#147D72]' : 'text-[#5A6B7C]',
+                  )}
+                >
+                  <span
+                    className={cn(
+                      'relative inline-flex items-center justify-center h-7 w-10 rounded-full transition-colors',
+                      tab.active && 'bg-[#E8F4F2]',
+                    )}
+                  >
+                    <Icon className="h-4.5 w-4.5" />
+                    {tab.badge > 0 && (
+                      <span className="absolute -top-0.5 -right-0.5 h-4 min-w-[16px] px-1 rounded-full bg-[#147D72] text-white text-[9px] font-bold flex items-center justify-center leading-none">
+                        {tab.badge > 99 ? '99+' : tab.badge}
+                      </span>
+                    )}
+                  </span>
+                  <span className="truncate max-w-full px-0.5">{tab.label}</span>
+                </NavLink>
+              );
+            })}
+          </div>
+        </nav>
+      )}
 
       <ConfirmDialog
         open={confirmLogout}
@@ -685,8 +876,10 @@ export function AppLayout({
         isLoading={loggingOut}
       />
 
-      {/* Floating Bottom-Right Communication Widget (Super Admin & Technician) */}
-      <FloatingChatWidget />
+      {/* Floating Bottom-Right Communication Widget (Desktop/Tablet only; hidden on mobile since Chat is a primary bottom tab for both roles) */}
+      <div className={cn(isMobileApp && 'hidden md:block')}>
+        <FloatingChatWidget />
+      </div>
     </div>
   );
 }

@@ -91,6 +91,12 @@ export function AdminOrdersPage() {
 
   useEffect(() => {
     void load();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void load();
+      }
+    }, 10000);
+    return () => window.clearInterval(timer);
   }, [load]);
 
   const updateParams = (patch: { tab?: OrderTab; search?: string; page?: number }) => {
@@ -184,7 +190,7 @@ export function AdminOrdersPage() {
 
         {/* Search */}
         <form onSubmit={applySearch} className="flex flex-wrap items-center gap-2 max-w-md">
-          <div className="relative flex-1 min-w-[200px]">
+          <div className="relative flex-1 min-w-[160px] w-full sm:w-auto">
             <Search className="h-3.5 w-3.5 text-[#8292A1] absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               value={searchInput}
@@ -255,7 +261,7 @@ export function AdminOrdersPage() {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => void downloadPdf(inv.id, inv.invoice_number)}
+                    onClick={() => void downloadPdf(inv.id, r.order_number)}
                     leftIcon={<FileDown className="h-3.5 w-3.5" />}
                   >
                     Download Invoice

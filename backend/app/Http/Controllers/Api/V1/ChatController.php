@@ -481,12 +481,17 @@ class ChatController extends Controller
                 ->values();
         }
 
+        $formatted = $items->map(fn (Message $m) => $this->formatMessage($m, $user))->values();
+        $lastMessageId = $items->count() > 0 ? (int) $items->max('id') : max(0, $afterId);
+
         return response()->json([
             'success' => true,
             'message' => 'Messages loaded.',
             'data' => [
-                'messages' => $items->map(fn (Message $m) => $this->formatMessage($m, $user))->values(),
+                'messages' => $formatted,
                 'has_more' => $hasMore,
+                'last_message_id' => $lastMessageId,
+                'server_time' => now()->toIso8601String(),
                 'typing_users' => $this->chatService->getTypingUsers($conversation, $user),
                 'pinned_messages' => $pinned,
             ],

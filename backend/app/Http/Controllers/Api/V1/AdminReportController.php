@@ -22,6 +22,7 @@ class AdminReportController extends Controller
         $from = $request->query('from');
         $to = $request->query('to');
         $status = trim((string) $request->query('status', ''));
+        $paymentStatus = strtoupper(trim((string) $request->query('payment_status', '')));
         $search = trim((string) $request->query('search', ''));
         $gstFilter = strtolower(trim((string) $request->query('gst_filter', 'all'))); // all | gst | non_gst
         $export = $request->query('export');
@@ -38,7 +39,7 @@ class AdminReportController extends Controller
         };
 
         if ($type === 'invoices') {
-            return $this->handleInvoicesReport($from, $to, $status, $search, $gstFilter, $export);
+            return $this->handleInvoicesReport($from, $to, $paymentStatus !== '' ? $paymentStatus : $status, $search, $gstFilter, $export);
         }
 
         $rows = match ($type) {
@@ -95,7 +96,16 @@ class AdminReportController extends Controller
                     ->whereNull('orders.deleted_at')
                     ->select('orders.order_number', 'technician_profiles.workshop_name', 'orders.subtotal', 'orders.gst_applicable', 'orders.gst_total', 'orders.courier_charges', 'orders.discount_amount', 'orders.grand_total', 'orders.payment_status', 'orders.status', 'orders.created_at'),
                 'orders.created_at',
-            )->when($status !== '', fn ($q) => $q->where('orders.status', $status))
+            )->when($status !== '', function ($q) use ($status) {
+                if ($status === 'DELIVERED') {
+                    return $q->where('orders.status', 'DELIVERED')->where(fn ($sub) => $sub->whereNull('orders.payment_status')->orWhere('orders.payment_status', '!=', 'SUCCESS'));
+                }
+                if ($status === 'COMPLETED') {
+                    return $q->whereIn('orders.status', ['DELIVERED', 'COMPLETED'])->where('orders.payment_status', 'SUCCESS');
+                }
+                return $q->where('orders.status', $status);
+            })
+                ->when($paymentStatus !== '', fn ($q) => $q->where('orders.payment_status', $paymentStatus))
                 ->when($search !== '', fn ($q) => $q->where('orders.order_number', 'like', "%{$search}%")->orWhere('technician_profiles.workshop_name', 'like', "%{$search}%"))
                 ->limit(500)->get(),
 
@@ -338,7 +348,16 @@ class AdminReportController extends Controller
                 $sheet->getColumnDimension($col)->setAutoSize(true);
             }
 
-            $filename = "vrepair-invoices-{$gstFilter}-".now()->format('Ymd-His').'.xlsx';
+            $uniqueOrderNos = $invoices
+                ->map(fn ($inv) => trim((string) ($inv->order?->order_number ?? '')))
+                ->filter()
+                ->unique()
+                ->values();
+            $baseExportName = $uniqueOrderNos->count() === 1
+                ? (preg_replace('/[^A-Za-z0-9._-]+/', '-', $uniqueOrderNos->first()) ?: 'VRepair-Invoice-Report-'.now()->format('Y-m-d'))
+                : 'VRepair-Invoice-Report-'.now()->format('Y-m-d');
+
+            $filename = "{$baseExportName}.xlsx";
             $writer = new Xlsx($spreadsheet);
 
             return response()->streamDownload(function () use ($writer) {
@@ -349,7 +368,15 @@ class AdminReportController extends Controller
         }
 
         if ($export === 'csv') {
-            $filename = "vrepair-invoices-{$gstFilter}-".now()->format('Ymd-His').'.csv';
+            $uniqueOrderNos = $invoices
+                ->map(fn ($inv) => trim((string) ($inv->order?->order_number ?? '')))
+                ->filter()
+                ->unique()
+                ->values();
+            $baseExportName = $uniqueOrderNos->count() === 1
+                ? (preg_replace('/[^A-Za-z0-9._-]+/', '-', $uniqueOrderNos->first()) ?: 'VRepair-Invoice-Report-'.now()->format('Y-m-d'))
+                : 'VRepair-Invoice-Report-'.now()->format('Y-m-d');
+            $filename = "{$baseExportName}.csv";
 
             return response()->streamDownload(function () use ($headers, $exportRows) {
                 $out = fopen('php://output', 'w');
@@ -362,12 +389,20 @@ class AdminReportController extends Controller
         }
 
         if ($export === 'pdf') {
+            $uniqueOrderNos = $invoices
+                ->map(fn ($inv) => trim((string) ($inv->order?->order_number ?? '')))
+                ->filter()
+                ->unique()
+                ->values();
+            $baseExportName = $uniqueOrderNos->count() === 1
+                ? (preg_replace('/[^A-Za-z0-9._-]+/', '-', $uniqueOrderNos->first()) ?: 'VRepair-Invoice-Report-'.now()->format('Y-m-d'))
+                : 'VRepair-Invoice-Report-'.now()->format('Y-m-d');
             $pdf = Pdf::loadView('pdf.report', [
                 'type' => "invoices ({$gstFilter})",
                 'rows' => $exportRows,
             ])->setPaper('a4', 'landscape');
 
-            return $pdf->download("vrepair-invoices-{$gstFilter}-".now()->format('Ymd-His').'.pdf');
+            return $pdf->download("{$baseExportName}.pdf");
         }
 
         return response()->json([

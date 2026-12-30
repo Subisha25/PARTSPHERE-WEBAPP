@@ -83,14 +83,19 @@ interface ReqRow {
   quotations_count: number;
 }
 
-type ReqQueue = 'all' | 'pending' | 'sent' | 'closed';
+type ReqQueue = 'all' | 'form' | 'voice' | 'pending' | 'sent' | 'closed';
 
 export function AdminRequestsPage() {
   const { showToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [queue, setQueue] = useState<ReqQueue>('all');
-  const [counts, setCounts] = useState<{ all: number; pending: number; sent: number; closed: number }>({
+  const initialQueue = (searchParams.get('queue') || 'all') as ReqQueue;
+  const [queue, setQueue] = useState<ReqQueue>(
+    ['all', 'form', 'voice', 'pending', 'sent', 'closed'].includes(initialQueue) ? initialQueue : 'all',
+  );
+  const [counts, setCounts] = useState<{ all: number; form: number; voice: number; pending: number; sent: number; closed: number }>({
     all: 0,
+    form: 0,
+    voice: 0,
     pending: 0,
     sent: 0,
     closed: 0,
@@ -133,13 +138,20 @@ export function AdminRequestsPage() {
     setError(null);
     try {
       const [rRes, pRes, tRes] = await Promise.all([
-        api.get<ApiResponse<{ data: ReqRow[]; counts?: { all: number; pending: number; sent: number; closed: number } }>>('/admin/parts-requests', { params: { queue: targetQueue } }),
+        api.get<ApiResponse<{ data: ReqRow[]; counts?: { all: number; form?: number; voice?: number; pending: number; sent: number; closed: number } }>>('/admin/parts-requests', { params: { queue: targetQueue } }),
         api.get<ApiResponse<CataloguePart[]>>('/admin/sphere-parts', { params: { per_page: 200 } }),
         api.get<ApiResponse<CategoryNode[]>>('/admin/category-tree'),
       ]);
       setRows(rRes.data.data.data ?? []);
       if (rRes.data.data.counts) {
-        setCounts(rRes.data.data.counts);
+        setCounts({
+          all: rRes.data.data.counts.all ?? 0,
+          form: rRes.data.data.counts.form ?? 0,
+          voice: rRes.data.data.counts.voice ?? 0,
+          pending: rRes.data.data.counts.pending ?? 0,
+          sent: rRes.data.data.counts.sent ?? 0,
+          closed: rRes.data.data.counts.closed ?? 0,
+        });
       }
       setParts(pRes.data.data ?? []);
       setCategoryTree(tRes.data.data ?? []);
@@ -315,25 +327,48 @@ export function AdminRequestsPage() {
           </Button>
         </div>
 
-        {/* Queue Tabs */}
-        <div className="inline-flex flex-wrap rounded-xl border border-[#E2EAE6] bg-white p-1 gap-1">
-          {[
-            { key: 'all' as ReqQueue, label: `All (${counts.all})` },
-            { key: 'pending' as ReqQueue, label: `Pending Quotation (${counts.pending})` },
-            { key: 'sent' as ReqQueue, label: `Quotation Sent / Waiting (${counts.sent})` },
-            { key: 'closed' as ReqQueue, label: `Accepted / Rejected (${counts.closed})` },
-          ].map((t) => (
-            <button
-              key={t.key}
-              type="button"
-              onClick={() => setQueue(t.key)}
-              className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
-                queue === t.key ? 'bg-[#102A35] text-white' : 'text-[#5A6B7C] hover:bg-[#F4F7F5]'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
+        {/* Primary Request Method Tabs (All | Form Requests | Voice Requests) */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex flex-wrap rounded-xl border border-[#E2EAE6] bg-white p-1 gap-1">
+            {[
+              { key: 'all' as ReqQueue, label: `All (${counts.all})` },
+              { key: 'form' as ReqQueue, label: `Form Requests (${counts.form})` },
+              { key: 'voice' as ReqQueue, label: `Voice Requests (${counts.voice})` },
+            ].map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => setQueue(t.key)}
+                className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                  queue === t.key ? 'bg-[#102A35] text-white' : 'text-[#5A6B7C] hover:bg-[#F4F7F5]'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Secondary Workflow Status Chips */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {[
+              { key: 'pending' as ReqQueue, label: `Pending (${counts.pending})` },
+              { key: 'sent' as ReqQueue, label: `Quoted (${counts.sent})` },
+              { key: 'closed' as ReqQueue, label: `Closed (${counts.closed})` },
+            ].map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => setQueue(t.key)}
+                className={`rounded-full px-3 py-1 text-[11px] font-semibold border transition-colors cursor-pointer ${
+                  queue === t.key
+                    ? 'bg-[#147D72] text-white border-[#147D72]'
+                    : 'bg-white text-[#5A6B7C] border-[#E2EAE6] hover:border-[#147D72]/50'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {error && <Alert variant="danger">{error}</Alert>}
@@ -369,15 +404,26 @@ export function AdminRequestsPage() {
             },
             {
               key: 'veh',
-              header: 'Part Name',
-              render: (r) => (
-                <div className="text-xs">
-                  <p className="font-semibold text-[#102A35]">
-                    {r.items.map((it) => it.part_name).join(', ') || r.equipment_name || '—'}
-                  </p>
-                  {r.category_name && <p className="text-[11px] text-[#8292A1]">{r.category_name}</p>}
-                </div>
-              ),
+              header: 'Part & Category',
+              render: (r) => {
+                const imgCount = r.items.reduce((sum, it) => sum + (it.photos?.length ?? 0), 0);
+                return (
+                  <div className="text-xs space-y-0.5">
+                    <p className="font-semibold text-[#102A35]">
+                      {r.items.map((it) => it.part_name).join(', ') || r.equipment_name || '—'}
+                    </p>
+                    <p className="text-[11px] text-[#8292A1]">
+                      {r.category_name || '—'}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                      <Badge variant={r.submission_mode === 'VOICE_AI' ? 'mint' : 'neutral'}>
+                        {r.submission_mode === 'VOICE_AI' ? 'Voice Request' : 'Form Request'}
+                      </Badge>
+                      {imgCount > 0 && <Badge variant="neutral">{imgCount} photo{imgCount > 1 ? 's' : ''}</Badge>}
+                    </div>
+                  </div>
+                );
+              },
             },
             {
               key: 'brand',
@@ -547,11 +593,8 @@ export function AdminRequestsPage() {
             const calc = computeLinePaise(it.quantity, it.unit_price, it.gst_rate);
             const priceDisplay = calc.unitValid ? formatCurrency(calc.unitPaise / 100) : '—';
             const amountDisplay = calc.unitValid ? formatCurrency(calc.amountPaise / 100) : '—';
-            const catNode = categoryTree.find((c) => c.name === it.category_filter);
-            const subOpts = (catNode?.subcategories ?? []).map((s) => ({ value: s.name, label: s.name }));
             const filteredParts = parts.filter((p) => {
               if (it.category_filter && p.category_name !== it.category_filter) return false;
-              if (it.subcategory_filter && p.subcategory_name !== it.subcategory_filter) return false;
               return true;
             });
             const selectedPart = it.part_id ? parts.find((p) => String(p.id) === it.part_id) : null;
@@ -580,7 +623,7 @@ export function AdminRequestsPage() {
                   )}
                 </div>
 
-                <div className="grid sm:grid-cols-3 gap-2">
+                <div className="grid sm:grid-cols-2 gap-2">
                   <SearchableSelect
                     label="Category Filter"
                     placeholder="All categories"
@@ -589,18 +632,6 @@ export function AdminRequestsPage() {
                     onChange={(val) =>
                       setQItems((prev) =>
                         prev.map((x, i) => (i === idx ? { ...x, category_filter: val, subcategory_filter: '' } : x)),
-                      )
-                    }
-                  />
-                  <SearchableSelect
-                    label="Subcategory Filter"
-                    placeholder="All subcategories"
-                    value={it.subcategory_filter}
-                    disabled={!it.category_filter}
-                    options={subOpts}
-                    onChange={(val) =>
-                      setQItems((prev) =>
-                        prev.map((x, i) => (i === idx ? { ...x, subcategory_filter: val } : x)),
                       )
                     }
                   />
@@ -614,6 +645,7 @@ export function AdminRequestsPage() {
                       label: p.name,
                       sublabel: [
                         p.brand,
+                        p.part_number ? `#${p.part_number}` : null,
                         p.part_source === 'SUPPLIER_STOCK' ? 'Supplier Stock' : 'Our Stock',
                         `Avail: ${p.available_stock ?? 0}`,
                       ]

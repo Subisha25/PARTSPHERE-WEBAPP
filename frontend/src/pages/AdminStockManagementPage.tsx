@@ -192,11 +192,10 @@ export function AdminStockManagementPage() {
     },
     {
       key: 'cat',
-      header: 'Category / Subcategory',
+      header: 'Category',
       render: (r: PartRow) => (
         <div className="text-xs">
           <p className="font-medium text-[#102A35]">{r.category_name}</p>
-          <p className="text-[#8292A1]">{r.subcategory_name || '—'}</p>
         </div>
       ),
     },

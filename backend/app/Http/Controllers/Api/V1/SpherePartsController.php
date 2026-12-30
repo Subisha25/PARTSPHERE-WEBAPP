@@ -133,6 +133,13 @@ class SpherePartsController extends Controller
                 ? (int) $p->vendorStocks->where('vendor_id', $p->vendor_id)->sum('available_quantity')
                 : ($p->warehouseStock ? max(0, (int) $p->warehouseStock->quantity_on_hand - (int) $p->warehouseStock->quantity_reserved - (int) $p->warehouseStock->quantity_damaged) : 0);
 
+            $images = is_array($p->images) ? $p->images : [];
+            $firstImageId = null;
+            if (! empty($images)) {
+                $first = $images[0];
+                $firstImageId = is_array($first) ? ($first['id'] ?? null) : null;
+            }
+
             return [
                 'id' => $p->id,
                 'name' => $p->name,
@@ -146,6 +153,8 @@ class SpherePartsController extends Controller
                 'selling_price' => (float) $p->selling_price,
                 'available_stock' => $available,
                 'stock_status' => $available > 0 ? 'IN_STOCK' : 'OUT_OF_STOCK',
+                'primary_image_id' => $firstImageId,
+                'image_url' => $firstImageId ? "/catalogue/parts/{$p->id}/images/{$firstImageId}" : null,
             ];
         })->values();
 

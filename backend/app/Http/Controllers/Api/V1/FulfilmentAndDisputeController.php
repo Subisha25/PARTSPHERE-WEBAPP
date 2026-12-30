@@ -397,9 +397,11 @@ class FulfilmentAndDisputeController extends Controller
             }
 
             $lockedOrder = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $autoComplete = strtoupper((string) ($lockedOrder->payment_status ?? 'PENDING')) === 'SUCCESS';
             $lockedOrder->forceFill([
-                'status' => 'DELIVERED',
+                'status' => $autoComplete ? 'COMPLETED' : 'DELIVERED',
                 'delivered_at' => $lockedOrder->delivered_at ?? now(),
+                'completed_at' => $autoComplete ? ($lockedOrder->completed_at ?? now()) : $lockedOrder->completed_at,
                 'technician_review' => $reviewText,
             ])->save();
 
@@ -410,8 +412,9 @@ class FulfilmentAndDisputeController extends Controller
                 $this->invoiceService->syncOrderInvoiceIfExists($freshOrder);
             }
 
-            AuditLogger::log('DELIVERY_CONFIRMED', 'fulfilment', "Technician confirmed delivery for {$lockedOrder->order_number}. Status: DELIVERED.", $request->user(), Order::class, $lockedOrder->id, ['review' => $reviewText], $request);
-            NotificationService::notifySuperAdmins('DELIVERY_CONFIRMED', 'Order Delivered — Review Submitted', "Order {$lockedOrder->order_number} marked DELIVERED by technician. Review: {$reviewText}", 'success', "/admin/orders/{$lockedOrder->id}");
+            $statusWord = $autoComplete ? 'COMPLETED' : 'DELIVERED';
+            AuditLogger::log($autoComplete ? 'ORDER_COMPLETED' : 'DELIVERY_CONFIRMED', 'fulfilment', "Technician confirmed delivery for {$lockedOrder->order_number}. Status: {$statusWord}.", $request->user(), Order::class, $lockedOrder->id, ['review' => $reviewText], $request);
+            NotificationService::notifySuperAdmins($autoComplete ? 'ORDER_COMPLETED' : 'DELIVERY_CONFIRMED', $autoComplete ? 'Order Completed — Delivered & Paid' : 'Order Delivered — Review Submitted', "Order {$lockedOrder->order_number} marked {$statusWord} by technician. Review: {$reviewText}", 'success', "/admin/orders/{$lockedOrder->id}");
 
             $actor = $request->user();
             $techUid = $profile->user_id;
@@ -424,15 +427,22 @@ class FulfilmentAndDisputeController extends Controller
                 ->value('id');
             $videoTag = $unboxVidId ? " [[UNBOXING_VIDEO:{$unboxVidId}]]" : '';
             $invoiceTag = ($finalInvoice && $finalized['finalized_now']) ? " [[INVOICE:{$finalInvoice->id}]]" : '';
-            $chatMsg = ($finalInvoice && $finalized['finalized_now'])
-                ? "You paid for this order successfully. Delivery confirmed for order {$orderNum} with unboxing video and your final invoice is ready. {$adminOrderUrl}{$videoTag}{$invoiceTag}"
-                : "Delivery confirmed for order {$orderNum}. Unboxing video & review submitted. Status: DELIVERED. {$adminOrderUrl}{$videoTag}";
+            $chatMsg = $autoComplete
+                ? "Your Order Has Been Delivered\n{$orderNum}\nYou paid for this order successfully. {$adminOrderUrl}{$videoTag}{$invoiceTag}"
+                : "Your Order Has Been Delivered\n{$orderNum} {$adminOrderUrl}{$videoTag}";
             DB::afterCommit(function () use ($actor, $techUid, $chatMsg) {
                 $this->chatService->postPrivateOrderMessage($actor, $techUid, $chatMsg);
             });
         });
 
-        return response()->json(['success' => true, 'message' => 'Delivery confirmed. Order status is now DELIVERED.', 'data' => $order->fresh()]);
+        $freshAfter = $order->fresh();
+        return response()->json([
+            'success' => true,
+            'message' => $freshAfter->status === 'COMPLETED'
+                ? 'Delivery confirmed and payment is already verified. Order status is now COMPLETED.'
+                : 'Delivery confirmed. Order status is now DELIVERED.',
+            'data' => $freshAfter,
+        ]);
     }
 
     public function streamDeliveryEvidence(Request $request, DeliveryEvidence $evidence): StreamedResponse

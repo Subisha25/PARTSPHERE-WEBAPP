@@ -454,6 +454,12 @@ class AiAssistantService
             }
         }
 
+        // Extract explicit spoken dimensions/sizes (only when explicitly mentioned — never invented from photos)
+        $extractedDimensions = null;
+        if (preg_match_all('/(\d+(?:\.\d+)?\s*(?:inch(?:es)?|in|இன்ச்|இன்செஸ்ட்|இன்சஸ்|cm|செ\.மீ|mm|மி\.மீ|ft|feet|ton|hp|volt|watt|hz|kg|ltr))/iu', $clean, $dm)) {
+            $extractedDimensions = implode(', ', array_unique(array_map('trim', $dm[1])));
+        }
+
         // Overall confidence
         $confidence = ($partName && $brand && $quantity !== null)
             ? ($qtyConfidence === 'high' ? 'high' : 'medium')
@@ -470,8 +476,9 @@ class AiAssistantService
             'qty_confidence' => $qtyConfidence,
             'needs_clarification' => $partName === null || $quantity === null,
             'visible_details' => null,
-            'estimated_dimensions' => null,
-            'dimension_warning' => (bool) preg_match('/(\d+(?:\.\d+)?\s*(?:inch|இன்ச்|இன்செஸ்ட்|cm|mm))/iu', $lower),
+            'estimated_dimensions' => $extractedDimensions,
+            'extracted_dimensions' => $extractedDimensions,
+            'dimension_warning' => $extractedDimensions !== null,
             'image_blurry' => false,
             'confidence' => $confidence,
             'notes' => $clean,

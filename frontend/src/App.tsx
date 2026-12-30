@@ -18,13 +18,13 @@ import { TechnicianOrdersPage } from './pages/TechnicianOrdersPage';
 import { TechnicianOrderDetailPage } from './pages/TechnicianOrderDetailPage';
 import { TechnicianDisputesPage } from './pages/TechnicianDisputesPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
+import { AdminManageHubPage } from './pages/AdminManageHubPage';
 import { AdminTechniciansPage } from './pages/AdminTechniciansPage';
 import { AdminTechnicianDetailPage } from './pages/AdminTechnicianDetailPage';
 import { AdminVendorsPage } from './pages/AdminVendorsPage';
 import { AdminSupplierDetailPage } from './pages/AdminSupplierDetailPage';
 import { AdminCataloguePage } from './pages/AdminCataloguePage';
 import { AdminCategoriesPage } from './pages/AdminCategoriesPage';
-import { AdminSubcategoriesPage } from './pages/AdminSubcategoriesPage';
 import { SpherePartsPage } from './pages/SpherePartsPage';
 import { VendorRegisterPage } from './pages/VendorRegisterPage';
 import { AdminInventoryPage } from './pages/AdminInventoryPage';
@@ -66,6 +66,7 @@ export default function App() {
             {/* Super Admin routes */}
             <Route element={<ProtectedRoute allowedRoles={['SUPER_ADMIN']} />}>
               <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
+              <Route path="/admin/manage" element={<AdminManageHubPage />} />
               <Route path="/admin/reports" element={<AdminReportsPage />} />
               <Route path="/admin/technicians" element={<AdminTechniciansPage />} />
               <Route
@@ -92,7 +93,7 @@ export default function App() {
               <Route path="/admin/sphere-parts" element={<SpherePartsPage />} />
               <Route path="/admin/our-spare-parts" element={<Navigate to="/our-spare-parts" replace />} />
               <Route path="/admin/categories" element={<AdminCategoriesPage />} />
-              <Route path="/admin/subcategories" element={<AdminSubcategoriesPage />} />
+              <Route path="/admin/subcategories" element={<Navigate to="/admin/categories" replace />} />
               <Route path="/admin/vehicle-brands" element={<AdminCataloguePage defaultTab="brands" />} />
               <Route path="/admin/vehicle-models" element={<AdminCataloguePage defaultTab="models" />} />
               <Route path="/admin/vehicle-variants" element={<AdminCataloguePage defaultTab="variants" />} />

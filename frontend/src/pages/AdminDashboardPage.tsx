@@ -62,18 +62,19 @@ export function AdminDashboardPage() {
   const kpiCards = [
     { label: 'Total Technicians', value: kpis?.total_technicians ?? 0, icon: Users, accent: 'text-[#102A35]', bg: 'bg-[#102A35]/8', to: '/admin/technicians' },
     { label: 'Pending Technicians', value: kpis?.pending_verifications ?? 0, icon: UserCheck, accent: 'text-[#8A611C]', bg: 'bg-[#FBF6EC]', to: '/admin/technician-verifications' },
+    { label: 'Pending Suppliers', value: kpis?.pending_vendors ?? 0, icon: Store, accent: 'text-[#8A611C]', bg: 'bg-[#FBF6EC]', to: '/admin/supplier-verifications' },
     { label: 'Verified Suppliers', value: kpis?.verified_vendors ?? 0, icon: Store, accent: 'text-[#147D72]', bg: 'bg-[#E8F4F2]', to: '/admin/suppliers' },
     { label: 'Total Parts', value: kpis?.total_parts ?? 0, icon: Boxes, accent: 'text-[#102A35]', bg: 'bg-[#102A35]/8', to: '/admin/sphere-parts?tab=ALL' },
     { label: 'Warehouse Stock (Qty)', value: kpis?.total_warehouse_stock ?? 0, icon: Warehouse, accent: 'text-[#147D72]', bg: 'bg-[#E8F4F2]', to: '/admin/stock?tab=warehouse' },
     { label: 'Supplier Stock (Qty)', value: kpis?.vendor_stock ?? 0, icon: Boxes, accent: 'text-[#0F665D]', bg: 'bg-[#35B7A1]/15', to: '/admin/stock?tab=supplier' },
     { label: 'Out of Stock', value: kpis?.out_of_stock_parts ?? 0, icon: Warehouse, accent: 'text-[#B42318]', bg: 'bg-[#FEF3F2]', to: '/admin/stock?tab=alerts' },
-    { label: 'Pending Requests', value: kpis?.pending_parts_requests ?? 0, icon: ClipboardList, accent: 'text-[#8A611C]', bg: 'bg-[#FBF6EC]', to: '/admin/parts-requests' },
-    { label: 'Quotations Awaiting', value: kpis?.active_quotations ?? 0, icon: Activity, accent: 'text-[#8A611C]', bg: 'bg-[#FBF6EC]', to: '/admin/parts-requests' },
-    { label: 'Confirmed Orders', value: kpis?.confirmed_orders ?? 0, icon: ShoppingCart, accent: 'text-[#102A35]', bg: 'bg-[#102A35]/8', to: '/admin/orders' },
-    { label: 'Shipped Orders', value: kpis?.shipped_orders ?? kpis?.dispatched_orders ?? 0, icon: Truck, accent: 'text-[#147D72]', bg: 'bg-[#E8F4F2]', to: '/admin/orders' },
-    { label: 'Delivered Orders', value: kpis?.delivered_orders ?? 0, icon: Truck, accent: 'text-[#147D72]', bg: 'bg-[#E8F4F2]', to: '/admin/orders' },
-    { label: 'Awaiting Payment', value: kpis?.awaiting_payment_orders ?? 0, icon: Building2, accent: 'text-[#8A611C]', bg: 'bg-[#FBF6EC]', to: '/admin/orders' },
-    { label: 'Completed Orders', value: kpis?.completed_orders ?? 0, icon: ShoppingCart, accent: 'text-[#147D72]', bg: 'bg-[#E8F4F2]', to: '/admin/orders' },
+    { label: 'Pending Requests', value: kpis?.pending_parts_requests ?? 0, icon: ClipboardList, accent: 'text-[#8A611C]', bg: 'bg-[#FBF6EC]', to: '/admin/parts-requests?queue=pending' },
+    { label: 'Quotations Awaiting', value: kpis?.active_quotations ?? 0, icon: Activity, accent: 'text-[#8A611C]', bg: 'bg-[#FBF6EC]', to: '/admin/parts-requests?queue=sent' },
+    { label: 'Confirmed Orders', value: kpis?.confirmed_orders ?? 0, icon: ShoppingCart, accent: 'text-[#102A35]', bg: 'bg-[#102A35]/8', to: '/admin/orders?tab=confirmed' },
+    { label: 'Shipped Orders', value: kpis?.shipped_orders ?? kpis?.dispatched_orders ?? 0, icon: Truck, accent: 'text-[#147D72]', bg: 'bg-[#E8F4F2]', to: '/admin/orders?tab=shipped' },
+    { label: 'Delivered Orders', value: kpis?.delivered_orders ?? 0, icon: Truck, accent: 'text-[#147D72]', bg: 'bg-[#E8F4F2]', to: '/admin/orders?tab=delivered' },
+    { label: 'Awaiting Payment', value: kpis?.awaiting_payment_orders ?? 0, icon: Building2, accent: 'text-[#8A611C]', bg: 'bg-[#FBF6EC]', to: '/admin/orders?tab=payment_pending' },
+    { label: 'Completed Orders', value: kpis?.completed_orders ?? 0, icon: ShoppingCart, accent: 'text-[#147D72]', bg: 'bg-[#E8F4F2]', to: '/admin/orders?tab=completed' },
   ];
 
   const hasInventoryData = (data?.inventory_split ?? []).some((d) => d.quantity > 0);
@@ -87,7 +88,58 @@ export function AdminDashboardPage() {
         pending_payments: kpis?.pending_payments,
       }}
     >
-      <div className="space-y-6 animate-fade-in">
+      {/* Mobile App-Style Compact KPI Home (< 768px) */}
+      <div className="md:hidden space-y-3.5 animate-fade-in">
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h1 className="text-lg font-bold text-[#102A35]">Overview</h1>
+            <p className="text-[11px] text-[#5A6B7C]">Live VRepair operations</p>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={loadDashboard}
+            isLoading={loading}
+            leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+          >
+            Refresh
+          </Button>
+        </div>
+
+        {error && <Alert variant="danger">{error}</Alert>}
+
+        <div className="grid grid-cols-2 gap-2.5">
+          {kpiCards.map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link key={item.label} to={item.to} className="block active:scale-[0.98] transition-transform">
+                <Card className="h-full border-[#E2EAE6] shadow-xs">
+                  <CardContent className="p-3 flex flex-col justify-between gap-2 h-full">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <div className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${item.bg} ${item.accent}`}>
+                        <Icon className="h-4 w-4" />
+                      </div>
+                      {loading && !data ? (
+                        <div className="h-5 w-10 rounded bg-[#E2EAE6]/70 animate-pulse" />
+                      ) : (
+                        <p className="text-lg font-bold text-[#102A35] tabular-nums font-display">
+                          {formatNumber(item.value)}
+                        </p>
+                      )}
+                    </div>
+                    <p className="text-[11px] font-medium text-[#5A6B7C] leading-tight line-clamp-2">
+                      {item.label}
+                    </p>
+                  </CardContent>
+                </Card>
+              </Link>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Tablet & Desktop Admin Dashboard (>= 768px) — preserved unchanged */}
+      <div className="hidden md:block space-y-6 animate-fade-in">
         {/* Page Heading */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>

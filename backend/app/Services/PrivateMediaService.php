@@ -16,12 +16,14 @@ class PrivateMediaService
         'image/jpeg' => 'jpg',
         'image/png' => 'png',
         'image/webp' => 'webp',
+        'image/gif' => 'gif',
     ];
 
     private const DOC_MIMES = [
         'image/jpeg' => 'jpg',
         'image/png' => 'png',
         'image/webp' => 'webp',
+        'image/gif' => 'gif',
         'application/pdf' => 'pdf',
     ];
 

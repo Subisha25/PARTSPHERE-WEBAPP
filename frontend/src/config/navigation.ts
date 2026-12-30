@@ -5,7 +5,6 @@ import {
   Database,
   FileSpreadsheet,
   FileText,
-  FolderTree,
   Layers,
   LayoutDashboard,
   MessageCircle,
@@ -42,7 +41,6 @@ export const ADMIN_NAVIGATION: NavItem[] = [
     icon: Database,
     children: [
       { label: 'Categories', path: '/admin/categories', icon: Layers },
-      { label: 'Subcategories', path: '/admin/subcategories', icon: FolderTree },
       { label: 'Parts Catalogue', path: '/admin/sphere-parts', icon: Wrench },
       { label: 'Suppliers', path: '/admin/suppliers', icon: Store },
       { label: 'Technician Management', path: '/admin/technicians', icon: Users },

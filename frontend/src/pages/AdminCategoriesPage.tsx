@@ -123,7 +123,6 @@ export function AdminCategoriesPage() {
   const columns: Column<CategoryRow>[] = [
     { key: 'name', header: 'Category Name', render: (r) => <span className="font-semibold text-[#102A35]">{r.name}</span> },
     { key: 'desc', header: 'Description', render: (r) => <span className="text-xs text-[#5A6B7C]">{r.description || '—'}</span> },
-    { key: 'subs', header: 'Subcategories', render: (r) => <Badge variant="neutral">{r.subcategories_count}</Badge> },
     { key: 'parts', header: 'Parts Using', render: (r) => <Badge variant="champagne">{r.parts_count}</Badge> },
     { key: 'status', header: 'Status', render: (r) => <Badge variant={r.is_active ? 'emerald' : 'danger'} dot>{r.is_active ? 'Active' : 'Inactive'}</Badge> },
     {

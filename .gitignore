@@ -23,6 +23,13 @@ backend/storage/logs/*.log
 backend/storage/app/private/documents/*
 !backend/storage/app/private/documents/.gitkeep
 
+# Local HTTPS development certificates (never commit private keys)
+frontend/certs/
+*.pem
+*.key
+*.crt
+*.pfx
+
 # Editor / OS
 .vscode/
 .idea/

@@ -304,21 +304,6 @@ export function AdminOrderDetailPage() {
     }
   };
 
-  const handleCompleteOrder = async () => {
-    if (!order) return;
-    setBusyAction('complete');
-    setError(null);
-    try {
-      await api.post(`/admin/orders/${order.id}/complete`);
-      showToast('success', 'Order Completed', 'Order has been closed successfully.');
-      loadOrder();
-    } catch (err) {
-      setError(extractApiError(err, 'Could not complete order.'));
-    } finally {
-      setBusyAction(null);
-    }
-  };
-
   const handleDownloadInvoice = async (invId: number, invNo: string) => {
     try {
       const res = await api.get<Blob>(`/invoices/${invId}/pdf?download=1`, { responseType: 'blob' });
@@ -426,7 +411,7 @@ export function AdminOrderDetailPage() {
                         )}
                       </div>
                       <div className="flex flex-wrap gap-1.5">
-                        <Button variant="outline" size="sm" onClick={() => void handleDownloadInvoice(primaryInvoice.id, primaryInvoice.invoice_number)} leftIcon={<Download className="h-3.5 w-3.5" />}>
+                        <Button variant="outline" size="sm" onClick={() => void handleDownloadInvoice(primaryInvoice.id, order.order_number)} leftIcon={<Download className="h-3.5 w-3.5" />}>
                           Download Invoice
                         </Button>
                         {order.status === 'COMPLETED' && primaryInvoice.email_delivery_status !== 'SENT' && (
@@ -461,7 +446,7 @@ export function AdminOrderDetailPage() {
             <Card>
               <CardHeader
                 title="Order Workflow Actions"
-                description="Auto-upload packing video → Select shipped date & mark SHIPPED → Technician confirms delivery → Confirm Payment → Complete Order."
+                description="Auto-upload packing video → Select shipped date & mark SHIPPED → Technician confirms delivery → Confirm Payment. Order completes automatically when Delivered AND Paid."
               />
               <CardContent className="space-y-4">
                 <div className="grid lg:grid-cols-3 gap-4">
@@ -559,27 +544,24 @@ export function AdminOrderDetailPage() {
                     )}
                   </div>
 
-                  {/* Close Order */}
+                  {/* Automatic Completion Status (manual Complete/Close button removed per workflow rule) */}
                   <div className="rounded-xl border border-[#E2EAE6] bg-[#F4F7F5]/45 p-3.5 space-y-2.5 flex flex-col justify-between">
                     <div>
-                      <p className="text-xs font-bold text-[#102A35] flex items-center gap-1.5"><PackageCheck className="h-4 w-4 text-[#147D72]" />Complete / Close Order</p>
+                      <p className="text-xs font-bold text-[#102A35] flex items-center gap-1.5"><PackageCheck className="h-4 w-4 text-[#147D72]" />Order Completion</p>
                       <p className="text-[11px] text-[#5A6B7C] mt-1">
-                        Requires <strong>DELIVERED</strong> (Technician unboxing video + review) AND payment <strong>Paid</strong>.
+                        Orders move automatically to <strong>COMPLETED</strong> once delivery is confirmed (<strong>DELIVERED</strong>) AND payment is confirmed (<strong>SUCCESS</strong>).
                       </p>
                     </div>
-                    {order.status === 'COMPLETED' ? (
-                      <Badge variant="emerald">Order Closed (COMPLETED)</Badge>
+                    {order.status === 'COMPLETED' || (order.status === 'DELIVERED' && order.payment_status === 'SUCCESS') ? (
+                      <Badge variant="emerald">Automatically Completed</Badge>
                     ) : (
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        disabled={order.status !== 'DELIVERED' || order.payment_status !== 'SUCCESS'}
-                        isLoading={busyAction === 'complete'}
-                        onClick={() => void handleCompleteOrder()}
-                        leftIcon={<CheckCircle2 className="h-3.5 w-3.5" />}
-                      >
-                        Complete / Close Order
-                      </Button>
+                      <Badge variant="neutral">
+                        {order.status === 'DELIVERED'
+                          ? 'Awaiting Payment (SUCCESS)'
+                          : order.payment_status === 'SUCCESS'
+                            ? 'Awaiting Delivery Confirmation'
+                            : 'Awaiting Delivery & Payment'}
+                      </Badge>
                     )}
                   </div>
                 </div>
@@ -600,7 +582,7 @@ export function AdminOrderDetailPage() {
                   <thead className="bg-[#F4F7F5] text-[#5A6B7C] border-b border-[#E2EAE6]">
                     <tr>
                       <th className="text-left px-4 py-2.5">Part</th>
-                      <th className="text-left px-4 py-2.5">Category / Subcategory</th>
+                      <th className="text-left px-4 py-2.5">Category</th>
                       <th className="text-left px-4 py-2.5">Part #</th>
                       <th className="text-right px-4 py-2.5">Qty</th>
                       <th className="text-right px-4 py-2.5">Unit Price</th>
@@ -620,7 +602,7 @@ export function AdminOrderDetailPage() {
                             </div>
                           </div>
                         </td>
-                        <td className="px-4 py-3 text-[#5A6B7C]">{it.part?.category_name || '—'}{it.part?.subcategory_name ? ` / ${it.part.subcategory_name}` : ''}</td>
+                        <td className="px-4 py-3 text-[#5A6B7C]">{it.part?.category_name || '—'}</td>
                         <td className="px-4 py-3 font-mono">{it.part_number || '—'}</td>
                         <td className="px-4 py-3 text-right font-mono">{it.quantity}</td>
                         <td className="px-4 py-3 text-right font-mono">{formatCurrency(Number(it.unit_price))}</td>

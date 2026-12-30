@@ -34,6 +34,7 @@ export function AdminReportsPage() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [status, setStatus] = useState('');
+  const [paymentStatus, setPaymentStatus] = useState('');
   const [search, setSearch] = useState('');
   const [rows, setRows] = useState<Array<Record<string, unknown>>>([]);
   const [summary, setSummary] = useState<InvoiceSummary | null>(null);
@@ -52,6 +53,7 @@ export function AdminReportsPage() {
           from: from || undefined,
           to: to || undefined,
           status: status || undefined,
+          payment_status: paymentStatus || undefined,
           search: search.trim() || undefined,
           gst_filter: type === 'invoices' ? activeGst : undefined,
         },
@@ -77,17 +79,32 @@ export function AdminReportsPage() {
           from: from || undefined,
           to: to || undefined,
           status: status || undefined,
+          payment_status: paymentStatus || undefined,
           search: search.trim() || undefined,
           gst_filter: type === 'invoices' ? gstFilter : undefined,
           export: format,
         },
         responseType: 'blob',
       });
+      const disposition = String(res.headers?.['content-disposition'] ?? '');
+      const utfMatch = disposition.match(/filename\*=UTF-8''([^;]+)/i);
+      const plainMatch = disposition.match(/filename="?([^";]+)"?/i);
+      const serverName = utfMatch?.[1]
+        ? decodeURIComponent(utfMatch[1].replace(/["']/g, '').trim())
+        : plainMatch?.[1]?.trim() || null;
+      const today = new Date().toISOString().slice(0, 10);
+      const fallbackName =
+        type === 'invoices'
+          ? `VRepair-Invoice-Report-${today}.${format}`
+          : `VRepair-${type}-Report-${today}.${format}`;
+
       const url = URL.createObjectURL(res.data);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `vrepair-${type}${type === 'invoices' ? `-${gstFilter}` : ''}-report.${format}`;
+      a.download = serverName || fallbackName;
+      document.body.appendChild(a);
       a.click();
+      a.remove();
       URL.revokeObjectURL(url);
     } catch (err) {
       setError(extractApiError(err));
@@ -180,17 +197,31 @@ export function AdminReportsPage() {
                   ? [
                       { value: 'PENDING', label: 'PENDING' },
                       { value: 'SUCCESS', label: 'PAID / SUCCESS' },
+                      { value: 'FAILED', label: 'FAILED' },
                     ]
                   : [
                       { value: 'CONFIRMED', label: 'CONFIRMED' },
                       { value: 'SHIPPED', label: 'SHIPPED' },
-                      { value: 'DELIVERED', label: 'DELIVERED' },
-                      { value: 'COMPLETED', label: 'COMPLETED' },
+                      { value: 'DELIVERED', label: 'DELIVERED (Unpaid)' },
+                      { value: 'COMPLETED', label: 'COMPLETED (Paid)' },
                       { value: 'ACCEPTED', label: 'ACCEPTED' },
                       { value: 'REJECTED', label: 'REJECTED' },
                     ]
               }
             />
+            {type === 'orders' && (
+              <Select
+                label="Payment Status"
+                value={paymentStatus}
+                onChange={(e) => setPaymentStatus(e.target.value)}
+                placeholder="All Payments"
+                options={[
+                  { value: 'PENDING', label: 'Pending' },
+                  { value: 'SUCCESS', label: 'Paid / SUCCESS' },
+                  { value: 'FAILED', label: 'Failed' },
+                ]}
+              />
+            )}
             <Input label="Search" placeholder="Invoice, Order, Tech..." value={search} onChange={(e) => setSearch(e.target.value)} />
             <Button variant="primary" onClick={() => void load()} leftIcon={<RefreshCw className="h-3.5 w-3.5" />}>
               Run Report

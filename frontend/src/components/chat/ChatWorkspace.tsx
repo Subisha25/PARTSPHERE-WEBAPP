@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  ArrowDown,
+  ArrowLeft,
   Check,
   CheckCheck,
+  ClipboardPlus,
   Download,
   FileText,
   MessageSquarePlus,
@@ -22,7 +25,7 @@ import { useAuth } from '../../context/AuthContext';
 import { api } from '../../lib/api';
 import { cn, extractApiError, formatDateTime } from '../../lib/utils';
 import { VoiceRecorder, type RecordedVoice } from '../ui/VoiceRecorder';
-import { TamilVoiceRequestPanel } from '../technician/TamilVoiceAssistant';
+import { PartRequestWizard } from '../technician/PartRequestWizard';
 import {
   ChatInvoiceCard,
   ChatOrderCard,
@@ -72,7 +75,7 @@ function ChatOrderVideoEmbed({ kind, id }: { kind: 'PACKING_VIDEO' | 'UNBOXING_V
     );
   }
   return (
-    <div className="mt-1.5 space-y-1 max-w-[260px]">
+    <div className="mt-1.5 space-y-1 max-w-full sm:max-w-[260px]">
       <video src={url} controls playsInline className="w-full max-h-44 rounded-lg border border-black/15 bg-black object-contain" />
       <p className="text-[9px] opacity-75">{kind === 'PACKING_VIDEO' ? 'Authorized Packing Video' : 'Authorized Unboxing Video'}</p>
     </div>
@@ -110,9 +113,18 @@ function renderChatBodyWithLinksAndVideo(
 
   const linkRegex = /(\/(?:technician|admin)\/orders\/\d+)/g;
   const parts = cleaned.split(linkRegex);
+  const orderNumberMatch = cleaned.match(/\b(ORD-[A-Z0-9-]+)\b/i);
+  const extractedOrderNo = orderNumberMatch?.[1]?.toUpperCase() ?? null;
+  const isDeliveredMsg = /your order has been delivered/i.test(cleaned);
 
   return (
     <>
+      {isDeliveredMsg && cards.length > 0 && (
+        <div className={cn('mb-1 text-xs leading-snug', isMine ? 'text-white' : 'text-[#102A35]')}>
+          <p className="font-bold">Your Order Has Been Delivered</p>
+          {extractedOrderNo && <p className={cn('font-mono text-[11px] font-semibold', isMine ? 'text-[#35B7A1]' : 'text-[#147D72]')}>{extractedOrderNo}</p>}
+        </div>
+      )}
       {cleaned && cards.length === 0 && (
         <p className="text-xs leading-relaxed whitespace-pre-wrap break-words">
           {parts.map((seg, i) =>
@@ -159,7 +171,7 @@ function renderChatBodyWithLinksAndVideo(
             />
           );
         }
-        return <ChatInvoiceCard key={`${c.kind}-${c.id}`} id={c.id} />;
+        return <ChatInvoiceCard key={`${c.kind}-${c.id}`} id={c.id} orderNumber={extractedOrderNo} />;
       })}
     </>
   );
@@ -213,7 +225,7 @@ function AuthorizedAttachment({ att }: { att: ChatAttachment }) {
 
   if (isAudio) {
     return (
-      <div className="mt-1.5 rounded-lg border border-current/20 bg-black/10 px-2.5 py-2 space-y-1 max-w-[260px]">
+      <div className="mt-1.5 rounded-lg border border-current/20 bg-black/10 px-2.5 py-2 space-y-1 max-w-full sm:max-w-[260px]">
         <div className="flex items-center justify-between gap-2 text-[10px] font-medium">
           <span className="inline-flex items-center gap-1 truncate">
             <Volume2 className="h-3 w-3 shrink-0" />
@@ -291,6 +303,7 @@ export function ChatWorkspace({
   const [showMembers, setShowMembers] = useState(false);
   const [showNewDirect, setShowNewDirect] = useState(false);
   const [techList, setTechList] = useState<ChatUserSummary[]>([]);
+  const [mobileThreadOpen, setMobileThreadOpen] = useState(false);
 
   const [convSearch, setConvSearch] = useState('');
   const [msgSearch, setMsgSearch] = useState('');
@@ -298,9 +311,19 @@ export function ChatWorkspace({
   const [files, setFiles] = useState<File[]>([]);
   const [pendingVoice, setPendingVoice] = useState<RecordedVoice | null>(null);
   const [voicePanelOpen, setVoicePanelOpen] = useState(false);
+  const [partRequestOpen, setPartRequestOpen] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const lastMsgIdRef = useRef<number>(0);
+  const pollDelayRef = useRef<number>(3000);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
+  const messagesContentRef = useRef<HTMLDivElement>(null);
+  const isNearBottomRef = useRef<boolean>(true);
+  const stickToBottomRef = useRef<boolean>(true);
+  const needsInitialScrollRef = useRef<boolean>(true);
+  const prevScrollHeightRef = useRef<number>(0);
+  const lastRenderedLastIdRef = useRef<number>(0);
+  const [newMsgCount, setNewMsgCount] = useState(0);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
@@ -405,12 +428,14 @@ export function ChatWorkspace({
   }, [loadConversationsAndInit]);
 
   const loadMessages = useCallback(
-    async (convId: number, opts?: { beforeId?: number; silent?: boolean }) => {
+    async (convId: number, opts?: { beforeId?: number; afterId?: number; silent?: boolean }): Promise<boolean> => {
       try {
+        const isIncremental = Boolean(opts?.afterId && opts.afterId > 0);
         const res = await api.get<
           ApiResponse<{
             messages: ChatMessage[];
             has_more: boolean;
+            last_message_id?: number;
             typing_users: Array<{ user_id: number; name: string }>;
             pinned_messages: ChatMessage[];
           }>
@@ -418,50 +443,218 @@ export function ChatWorkspace({
           params: {
             limit: compact ? 25 : 40,
             before_id: opts?.beforeId,
+            after_id: opts?.afterId,
             search: msgSearch || undefined,
           },
         });
         const d = res.data.data;
+        const incoming = d.messages ?? [];
         if (opts?.beforeId) {
-          setMessages((prev) => [...d.messages, ...prev]);
+          prevScrollHeightRef.current = messagesContainerRef.current?.scrollHeight ?? 0;
+          setMessages((prev) => {
+            const seen = new Set(prev.map((m) => m.id));
+            return [...incoming.filter((m) => !seen.has(m.id)), ...prev];
+          });
+        } else if (isIncremental) {
+          if (incoming.length > 0) {
+            let addedFromOthers = 0;
+            setMessages((prev) => {
+              const seen = new Set(prev.map((m) => m.id));
+              const fresh = incoming.filter((m) => !seen.has(m.id));
+              addedFromOthers = fresh.filter((m) => !m.is_mine).length;
+              return fresh.length > 0 ? [...prev, ...fresh] : prev;
+            });
+            if (addedFromOthers > 0 && !stickToBottomRef.current) {
+              setNewMsgCount((c) => c + addedFromOthers);
+            }
+            setRefreshTick((t) => t + 1);
+          }
         } else {
-          setMessages(d.messages);
+          needsInitialScrollRef.current = true;
+          isNearBottomRef.current = true;
+          stickToBottomRef.current = true;
+          setNewMsgCount(0);
+          setMessages(incoming);
+          setRefreshTick((t) => t + 1);
         }
-        setHasMore(d.has_more);
+
+        const maxIncomingId = incoming.length > 0 ? Math.max(...incoming.map((m) => m.id)) : 0;
+        const reportedLastId = Number(d.last_message_id ?? 0);
+        const nextCursor = Math.max(lastMsgIdRef.current, maxIncomingId, reportedLastId);
+        if (nextCursor > 0) lastMsgIdRef.current = nextCursor;
+
+        if (!isIncremental) setHasMore(d.has_more);
         setTypingUsers(d.typing_users);
         if (mode === 'GROUP') setPinned(d.pinned_messages);
-        if (!opts?.beforeId) setRefreshTick((t) => t + 1);
 
-        if (!opts?.beforeId && d.messages.length > 0 && !msgSearch) {
-          const lastId = d.messages[d.messages.length - 1].id;
+        if (!opts?.beforeId && incoming.length > 0 && !msgSearch) {
+          const lastId = incoming[incoming.length - 1].id;
           await api.post(`/chat/conversations/${convId}/read`, { message_id: lastId }).catch(() => undefined);
-          if (!opts?.silent) {
-            onUnreadChangedRef.current?.();
-          }
+          onUnreadChangedRef.current?.();
         }
+        return true;
       } catch (err) {
         if (!opts?.silent) setError(extractApiError(err, 'Could not load messages.'));
+        return false;
       }
     },
     [compact, mode, msgSearch],
   );
 
+  const refreshConversationListSilent = useCallback(async () => {
+    try {
+      if (mode === 'DIRECT' && isAdmin) {
+        const [techRes, convRes] = await Promise.all([
+          api.get<ApiResponse<ChatUserSummary[]>>('/chat/technicians', { params: { search: convSearch || undefined } }),
+          api.get<ApiResponse<ChatConversation[]>>('/chat/conversations', { params: { type: 'DIRECT' } }),
+        ]);
+        setTechList(techRes.data.data);
+        setConversations(convRes.data.data);
+      } else if (mode === 'DIRECT') {
+        const res = await api.get<ApiResponse<ChatConversation[]>>('/chat/conversations', { params: { type: 'DIRECT' } });
+        setConversations(res.data.data);
+      }
+    } catch {
+      // Transient failure ignored; next tick retries cleanly
+    }
+  }, [mode, isAdmin, convSearch]);
+
+  const scrollToBottom = useCallback((instant = false) => {
+    const el = messagesContainerRef.current;
+    if (!el) return;
+    if (instant) {
+      el.scrollTop = el.scrollHeight;
+    } else {
+      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    }
+    isNearBottomRef.current = true;
+    stickToBottomRef.current = true;
+    setNewMsgCount(0);
+  }, []);
+
+  const handleMessagesScroll = () => {
+    const el = messagesContainerRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const nearBottom = distanceFromBottom < 100;
+    isNearBottomRef.current = nearBottom;
+    if (nearBottom) {
+      stickToBottomRef.current = true;
+      setNewMsgCount((c) => (c === 0 ? c : 0));
+    } else if (distanceFromBottom > 120) {
+      stickToBottomRef.current = false;
+    }
+  };
+
   useEffect(() => {
+    lastMsgIdRef.current = 0;
+    lastRenderedLastIdRef.current = 0;
+    needsInitialScrollRef.current = true;
+    isNearBottomRef.current = true;
+    stickToBottomRef.current = true;
+    setNewMsgCount(0);
+    pollDelayRef.current = 3000;
     if (!activeId) return undefined;
+
+    let cancelled = false;
+    let timerId = 0;
+    let tickCount = 0;
+
     void loadMessages(activeId);
 
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        void loadMessages(activeId, { silent: true });
+    const scheduleNext = () => {
+      if (cancelled) return;
+      timerId = window.setTimeout(async () => {
+        if (cancelled) return;
+        if (document.visibilityState === 'visible') {
+          tickCount += 1;
+          const ok = await loadMessages(activeId, {
+            afterId: lastMsgIdRef.current > 0 && !msgSearch ? lastMsgIdRef.current : undefined,
+            silent: true,
+          });
+          // Backoff on transient network errors; reset to 3s on success
+          pollDelayRef.current = ok ? 3000 : Math.min(15000, pollDelayRef.current * 2);
+          // Every ~6s, also refresh conversation unread badges & lifecycle cards (order/quotation/payment status updates)
+          if (tickCount % 2 === 0 && ok) {
+            setRefreshTick((t) => t + 1);
+            void refreshConversationListSilent();
+          }
+        }
+        scheduleNext();
+      }, pollDelayRef.current);
+    };
+
+    scheduleNext();
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible' && !cancelled) {
+        pollDelayRef.current = 3000;
+        void loadMessages(activeId, {
+          afterId: lastMsgIdRef.current > 0 && !msgSearch ? lastMsgIdRef.current : undefined,
+          silent: true,
+        });
+        setRefreshTick((t) => t + 1);
+        void refreshConversationListSilent();
       }
-    }, 4000);
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
 
-    return () => window.clearInterval(timer);
-  }, [activeId, loadMessages]);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timerId);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [activeId, loadMessages, msgSearch, refreshConversationListSilent]);
 
+  // Keep chat pinned to bottom while async lifecycle cards/images/audio expand on initial open (stops instantly once user scrolls up!).
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [messages.length, activeId]);
+    const contentEl = messagesContentRef.current;
+    const containerEl = messagesContainerRef.current;
+    if (!contentEl || !containerEl || typeof ResizeObserver === 'undefined') return undefined;
+
+    const ro = new ResizeObserver(() => {
+      if (stickToBottomRef.current && prevScrollHeightRef.current === 0) {
+        containerEl.scrollTop = containerEl.scrollHeight;
+      }
+    });
+    ro.observe(contentEl);
+    return () => ro.disconnect();
+  }, [activeId, partRequestOpen]);
+
+  // Scroll immediately after render on initial open / switch; preserve position on before_id; smooth scroll only for own or near-bottom incoming messages.
+  useLayoutEffect(() => {
+    const el = messagesContainerRef.current;
+    if (!el) return undefined;
+
+    if (prevScrollHeightRef.current > 0) {
+      const delta = el.scrollHeight - prevScrollHeightRef.current;
+      if (delta > 0) el.scrollTop += delta;
+      prevScrollHeightRef.current = 0;
+      return undefined;
+    }
+
+    if (messages.length === 0) return undefined;
+    const latest = messages[messages.length - 1];
+    const isNewLatest = latest.id !== lastRenderedLastIdRef.current;
+    lastRenderedLastIdRef.current = latest.id;
+
+    if (needsInitialScrollRef.current) {
+      needsInitialScrollRef.current = false;
+      stickToBottomRef.current = true;
+      el.scrollTop = el.scrollHeight;
+      const raf = requestAnimationFrame(() => {
+        if (stickToBottomRef.current) el.scrollTop = el.scrollHeight;
+      });
+      return () => cancelAnimationFrame(raf);
+    }
+
+    if (isNewLatest && (latest.is_mine || stickToBottomRef.current || isNearBottomRef.current)) {
+      stickToBottomRef.current = true;
+      const raf = requestAnimationFrame(() => scrollToBottom(false));
+      return () => cancelAnimationFrame(raf);
+    }
+    return undefined;
+  }, [messages, activeId, partRequestOpen, scrollToBottom]);
 
   const handleOpenNewDirect = async () => {
     setShowNewDirect(true);
@@ -479,6 +672,7 @@ export function ChatWorkspace({
         technician_user_id: techUserId,
       });
       setShowNewDirect(false);
+      setMobileThreadOpen(true);
       await loadConversationsAndInit();
       setActiveId(res.data.data.id);
     } catch (err) {
@@ -495,10 +689,6 @@ export function ChatWorkspace({
       void api.post(`/chat/conversations/${activeId}/typing`).catch(() => undefined);
     }
   };
-
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages.length, activeId]);
 
   const sendPayload = async (bodyText: string, voiceToAttach: RecordedVoice | null, extraFiles: File[] = []) => {
     if (!activeId || sending) return;
@@ -521,6 +711,9 @@ export function ChatWorkspace({
       );
 
       setMessages((prev) => [...prev, res.data.data]);
+      stickToBottomRef.current = true;
+      isNearBottomRef.current = true;
+      setNewMsgCount(0);
       setDraft('');
       setFiles([]);
       if (voiceToAttach && pendingVoice?.id === voiceToAttach.id) {
@@ -577,13 +770,20 @@ export function ChatWorkspace({
   return (
     <div
       className={cn(
-        'flex bg-white border border-[#E2EAE6] overflow-hidden',
-        compact ? 'h-full rounded-none border-0' : 'rounded-xl h-[calc(100vh-11.5rem)] min-h-[520px] shadow-[var(--shadow-card)]',
+        'flex bg-white border border-[#E2EAE6] overflow-hidden min-h-0 min-w-0',
+        compact
+          ? 'h-full rounded-none border-0'
+          : 'h-full flex-1 rounded-none border-0 md:rounded-xl md:border md:shadow-[var(--shadow-card)]',
       )}
     >
-      {/* Left Conversations List (Full Admin Direct Mode) */}
+      {/* Left Conversations List (Full Admin Direct Mode — full-width list on mobile until a thread is tapped) */}
       {!compact && mode === 'DIRECT' && isAdmin && (
-        <aside className="w-72 shrink-0 border-r border-[#E2EAE6] flex flex-col bg-[#F4F7F5]/45">
+        <aside
+          className={cn(
+            'border-r border-[#E2EAE6] flex-col bg-[#F4F7F5]/45',
+            mobileThreadOpen ? 'hidden md:flex md:w-72 md:shrink-0' : 'flex w-full md:w-72 md:shrink-0',
+          )}
+        >
           <div className="p-3 border-b border-[#E2EAE6] space-y-2">
             <div className="flex items-center justify-between">
               <h2 className="text-xs font-bold uppercase tracking-wider text-[#102A35]">Direct Messages</h2>
@@ -671,10 +871,29 @@ export function ChatWorkspace({
       )}
 
       {/* Main Thread Area */}
-      <div className="flex-1 min-w-0 min-h-0 flex flex-col">
+      <div
+        className={cn(
+          'flex-1 min-w-0 min-h-0 flex-col',
+          !compact && mode === 'DIRECT' && isAdmin && !mobileThreadOpen ? 'hidden md:flex' : 'flex',
+        )}
+      >
         {/* Thread Header */}
         <div className="px-3.5 py-2.5 border-b border-[#E2EAE6] bg-white flex items-center justify-between gap-2 shrink-0">
-          <div className="min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
+            {!compact && mode === 'DIRECT' && isAdmin && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileThreadOpen(false);
+                  void loadConversationsAndInit();
+                }}
+                aria-label="Back to conversations"
+                className="md:hidden p-1.5 -ml-1 rounded-lg text-[#102A35] hover:bg-[#F4F7F5] shrink-0 cursor-pointer"
+              >
+                <ArrowLeft className="h-4.5 w-4.5" />
+              </button>
+            )}
+            <div className="min-w-0">
             <div className="flex items-center gap-2">
               {mode === 'GROUP' ? (
                 <Users className="h-4 w-4 text-[#147D72] shrink-0" />
@@ -697,6 +916,7 @@ export function ChatWorkspace({
                   ? `${activeConv.other_user.is_online ? 'Online' : 'Offline'} • Sync: polling 4s`
                   : 'Private 1-to-1 messaging (Super Admin ↔ Technician)'}
             </p>
+            </div>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
@@ -750,9 +970,35 @@ export function ChatWorkspace({
           </div>
         )}
 
-        {/* Messages Feed + Optional Members Drawer */}
+        {/* Messages Feed + Optional Members Drawer (or Inline Part Request Wizard inside chat!) */}
+        {!isAdmin && mode === 'DIRECT' && partRequestOpen ? (
+          <PartRequestWizard
+            open={partRequestOpen}
+            inline
+            onClose={() => {
+              needsInitialScrollRef.current = true;
+              setPartRequestOpen(false);
+            }}
+            onSubmitted={() => {
+              needsInitialScrollRef.current = true;
+              setPartRequestOpen(false);
+              setRefreshTick((t) => t + 1);
+              if (activeId) {
+                void loadMessages(activeId, {
+                  afterId: lastMsgIdRef.current > 0 ? lastMsgIdRef.current : undefined,
+                  silent: true,
+                });
+              }
+            }}
+          />
+        ) : (
         <div className="flex-1 min-h-0 flex relative overflow-hidden">
-          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3.5 py-3 space-y-2.5 bg-[#F4F7F5]/55">
+          <div
+            ref={messagesContainerRef}
+            onScroll={handleMessagesScroll}
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain bg-[#F4F7F5]/55"
+          >
+            <div ref={messagesContentRef} className="px-3.5 py-3 space-y-2.5">
             {loading ? (
               <p className="text-center text-xs text-[#8292A1] py-8">Loading messages...</p>
             ) : !activeId ? (
@@ -799,7 +1045,7 @@ export function ChatWorkspace({
                     >
                       <div
                         className={cn(
-                          'max-w-[82%] rounded-2xl px-3.5 py-2 shadow-xs border relative',
+                          'max-w-[90%] sm:max-w-[82%] min-w-0 rounded-2xl px-3.5 py-2 shadow-xs border relative',
                           m.is_mine
                             ? 'bg-[#102A35] text-white border-[#102A35] rounded-br-sm'
                             : 'bg-white text-[#243447] border-[#E2EAE6] rounded-bl-sm',
@@ -895,10 +1141,22 @@ export function ChatWorkspace({
                   </p>
                 )}
                 <div ref={endRef} />
-                <div ref={messagesEndRef} />
               </>
             )}
+            </div>
           </div>
+
+          {/* Floating "New messages" indicator when user scrolled up to read older messages */}
+          {newMsgCount > 0 && (
+            <button
+              type="button"
+              onClick={() => scrollToBottom(false)}
+              className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 inline-flex items-center gap-1.5 rounded-full bg-[#102A35] hover:bg-[#147D72] text-white px-3.5 py-1.5 text-[11px] font-semibold shadow-lg transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <ArrowDown className="h-3.5 w-3.5" />
+              {newMsgCount} new {newMsgCount === 1 ? 'message' : 'messages'}
+            </button>
+          )}
 
           {/* Members Side Panel (Group Chat) */}
           {showMembers && mode === 'GROUP' && (
@@ -914,6 +1172,9 @@ export function ChatWorkspace({
                       <span className={cn('h-1.5 w-1.5 rounded-full shrink-0', mb.is_online ? 'bg-[#16A34A]' : 'bg-[#CBD8D2]')} />
                       <p className={cn('text-xs font-semibold truncate', !mb.is_active && 'line-through opacity-50')}>
                         {mb.name}
+                        {mb.user_id === user?.id && (
+                          <span className="ml-1 text-[10px] font-semibold text-[#147D72]">(You)</span>
+                        )}
                       </p>
                     </div>
                     <p className="text-[10px] text-[#5A6B7C] truncate">
@@ -935,16 +1196,13 @@ export function ChatWorkspace({
             </aside>
           )}
         </div>
+        )}
 
-        {/* Shared Unified Voice Request Drawer (independently scrollable, never hides buttons!) */}
-        {activeId && voicePanelOpen && (
-          <div className="shrink-0 max-h-[68%] overflow-y-auto overscroll-contain border-t border-[#147D72]/35 bg-white p-3 space-y-2 shadow-[0_-8px_24px_-12px_rgba(16,42,53,0.18)]">
+        {/* Ordinary Chat Voice Message Drawer (Direct & Group Chat for BOTH roles — strictly MessageAttachment, NEVER creates a parts request!) */}
+        {activeId && !partRequestOpen && voicePanelOpen && (
+          <div className="shrink-0 max-h-[60%] overflow-y-auto overscroll-contain border-t border-[#147D72]/35 bg-white p-3 space-y-2 shadow-[0_-8px_24px_-12px_rgba(16,42,53,0.18)]">
             <div className="flex items-center justify-between gap-2 pb-1">
-              <span className="text-xs font-bold text-[#102A35]">
-                {!isAdmin && mode === 'DIRECT'
-                  ? 'Voice Spare Part Request'
-                  : 'Record Voice Message'}
-              </span>
+              <span className="text-xs font-bold text-[#102A35]">Record Voice Message</span>
               <button
                 type="button"
                 onClick={() => setVoicePanelOpen(false)}
@@ -955,60 +1213,47 @@ export function ChatWorkspace({
               </button>
             </div>
 
-            {!isAdmin && mode === 'DIRECT' ? (
-              <TamilVoiceRequestPanel
+            <div className="space-y-2">
+              <VoiceRecorder
                 compact
-                onCancel={() => setVoicePanelOpen(false)}
-                onSubmitted={() => {
-                  // Do NOT post a duplicate text-only message! Reload the single backend [[PARTS_REQUEST:id]] message (with audio + images).
-                  setVoicePanelOpen(false);
-                  setRefreshTick((t) => t + 1);
-                  if (activeId) void loadMessages(activeId);
+                language="ta"
+                enableAiFallback={false}
+                disabled={sending}
+                value={pendingVoice}
+                onRecorded={(voice) => {
+                  if (pendingVoice && pendingVoice.url !== voice.url) {
+                    URL.revokeObjectURL(pendingVoice.url);
+                  }
+                  setPendingVoice(voice);
+                  setVoiceError(null);
                 }}
+                onClear={() => {
+                  if (pendingVoice) URL.revokeObjectURL(pendingVoice.url);
+                  setPendingVoice(null);
+                }}
+                onError={(msg) => setVoiceError(msg)}
               />
-            ) : (
-              <div className="space-y-2">
-                <VoiceRecorder
-                  compact
-                  language="ta"
-                  enableAiFallback={!isAdmin}
-                  disabled={sending}
-                  value={pendingVoice}
-                  onRecorded={(voice) => {
-                    if (pendingVoice && pendingVoice.url !== voice.url) {
-                      URL.revokeObjectURL(pendingVoice.url);
+              {pendingVoice && (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    disabled={sending}
+                    onClick={() =>
+                      void sendPayload(pendingVoice.transcript?.trim() || '', pendingVoice, files)
                     }
-                    setPendingVoice(voice);
-                    setVoiceError(null);
-                  }}
-                  onClear={() => {
-                    if (pendingVoice) URL.revokeObjectURL(pendingVoice.url);
-                    setPendingVoice(null);
-                  }}
-                  onError={(msg) => setVoiceError(msg)}
-                />
-                {pendingVoice && (
-                  <div className="flex justify-end">
-                    <button
-                      type="button"
-                      disabled={sending}
-                      onClick={() =>
-                        void sendPayload(pendingVoice.transcript?.trim() || '', pendingVoice, files)
-                      }
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#147D72] hover:bg-[#0F665D] text-white px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
-                    >
-                      <Send className="h-3.5 w-3.5" />
-                      Send Voice Message
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#147D72] hover:bg-[#0F665D] text-white px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                  >
+                    <Send className="h-3.5 w-3.5" />
+                    Send Voice Message
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         )}
 
         {/* Reply / File Preview + Composer */}
-        {activeId && (
+        {activeId && !partRequestOpen && (
           <form onSubmit={(e) => void handleSend(e)} className="border-t border-[#E2EAE6] bg-white p-2.5 shrink-0 space-y-2">
             {replyTo && (
               <div className="flex items-center justify-between gap-2 rounded-lg bg-[#E8F4F2] px-2.5 py-1 text-[11px] text-[#102A35]">
@@ -1060,6 +1305,25 @@ export function ChatWorkspace({
               </div>
             )}
 
+            {/* Fixed slim Part Request action bar for Technician Direct Chat (separate from ordinary chat voice messages!) */}
+            {!isAdmin && mode === 'DIRECT' && (
+              <div className="flex items-center justify-between gap-2 pb-0.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setVoicePanelOpen(false);
+                    setPartRequestOpen(true);
+                  }}
+                  disabled={sending}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#147D72] bg-[#E8F4F2] text-[#0F665D] hover:bg-[#147D72] hover:text-white px-3 py-1.5 text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <ClipboardPlus className="h-3.5 w-3.5 shrink-0" />
+                  <span>Part Request</span>
+                </button>
+                <span className="text-[10px] text-[#8292A1] truncate">Chat messages stay separate</span>
+              </div>
+            )}
+
             <div className="flex items-center gap-1.5">
               <input
                 ref={fileInputRef}
@@ -1085,8 +1349,8 @@ export function ChatWorkspace({
                 type="button"
                 onClick={() => setVoicePanelOpen((v) => !v)}
                 disabled={sending}
-                title="மைக் அழுத்தி தமிழில் பேசுங்கள்"
-                aria-label="Record Tamil voice request"
+                title="Send voice message (chat only)"
+                aria-label="Send voice message"
                 className={cn(
                   'p-2 rounded-lg border transition-colors cursor-pointer shrink-0 disabled:opacity-50',
                   voicePanelOpen
@@ -1102,9 +1366,7 @@ export function ChatWorkspace({
                 placeholder={
                   mode === 'GROUP'
                     ? 'Message All Technicians...'
-                    : isAdmin
-                      ? 'Type or record message...'
-                      : 'தமிழில் பேசுங்கள் / Type message...'
+                    : 'Type a message...'
                 }
                 className="flex-1 min-w-0 rounded-lg border border-[#CBD8D2] px-3 py-2 text-xs focus:outline-none focus:border-[#147D72]"
               />

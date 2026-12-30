@@ -60,9 +60,11 @@ interface SecurityData {
 }
 
 export function ProfilePage() {
-  const { updateUser, refreshUser } = useAuth();
+  const { updateUser, refreshUser, logout } = useAuth();
   const { showToast } = useToast();
   const photoInputRef = useRef<HTMLInputElement>(null);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
 
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [security, setSecurity] = useState<SecurityData | null>(null);
@@ -554,7 +556,35 @@ export function ProfilePage() {
             </div>
           </>
         )}
+        <div className="pt-2">
+          <Button
+            variant="outline"
+            className="w-full sm:w-auto border-[#FECDCA] text-[#B42318] hover:bg-[#FEF3F2]"
+            onClick={() => setConfirmSignOut(true)}
+            leftIcon={<LogOut className="h-4 w-4" />}
+          >
+            Sign Out
+          </Button>
+        </div>
       </div>
+
+      <ConfirmDialog
+        open={confirmSignOut}
+        onClose={() => setConfirmSignOut(false)}
+        onConfirm={async () => {
+          setSigningOut(true);
+          try {
+            await logout();
+          } finally {
+            setSigningOut(false);
+          }
+        }}
+        title="Sign out of VRepair?"
+        description="Your current session token will be revoked on the server."
+        confirmLabel="Sign out"
+        variant="danger"
+        isLoading={signingOut}
+      />
 
       <ConfirmDialog
         open={revokeOthersOpen}

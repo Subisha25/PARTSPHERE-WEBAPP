@@ -25,7 +25,6 @@ class PartsBulkImportController extends Controller
     public const HEADERS = [
         'part_name',
         'category',
-        'subcategory',
         'part_source',
         'supplier_id',
         'part_number',
@@ -60,7 +59,6 @@ class PartsBulkImportController extends Controller
         $sample1 = [
             'Sample Brake Pad Set',
             'Vehicles',
-            'Braking System',
             'OUR_STOCK',
             '',
             'DEMO-BP-001',
@@ -84,10 +82,10 @@ class PartsBulkImportController extends Controller
         $help->setTitle('Instructions');
         $lines = [
             ['VRepair Excel Bulk Import Guide'],
-            ['Mandatory Columns', 'part_name, category, subcategory, description, condition, quantity, unit, selling_price'],
+            ['Mandatory Columns', 'part_name, category, description, condition, quantity, unit, selling_price'],
             ['part_source', 'Use OUR_STOCK (default) or SUPPLIER_STOCK. If SUPPLIER_STOCK, supplier_id (e.g. SUP-2026-XXXXX or numeric ID) of a VERIFIED supplier is required.'],
             ['condition', 'NEW, OEM_NEW, AFTERMARKET_NEW, REFURBISHED, USED_TESTED'],
-            ['category / subcategory', 'New categories and subcategories are validated and automatically created when confirmed during import.'],
+            ['category', 'New categories are validated and automatically created when confirmed during import.'],
             ['image_urls', 'Optional comma-separated valid http(s) image URLs. Invalid URLs are flagged during preview and never silently ignored.'],
             ['Duplicate Check', 'Duplicate part_number within the same source/supplier is flagged and blocked from importing.'],
         ];
@@ -143,7 +141,7 @@ class PartsBulkImportController extends Controller
         }
 
         $missingHeaders = array_values(array_filter(
-            ['part_name', 'category', 'subcategory', 'description', 'condition', 'quantity', 'unit', 'selling_price'],
+            ['part_name', 'category', 'description', 'condition', 'quantity', 'unit', 'selling_price'],
             fn ($k) => $colMap[$k] === null,
         ));
         if ($missingHeaders) {
@@ -174,7 +172,6 @@ class PartsBulkImportController extends Controller
                 'row_number' => $excelRowNumber,
                 'part_name' => $get('part_name'),
                 'category' => $get('category'),
-                'subcategory' => $get('subcategory'),
                 'part_source' => strtoupper($get('part_source') ?: 'OUR_STOCK'),
                 'supplier_id' => $get('supplier_id'),
                 'part_number' => $get('part_number'),
@@ -237,7 +234,6 @@ class PartsBulkImportController extends Controller
                 'row_number' => $rowNum,
                 'part_name' => trim((string) ($row['part_name'] ?? '')),
                 'category' => trim((string) ($row['category'] ?? '')),
-                'subcategory' => trim((string) ($row['subcategory'] ?? '')),
                 'part_source' => strtoupper(trim((string) ($row['part_source'] ?? 'OUR_STOCK'))),
                 'supplier_id' => trim((string) ($row['supplier_id'] ?? '')),
                 'part_number' => trim((string) ($row['part_number'] ?? '')),
@@ -262,7 +258,7 @@ class PartsBulkImportController extends Controller
 
             try {
                 DB::transaction(function () use ($normalized, $request) {
-                    // Resolve or create category & subcategory
+                    // Resolve or create category
                     $cat = PartCategory::withTrashed()->whereRaw('LOWER(name) = ?', [strtolower($normalized['category'])])->first();
                     if (! $cat) {
                         $cat = PartCategory::query()->create([
@@ -273,18 +269,6 @@ class PartsBulkImportController extends Controller
                         ]);
                     } elseif ($cat->trashed()) {
                         $cat->restore();
-                    }
-
-                    $sub = PartCategory::withTrashed()->whereRaw('LOWER(name) = ?', [strtolower($normalized['subcategory'])])->first();
-                    if (! $sub) {
-                        $sub = PartCategory::query()->create([
-                            'parent_id' => $cat->id,
-                            'name' => $normalized['subcategory'],
-                            'slug' => Str::slug("{$cat->name}-{$normalized['subcategory']}").'-'.strtolower(Str::random(4)),
-                            'is_active' => true,
-                        ]);
-                    } elseif ($sub->trashed()) {
-                        $sub->restore();
                     }
 
                     $vendorId = null;
@@ -315,8 +299,8 @@ class PartsBulkImportController extends Controller
                     $part = Part::query()->create([
                         'part_category_id' => $cat->id,
                         'category_name' => $cat->name,
-                        'subcategory_id' => $sub->id,
-                        'subcategory_name' => $sub->name,
+                        'subcategory_id' => null,
+                        'subcategory_name' => null,
                         'name' => $normalized['part_name'],
                         'brand' => $normalized['brand'] !== '' ? $normalized['brand'] : null,
                         'part_number' => $normalized['part_number'] !== '' ? $normalized['part_number'] : null,
@@ -401,9 +385,6 @@ class PartsBulkImportController extends Controller
         if (strlen($data['category']) < 2) {
             $errors[] = 'Category is required.';
         }
-        if (strlen($data['subcategory']) < 2) {
-            $errors[] = 'Subcategory is required.';
-        }
         if (strlen($data['description']) < 5) {
             $errors[] = 'Description is required (min 5 chars).';
         }
@@ -438,17 +419,6 @@ class PartsBulkImportController extends Controller
         }
         if ($data['gst_percent'] !== '' && (! is_numeric($data['gst_percent']) || (float) $data['gst_percent'] < 0 || (float) $data['gst_percent'] > 28)) {
             $errors[] = 'GST percent must be between 0 and 28.';
-        }
-
-        // Duplicate category/subcategory conflict check
-        if ($data['category'] !== '' && $data['subcategory'] !== '') {
-            $existingSub = PartCategory::query()->whereRaw('LOWER(name) = ?', [strtolower($data['subcategory'])])->first();
-            if ($existingSub && $existingSub->parent_id !== null) {
-                $parentName = PartCategory::query()->whereKey($existingSub->parent_id)->value('name');
-                if ($parentName && strtolower($parentName) !== strtolower($data['category'])) {
-                    $errors[] = "Subcategory '{$data['subcategory']}' already belongs to category '{$parentName}', not '{$data['category']}'.";
-                }
-            }
         }
 
         // Duplicate part number within same source / supplier

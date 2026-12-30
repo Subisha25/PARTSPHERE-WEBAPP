@@ -191,6 +191,15 @@ class InvoiceService
             return ['invoice' => null, 'finalized_now' => false];
         }
 
+        // Keep order status strictly in the COMPLETED bucket once both DELIVERED and PAID (SUCCESS)
+        if (strtoupper((string) $freshOrder->status) !== 'COMPLETED') {
+            $freshOrder->forceFill([
+                'status' => 'COMPLETED',
+                'completed_at' => $freshOrder->completed_at ?? now(),
+                'completed_by' => $freshOrder->completed_by ?? $actor?->id,
+            ])->save();
+        }
+
         $invoice = Invoice::query()->where('order_id', $freshOrder->id)->latest('id')->lockForUpdate()->first();
         if (! $invoice) {
             $invoice = $this->generate($freshOrder, 'ORDER', $actor);

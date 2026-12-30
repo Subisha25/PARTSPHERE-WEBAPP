@@ -47,11 +47,14 @@ export function AdminInvoicesPage({ invoiceType }: { invoiceType?: 'PROFORMA' | 
   const downloadPdf = async (row: InvRow) => {
     try {
       const res = await api.get<Blob>(`/invoices/${row.id}/pdf`, { responseType: 'blob' });
+      const orderNo = (row.order?.order_number || row.invoice_number).replace(/[^A-Za-z0-9._-]+/g, '-');
       const url = URL.createObjectURL(res.data);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${row.invoice_number}.pdf`;
+      a.download = `${orderNo}.pdf`;
+      document.body.appendChild(a);
       a.click();
+      a.remove();
       URL.revokeObjectURL(url);
     } catch (err) {
       setError(extractApiError(err));
